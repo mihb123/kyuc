@@ -5,24 +5,33 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
-    runs-on: [self-hosted, kyuc]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        step: [go-lint, go-test, build]
     env:
-      CHECK_ALL: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+      CHECK_ALL: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
-      - name: file đổi so với main
-        if: github.event_name == 'pull_request'
-        run: |
-          { echo 'CHECK_FILES<<EOF'; git diff --name-only HEAD^1 HEAD; echo EOF; } >>"$GITHUB_ENV"
-      - run: scripts/check.sh go-lint
-      - run: scripts/check.sh go-test
-      - run: scripts/check.sh build
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        if: matrix.step == 'go-lint'
+        with:
+          version: v2.15.0
+          install-only: true
+      - run: scripts/check.sh ${{ matrix.step }}
