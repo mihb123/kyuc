@@ -1,0 +1,159 @@
+package store
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+)
+
+type ProjectPath struct {
+	Host, Path, Remote string
+	Sessions           int
+	LastAt             int64
+}
+
+type Project struct {
+	UID, Name string
+	Paths     []ProjectPath
+}
+
+func NewUID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func (s *Store) EnsurePath(ctx context.Context, host, path, remote string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error { return ensurePath(ctx, tx, host, path, remote) })
+}
+
+func ensurePath(ctx context.Context, tx *sql.Tx, host, path, remote string) error {
+	var old string
+	err := tx.QueryRowContext(ctx, `SELECT remote FROM project_paths WHERE host = ? AND path = ?`, host, path).Scan(&old)
+	if err == nil {
+		if remote != "" && remote != old {
+			_, err = tx.ExecContext(ctx, `UPDATE project_paths SET remote = ? WHERE host = ? AND path = ?`, remote, host, path)
+		}
+		return err
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	name := "(không rõ thư mục)"
+	if path != "" {
+		name = filepath.Base(path)
+	}
+	uid := NewUID()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO projects(uid, name, updated_at) VALUES (?, ?, ?)`, uid, name, now()); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO project_paths(host, path, project_uid, remote, updated_at) VALUES (?, ?, ?, ?, ?)`, host, path, uid, remote, now())
+	return err
+}
+
+func (s *Store) Projects(ctx context.Context) ([]Project, error) {
+	rows, err := s.ro.QueryContext(ctx, `
+		SELECT p.uid, p.name, pp.host, pp.path, pp.remote, count(s.id), coalesce(max(s.updated_at), 0)
+		FROM projects p JOIN project_paths pp ON pp.project_uid = p.uid
+		LEFT JOIN sessions s ON s.host = pp.host AND s.root = pp.path
+		GROUP BY pp.host, pp.path
+		ORDER BY max(max(coalesce(s.updated_at, 0))) OVER (PARTITION BY p.uid) DESC, p.uid, pp.host, pp.path`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Project
+	for rows.Next() {
+		var p Project
+		var pp ProjectPath
+		if err := rows.Scan(&p.UID, &p.Name, &pp.Host, &pp.Path, &pp.Remote, &pp.Sessions, &pp.LastAt); err != nil {
+			return nil, err
+		}
+		if n := len(out); n == 0 || out[n-1].UID != p.UID {
+			out = append(out, p)
+		}
+		out[len(out)-1].Paths = append(out[len(out)-1].Paths, pp)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Project(ctx context.Context, host, ref string) (Project, error) {
+	all, err := s.Projects(ctx)
+	if err != nil {
+		return Project{}, err
+	}
+	h, path, qualified := strings.Cut(ref, ":")
+	var named []Project
+	for _, p := range all {
+		if p.UID == ref {
+			return p, nil
+		}
+		for _, pp := range p.Paths {
+			if pp.Path == ref && pp.Host == host || qualified && pp.Host == h && pp.Path == path {
+				return p, nil
+			}
+		}
+		if strings.EqualFold(p.Name, ref) {
+			named = append(named, p)
+		}
+	}
+	switch len(named) {
+	case 1:
+		return named[0], nil
+	case 0:
+		for _, p := range all {
+			for _, pp := range p.Paths {
+				if pp.Path == ref {
+					return p, nil
+				}
+			}
+		}
+		return Project{}, fmt.Errorf("dự án %q: %w", ref, ErrNotFound)
+	}
+	return Project{}, fmt.Errorf("có %d dự án tên %q, hãy dùng host:/đường/dẫn hoặc uid (xem kyuc project)", len(named), ref)
+}
+
+func (s *Store) MergeProjects(ctx context.Context, target Project, sources []Project) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		for _, p := range sources {
+			if p.UID == target.UID {
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE project_paths SET project_uid = ?, updated_at = ? WHERE project_uid = ?`, target.UID, now(), p.UID); err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE uid = ?`, p.UID); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func (s *Store) SplitPath(ctx context.Context, host, path string) error {
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		uid := NewUID()
+		if _, err := tx.ExecContext(ctx, `INSERT INTO projects(uid, name, updated_at) VALUES (?, ?, ?)`, uid, filepath.Base(path), now()); err != nil {
+			return err
+		}
+		res, err := tx.ExecContext(ctx, `UPDATE project_paths SET project_uid = ?1, updated_at = ?2 WHERE host = ?3 AND path = ?4
+			AND (SELECT count(*) FROM project_paths x WHERE x.project_uid = project_paths.project_uid) > 1`, uid, now(), host, path)
+		if err != nil {
+			return err
+		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return errors.Join(err, fmt.Errorf("%s:%s không nằm trong dự án gộp nào", host, path))
+		}
+		return nil
+	})
+}
+
+func (s *Store) RenameProject(ctx context.Context, uid, name string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE projects SET name = ?, updated_at = ? WHERE uid = ?`, name, now(), uid)
+	return err
+}

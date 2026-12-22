@@ -1,0 +1,17 @@
+[Unit]
+Description=kyuc: lưu và lập chỉ mục lịch sử chat của agent
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStart=__BIN__ serve
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+Nice=10
+CPUWeight=20
+MemoryHigh=1200M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: [self-hosted, kyuc]
+    timeout-minutes: 20
+    env:
+      CHECK_ALL: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: file đổi so với main
+        if: github.event_name == 'pull_request'
+        run: |
+          { echo 'CHECK_FILES<<EOF'; git diff --name-only HEAD^1 HEAD; echo EOF; } >>"$GITHUB_ENV"
+      - run: scripts/check.sh go-lint
+      - run: scripts/check.sh go-test
+      - run: scripts/check.sh build

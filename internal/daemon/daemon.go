@@ -1,0 +1,224 @@
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+	"syscall"
+	"time"
+
+	"github.com/mihb123/kyuc/internal/config"
+	"github.com/mihb123/kyuc/internal/embed"
+	"github.com/mihb123/kyuc/internal/ingest"
+	"github.com/mihb123/kyuc/internal/store"
+)
+
+const scanEvery = 15 * time.Second
+
+type server struct {
+	st   *store.Store
+	cfg  config.Config
+	in   *ingest.Ingester
+	em   *embed.Engine
+	mu   sync.Mutex
+	wake chan struct{}
+}
+
+func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ingester) error {
+	lock, err := os.OpenFile(filepath.Join(config.DataDir(), "run", "daemon.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return errors.New("kyuc serve đang chạy rồi")
+	}
+	if err := os.MkdirAll(filepath.Join(config.DataDir(), "log"), 0o700); err != nil {
+		return err
+	}
+	s := &server{st: st, cfg: cfg, in: in, em: embed.New(config.DataDir(), cfg.Threads), wake: make(chan struct{}, 1)}
+	defer s.em.Close()
+	_ = os.Remove(config.Socket())
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "unix", config.Socket())
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(config.Socket(), 0o600); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	var wg sync.WaitGroup
+	defer func() { cancel(); wg.Wait() }()
+	wg.Go(func() { s.scanLoop(ctx) })
+	if cfg.EmbeddingOn() {
+		wg.Go(func() { s.embedLoop(ctx) })
+	}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /sync", s.handleSync)
+	mux.HandleFunc("POST /embed", s.handleEmbed)
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
+	stop := context.AfterFunc(ctx, func() { _ = srv.Close() })
+	defer stop()
+	slog.Info("kyuc serve", "socket", config.Socket(), "embedding", cfg.EmbeddingOn())
+	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+func (s *server) sync(ctx context.Context) (ingest.Stats, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, err := s.in.Run(ctx)
+	if st.Messages > 0 {
+		slog.Info("nạp", "file", st.Files, "tin", st.Messages, "phiên con", st.Linked)
+		select {
+		case s.wake <- struct{}{}:
+		default:
+		}
+	}
+	return st, err
+}
+
+func (s *server) scanLoop(ctx context.Context) {
+	tick := time.NewTicker(scanEvery)
+	defer tick.Stop()
+	var pruned time.Time
+	for {
+		if _, err := s.sync(ctx); err != nil && ctx.Err() == nil {
+			slog.Error("nạp log", "err", err)
+		}
+		if s.cfg.KeepDays > 0 && time.Since(pruned) > 24*time.Hour {
+			pruned = time.Now()
+			if err := s.st.Prune(ctx, pruned.AddDate(0, 0, -s.cfg.KeepDays).UnixMilli()); err != nil {
+				slog.Error("xoá phiên quá hạn", "err", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+	}
+}
+
+func (s *server) embedLoop(ctx context.Context) {
+	retry := time.NewTicker(time.Minute)
+	defer retry.Stop()
+	for {
+		if err := s.embedPending(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("tạo vector", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.wake:
+		case <-retry.C:
+		}
+	}
+}
+
+func (s *server) embedPending(ctx context.Context) error {
+	for ctx.Err() == nil {
+		todo, err := s.st.PendingVectors(ctx, embed.Batch)
+		if err != nil || len(todo) == 0 {
+			return err
+		}
+		ids, texts := make([]int64, len(todo)), make([]string, len(todo))
+		for i, t := range todo {
+			ids[i], texts[i] = t.ID, t.Text
+		}
+		vecs, err := s.em.Documents(ctx, texts)
+		if err != nil {
+			return err
+		}
+		if err := s.st.SaveVectors(ctx, ids, vecs); err != nil {
+			return err
+		}
+	}
+	return ctx.Err()
+}
+
+func (s *server) handleSync(w http.ResponseWriter, r *http.Request) {
+	st, err := s.sync(context.WithoutCancel(r.Context()))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	_ = json.NewEncoder(w).Encode(st)
+}
+
+func (s *server) handleEmbed(w http.ResponseWriter, r *http.Request) {
+	if !s.cfg.EmbeddingOn() {
+		http.Error(w, "embedding đang tắt trong config", http.StatusServiceUnavailable)
+		return
+	}
+	q, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	v, err := s.em.Query(r.Context(), string(q))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+	_, _ = w.Write(v)
+}
+
+type Client struct{ http *http.Client }
+
+func NewClient() *Client {
+	d := net.Dialer{Timeout: time.Second}
+	return &Client{&http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return d.DialContext(ctx, "unix", config.Socket())
+	}}}}
+}
+
+func (c *Client) post(ctx context.Context, path string, body []byte) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://kyuc"+path, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	res, err := c.http.Do(req)
+	if err != nil {
+		var op *net.OpError
+		if errors.As(err, &op) && op.Op == "dial" {
+			return nil, ErrDown
+		}
+		return nil, err
+	}
+	defer res.Body.Close()
+	b, err := io.ReadAll(res.Body)
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s", bytes.TrimSpace(b))
+	}
+	return b, nil
+}
+
+var ErrDown = errors.New("kyuc serve chưa chạy (systemctl --user start kyuc)")
+
+func (c *Client) Sync(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_, err := c.post(ctx, "/sync", nil)
+	return err
+}
+
+func (c *Client) Query(ctx context.Context, q string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	return c.post(ctx, "/embed", []byte(q))
+}
