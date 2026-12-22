@@ -9,7 +9,7 @@ import (
 )
 
 const sessionCols = `s.id, s.uid, s.agent, s.host, s.root, s.cwd, s.title, s.model, s.branch, s.child, s.parent_uid, s.parent_key, s.started_at, s.updated_at,
-	coalesce(p.name, ''), (SELECT count(*) FROM messages m WHERE m.session_id = s.id)`
+	s.archived, coalesce(p.name, ''), (SELECT count(*) FROM messages m WHERE m.session_id = s.id)`
 
 const sessionFrom = ` FROM sessions s LEFT JOIN project_paths pp ON pp.host = s.host AND pp.path = s.root LEFT JOIN projects p ON p.uid = pp.project_uid `
 
@@ -22,7 +22,7 @@ func (s *Store) sessions(ctx context.Context, tail string, args ...any) ([]Sessi
 	var out []Session
 	for rows.Next() {
 		var v Session
-		if err := rows.Scan(&v.ID, &v.UID, &v.Agent, &v.Host, &v.Root, &v.Cwd, &v.Title, &v.Model, &v.Branch, &v.Child, &v.ParentUID, &v.ParentKey, &v.StartedAt, &v.UpdatedAt, &v.Project, &v.Messages); err != nil {
+		if err := rows.Scan(&v.ID, &v.UID, &v.Agent, &v.Host, &v.Root, &v.Cwd, &v.Title, &v.Model, &v.Branch, &v.Child, &v.ParentUID, &v.ParentKey, &v.StartedAt, &v.UpdatedAt, &v.Archived, &v.Project, &v.Messages); err != nil {
 			return nil, err
 		}
 		out = append(out, v)
@@ -31,7 +31,7 @@ func (s *Store) sessions(ctx context.Context, tail string, args ...any) ([]Sessi
 }
 
 func (s *Store) Sessions(ctx context.Context, f Filter, children bool, limit int) ([]Session, error) {
-	w, args := "WHERE 1", []any{}
+	w, args := "WHERE s.archived = ?", []any{f.Archived}
 	if f.ProjectUID != "" {
 		w, args = w+" AND pp.project_uid = ?", append(args, f.ProjectUID)
 	}
@@ -102,6 +102,23 @@ func (s *Store) MessageN(ctx context.Context, session int64, key string) (int, e
 	return n, err
 }
 
+func (s *Store) EditedFiles(ctx context.Context, session int64) ([]string, error) {
+	rows, err := s.ro.QueryContext(ctx, `SELECT e.path FROM edits e JOIN messages m ON m.id = e.message_id WHERE m.session_id = ? GROUP BY e.path ORDER BY min(m.n)`, session)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
 type EditHit struct {
 	Added, Session, Agent, Title string
 	N                            int
@@ -145,6 +162,17 @@ func (s *Store) SessionAt(ctx context.Context, project string, ts int64) (EditHi
 
 func (s *Store) DeleteSession(ctx context.Context, uid string) error {
 	return s.deleteWhere(ctx, "uid = ?1 OR parent_uid = ?1", uid)
+}
+
+func (s *Store) SetArchived(ctx context.Context, uid string, archived bool) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE sessions SET archived = ?1 WHERE uid = ?2 OR parent_uid = ?2`, archived, uid)
+	return err
+}
+
+func (s *Store) OlderThan(ctx context.Context, before int64) (int, error) {
+	var n int
+	err := s.ro.QueryRowContext(ctx, `SELECT count(*) FROM sessions WHERE updated_at < ? AND updated_at > 0`, before).Scan(&n)
+	return n, err
 }
 
 func (s *Store) Prune(ctx context.Context, before int64) error {

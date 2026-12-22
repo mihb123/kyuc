@@ -3,7 +3,10 @@ package store
 import (
 	"context"
 	"database/sql"
+	"slices"
 	"strings"
+
+	"github.com/mihb123/kyuc/internal/textx"
 )
 
 type Filter struct {
@@ -11,8 +14,12 @@ type Filter struct {
 	Agent      string
 	Roles      []string
 	SessionUID string
+	Sessions   []string
 	File       string
+	Title      string
 	From, To   int64
+	Archived   bool
+	Not        []Filter
 }
 
 type Hit struct {
@@ -36,6 +43,16 @@ const hitFrom = `
 	LEFT JOIN projects p ON p.uid = pp.project_uid `
 
 func (f Filter) where() (string, []any) {
+	w, a := f.conds()
+	if f.Archived {
+		w = append(w, "s.archived = 1")
+	} else {
+		w = append(w, "coalesce(s.archived, 0) = 0")
+	}
+	return " AND " + strings.Join(w, " AND "), a
+}
+
+func (f Filter) conds() ([]string, []any) {
 	var w []string
 	var a []any
 	add := func(q string, v ...any) { w, a = append(w, q), append(a, v...) }
@@ -48,6 +65,17 @@ func (f Filter) where() (string, []any) {
 	if f.SessionUID != "" {
 		add("s.uid = ?", f.SessionUID)
 	}
+	if f.Sessions != nil {
+		v := make([]any, len(f.Sessions))
+		for i, uid := range f.Sessions {
+			v[i] = uid
+		}
+		add("s.uid IN ("+marks(len(v))+")", v...)
+	}
+	if f.Title != "" {
+		t := textx.Fold(f.Title)
+		add("(s.id IN (SELECT id FROM sessions WHERE instr(fold(title), ?) > 0) OR d.id IN (SELECT id FROM decisions WHERE instr(fold(title), ?) > 0))", t, t)
+	}
 	if f.From > 0 {
 		add("coalesce(m.ts, d.created_at) >= ?", f.From)
 	}
@@ -58,23 +86,25 @@ func (f Filter) where() (string, []any) {
 		add(`s.id IN (SELECT x.session_id FROM edits e JOIN messages x ON x.id = e.message_id WHERE e.path = ? OR e.path LIKE ? ESCAPE '\')`, f.File, "%/"+escapeLike(f.File))
 	}
 	if len(f.Roles) > 0 {
-		q := "m.role IN (?" + strings.Repeat(", ?", len(f.Roles)-1) + ")"
-		var v []any
-		decisions := false
-		for _, r := range f.Roles {
-			v = append(v, r)
-			decisions = decisions || r == "decision"
+		v := make([]any, len(f.Roles))
+		for i, r := range f.Roles {
+			v[i] = r
 		}
-		if decisions {
+		q := "m.role IN (" + marks(len(v)) + ")"
+		if slices.Contains(f.Roles, "decision") {
 			q = "(" + q + " OR d.id IS NOT NULL)"
 		}
 		add(q, v...)
 	}
-	if len(w) == 0 {
-		return "", nil
+	for _, n := range f.Not {
+		if x, v := n.conds(); len(x) > 0 {
+			add("coalesce(("+strings.Join(x, " AND ")+"), 0) = 0", v...)
+		}
 	}
-	return " AND " + strings.Join(w, " AND "), a
+	return w, a
 }
+
+func marks(n int) string { return strings.TrimSuffix(strings.Repeat("?, ", n), ", ") }
 
 func escapeLike(s string) string {
 	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
@@ -85,6 +115,16 @@ func (s *Store) MatchText(ctx context.Context, match string, f Filter, limit int
 	rows, err := s.ro.QueryContext(ctx, `SELECT c.id FROM (SELECT rowid AS id, bm25(chunks_fts, 1.0, 1.0) AS score FROM chunks_fts WHERE chunks_fts MATCH ?) r
 		CROSS JOIN chunks c ON c.id = r.id`+strings.TrimPrefix(hitFrom, "\n\tFROM chunks c")+`WHERE 1`+w+` ORDER BY r.score LIMIT ?`,
 		append(append([]any{match}, args...), limit)...)
+	return ids(rows, err)
+}
+
+func (s *Store) Latest(ctx context.Context, f Filter, limit int) ([]int64, error) {
+	w, args := f.where()
+	rows, err := s.ro.QueryContext(ctx, `SELECT c.id`+hitFrom+`WHERE 1`+w+` ORDER BY coalesce(m.ts, d.created_at) DESC, c.id LIMIT ?`, append(args, limit)...)
+	return ids(rows, err)
+}
+
+func ids(rows *sql.Rows, err error) ([]int64, error) {
 	if err != nil {
 		return nil, err
 	}
@@ -118,20 +158,20 @@ func (s *Store) EachVector(ctx context.Context, f Filter, each func(id int64, ve
 	return rows.Err()
 }
 
-func (s *Store) Hits(ctx context.Context, ids []int64) (map[int64]Hit, error) {
+func (s *Store) Hits(ctx context.Context, chunks []int64) (map[int64]Hit, error) {
 	out := map[int64]Hit{}
-	if len(ids) == 0 {
+	if len(chunks) == 0 {
 		return out, nil
 	}
-	args := make([]any, len(ids))
-	for i, id := range ids {
+	args := make([]any, len(chunks))
+	for i, id := range chunks {
 		args[i] = id
 	}
 	rows, err := s.ro.QueryContext(ctx, `SELECT c.id, coalesce(s.uid, d.session_uid), coalesce(s.agent, ''), coalesce(p.name, ''), coalesce(s.title, ''),
 		coalesce(m.n, d.message_n), coalesce(m.role, 'decision'),
 		CASE WHEN d.id IS NOT NULL THEN `+decisionText+` WHEN m.tool <> '' THEN m.tool || ' ' || m.input ELSE m.text END,
 		c.start, c.stop, coalesce(m.ts, d.created_at), coalesce(d.uid, ''), coalesce(d.replaced_by, ''), coalesce(s.child, 0)`+hitFrom+
-		`WHERE c.id IN (?`+strings.Repeat(", ?", len(ids)-1)+`)`, args...)
+		`WHERE c.id IN (`+marks(len(chunks))+`)`, args...)
 	if err != nil {
 		return nil, err
 	}

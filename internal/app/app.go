@@ -5,13 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/mihb123/kyuc/internal/blame"
 	"github.com/mihb123/kyuc/internal/config"
 	"github.com/mihb123/kyuc/internal/daemon"
 	"github.com/mihb123/kyuc/internal/ingest"
@@ -77,73 +74,11 @@ func (a *App) Here(ctx context.Context) (store.Project, bool, error) {
 	return p, err == nil, err
 }
 
-type Scope struct {
-	Project string
-	All     bool
-	Agent   string
-	Roles   []string
-	Session string
-	File    string
-	From    string
-	To      string
-}
-
-func (a *App) Filter(ctx context.Context, s Scope) (store.Filter, error) {
-	f := store.Filter{Agent: s.Agent, Roles: s.Roles, File: s.File}
-	var err error
-	if f.From, err = parseDay(s.From, 0); err != nil {
-		return f, err
-	}
-	if f.To, err = parseDay(s.To, 1); err != nil {
-		return f, err
-	}
-	switch {
-	case s.Session != "":
-		v, err := a.Store.Session(ctx, s.Session)
-		if err != nil {
-			return f, err
-		}
-		f.SessionUID = v.UID
-	case s.Project != "":
-		p, err := a.Store.Project(ctx, a.Cfg.Host, s.Project)
-		if err != nil {
-			return f, err
-		}
-		f.ProjectUID = p.UID
-	case !s.All:
-		p, ok, err := a.Here(ctx)
-		if err != nil {
-			return f, err
-		}
-		if ok {
-			f.ProjectUID = p.UID
-		}
-	}
-	return f, nil
-}
-
-var ago = regexp.MustCompile(`^(\d+)d$`)
-
-func parseDay(s string, plus int) (int64, error) {
-	if s == "" {
-		return 0, nil
-	}
-	if m := ago.FindStringSubmatch(s); m != nil {
-		n, _ := strconv.Atoi(m[1])
-		return time.Now().AddDate(0, 0, -n).UnixMilli(), nil
-	}
-	t, err := time.ParseInLocation("2006-01-02", s, time.Local)
-	if err != nil {
-		return 0, fmt.Errorf("ngày %q phải có dạng YYYY-MM-DD hoặc 30d", s)
-	}
-	return t.AddDate(0, 0, plus).UnixMilli(), nil
-}
-
 func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]search.Result, string, error) {
 	if err := a.Refresh(ctx); err != nil {
 		return nil, "", err
 	}
-	f, err := a.Filter(ctx, s)
+	parsed, f, err := a.query(ctx, q, s)
 	if err != nil {
 		return nil, "", err
 	}
@@ -154,7 +89,7 @@ func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]searc
 	if a.Cfg.EmbeddingOn() {
 		em = a.Client
 	}
-	return search.Run(ctx, a.Store, em, q, f, min(limit, 100))
+	return search.Run(ctx, a.Store, em, parsed, f, min(limit, 100))
 }
 
 func SplitRef(ref string) (string, int, error) {
@@ -167,61 +102,6 @@ func SplitRef(ref string) (string, int, error) {
 		return "", 0, fmt.Errorf("ref %q phải có dạng agent:id#số", ref)
 	}
 	return uid, v, nil
-}
-
-type View struct {
-	Session  store.Session
-	Parent   string
-	Children []store.Session
-	Messages []store.Message
-	Total    int
-}
-
-func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool) (View, error) {
-	uid, n, err := SplitRef(ref)
-	if err != nil {
-		return View{}, err
-	}
-	v := View{}
-	if v.Session, err = a.Store.Session(ctx, uid); err != nil {
-		return v, err
-	}
-	if n > 0 && from == 0 && to == 0 {
-		from, to = max(1, n-3), n+3
-		if !tools {
-			from, to, err = a.around(ctx, v.Session.ID, n)
-			if err != nil {
-				return v, err
-			}
-		}
-	}
-	if v.Messages, err = a.Store.Messages(ctx, v.Session.ID, from, to, tools); err != nil {
-		return v, err
-	}
-	if v.Session.ParentUID != "" {
-		v.Parent = v.Session.ParentUID
-		if p, err := a.Store.Session(ctx, v.Session.ParentUID); err == nil {
-			if k, err := a.Store.MessageN(ctx, p.ID, v.Session.ParentKey); err == nil && k > 0 {
-				v.Parent = search.Ref(p.UID, k)
-			}
-		}
-	}
-	v.Children, err = a.Store.Children(ctx, v.Session.UID)
-	return v, err
-}
-
-func (a *App) around(ctx context.Context, session int64, n int) (int, int, error) {
-	all, err := a.Store.Messages(ctx, session, 0, 0, false)
-	if err != nil || len(all) == 0 {
-		return n, n, err
-	}
-	at := 0
-	for i, m := range all {
-		if m.N <= n {
-			at = i
-		}
-	}
-	return all[max(0, at-2)].N, max(n, all[min(len(all)-1, at+2)].N), nil
 }
 
 type DecisionInput struct {
@@ -277,32 +157,4 @@ func needle(s string) string {
 		}
 	}
 	return best
-}
-
-func (a *App) Blame(ctx context.Context, target string) ([]blame.Range, error) {
-	path, from, to := target, 0, 0
-	if i := strings.LastIndex(target, ":"); i > 0 {
-		x, y, dash := strings.Cut(target[i+1:], "-")
-		if n, err := strconv.Atoi(x); err == nil {
-			path, from, to = target[:i], n, n
-			if dash {
-				if to, err = strconv.Atoi(y); err != nil {
-					return nil, fmt.Errorf("khoảng dòng %q không hợp lệ", target[i+1:])
-				}
-			}
-		}
-	}
-	abs, err := filepath.Abs(path)
-	if err != nil {
-		return nil, err
-	}
-	if err := a.Refresh(ctx); err != nil {
-		return nil, err
-	}
-	root, _ := a.Roots.Resolve(filepath.Dir(abs))
-	p, err := a.Store.Project(ctx, a.Cfg.Host, root)
-	if err != nil {
-		return nil, err
-	}
-	return blame.File(ctx, a.Store, p, root, abs, from, to)
 }

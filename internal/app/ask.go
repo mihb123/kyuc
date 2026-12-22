@@ -22,8 +22,8 @@ Câu hỏi: %s
 Các đoạn trích:
 `
 
-func (a *App) Ask(ctx context.Context, q string, s Scope) (string, error) {
-	rs, _, err := a.Search(ctx, q, s, 12)
+func (a *App) Ask(ctx context.Context, q string, s Scope, limit int) (string, error) {
+	rs, _, err := a.Search(ctx, q, s, limit)
 	if err != nil {
 		return "", err
 	}

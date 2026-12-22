@@ -1,0 +1,184 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/mihb123/kyuc/internal/search"
+	"github.com/mihb123/kyuc/internal/store"
+)
+
+var (
+	agents = []string{"claude", "codex", "agy"}
+	roles  = []string{"user", "agent", "assistant", "tool", "decision"}
+)
+
+type Scope struct {
+	Project  string
+	All      bool
+	Agent    string
+	Roles    []string
+	Session  string
+	Sessions []string
+	File     string
+	Title    string
+	From     string
+	To       string
+	Archived bool
+}
+
+func (a *App) Filter(ctx context.Context, s Scope) (store.Filter, error) {
+	f := store.Filter{Agent: s.Agent, Roles: s.Roles, File: s.File, Title: s.Title, Sessions: s.Sessions, Archived: s.Archived}
+	if s.Agent != "" && !slices.Contains(agents, s.Agent) {
+		return f, fmt.Errorf("agent %q phải là %s", s.Agent, strings.Join(agents, ", "))
+	}
+	for _, r := range s.Roles {
+		if !slices.Contains(roles, r) {
+			return f, fmt.Errorf("role %q phải là %s", r, strings.Join(roles, ", "))
+		}
+	}
+	var err error
+	if f.From, err = since(s.From); err != nil {
+		return f, err
+	}
+	if f.To, err = until(s.To); err != nil {
+		return f, err
+	}
+	if s.Session != "" {
+		v, err := a.Session(ctx, s.Session)
+		if err != nil {
+			return f, err
+		}
+		f.SessionUID = v.UID
+	}
+	switch {
+	case s.Project != "":
+		p, err := a.Project(ctx, s.Project)
+		if err != nil {
+			return f, err
+		}
+		f.ProjectUID = p.UID
+	case !s.All && s.Session == "" && s.Sessions == nil:
+		p, ok, err := a.Here(ctx)
+		if err != nil {
+			return f, err
+		}
+		if ok {
+			f.ProjectUID = p.UID
+		}
+	}
+	return f, nil
+}
+
+func (a *App) Project(ctx context.Context, ref string) (store.Project, error) {
+	if strings.HasPrefix(ref, "~/") {
+		ref = filepath.Join(a.Home, ref[2:])
+	}
+	if len(ref) > 1 {
+		ref = strings.TrimSuffix(ref, "/")
+	}
+	return a.Store.Project(ctx, a.Cfg.Host, ref)
+}
+
+func (a *App) query(ctx context.Context, q string, s Scope) (search.Query, store.Filter, error) {
+	parsed, terms := search.Parse(q)
+	if strings.TrimSpace(parsed.Text) == "" && len(terms) == 0 {
+		return parsed, store.Filter{}, errors.New("thiếu nội dung tìm")
+	}
+	var from, to int64
+	var not []store.Filter
+	for _, t := range terms {
+		if isTime(t.Key) {
+			if t.Not {
+				return parsed, store.Filter{}, fmt.Errorf("không loại trừ được theo %s, hãy dùng after:… hoặc before:…", t.Key)
+			}
+			x, y, err := period(t.Value)
+			if err != nil {
+				return parsed, store.Filter{}, err
+			}
+			if t.Key != "before" {
+				from = max(from, x.UnixMilli())
+			}
+			if t.Key == "before" {
+				y = x
+			}
+			if t.Key != "after" && (to == 0 || y.UnixMilli() < to) {
+				to = y.UnixMilli()
+			}
+			continue
+		}
+		if t.Key == "is" {
+			if t.Value != "archived" {
+				return parsed, store.Filter{}, fmt.Errorf("is:%s không có, chỉ có is:archived", t.Value)
+			}
+			s.Archived = !t.Not
+			continue
+		}
+		target := &s
+		if t.Not {
+			target = &Scope{All: true}
+		}
+		if err := a.apply(ctx, target, t); err != nil {
+			return parsed, store.Filter{}, err
+		}
+		if t.Not {
+			f, err := a.Filter(ctx, *target)
+			if err != nil {
+				return parsed, f, err
+			}
+			not = append(not, f)
+		}
+	}
+	f, err := a.Filter(ctx, s)
+	if err != nil {
+		return parsed, f, err
+	}
+	f.Not, f.From = not, max(f.From, from)
+	if to > 0 && (f.To == 0 || to < f.To) {
+		f.To = to
+	}
+	return parsed, f, nil
+}
+
+func isTime(key string) bool { return key == "after" || key == "before" || key == "during" }
+
+func (a *App) apply(ctx context.Context, s *Scope, t search.Term) error {
+	switch t.Key {
+	case "project":
+		s.Project = t.Value
+	case "agent":
+		s.Agent = t.Value
+	case "role":
+		s.Roles = append(s.Roles, strings.Split(t.Value, ",")...)
+	case "session":
+		s.Session = t.Value
+	case "title":
+		s.Title = t.Value
+	case "file":
+		s.File = t.Value
+	case "wrote":
+		path, lines, _ := strings.Cut(t.Value, "#L")
+		if lines != "" {
+			path += ":" + strings.ReplaceAll(lines, "L", "")
+		}
+		rs, err := a.Blame(ctx, path)
+		if err != nil {
+			return err
+		}
+		s.Sessions = []string{}
+		for _, r := range rs {
+			uid, _, err := SplitRef(r.Ref)
+			if err != nil {
+				return err
+			}
+			if uid != "" && !slices.Contains(s.Sessions, uid) {
+				s.Sessions = append(s.Sessions, uid)
+			}
+		}
+	}
+	return nil
+}

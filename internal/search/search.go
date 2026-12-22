@@ -40,9 +40,10 @@ var questions = map[string]bool{"tai sao": true, "vi sao": true, "nhu the nao": 
 
 var quoted = regexp.MustCompile(`"([^"]+)"`)
 
-func Run(ctx context.Context, st *store.Store, em Embedder, q string, f store.Filter, limit int) ([]Result, string, error) {
+func Run(ctx context.Context, st *store.Store, em Embedder, query Query, f store.Filter, limit int) ([]Result, string, error) {
+	q := query.Text
 	if len(textx.Words(q)) == 0 {
-		return nil, "", fmt.Errorf("thiếu nội dung tìm")
+		return latest(ctx, st, query, f, limit)
 	}
 	if len(f.Roles) == 0 {
 		f.Roles = []string{"user", "agent", "assistant", "decision"}
@@ -92,6 +93,35 @@ func Run(ctx context.Context, st *store.Store, em Embedder, q string, f store.Fi
 	}
 	sort.SliceStable(ids, func(i, j int) bool { return score[ids[i]] > score[ids[j]] })
 	terms := textx.Words(textx.Fold(q))
+	return results(hits, ids, terms, query.Exclude, limit), note, nil
+}
+
+func latest(ctx context.Context, st *store.Store, query Query, f store.Filter, limit int) ([]Result, string, error) {
+	if len(f.Roles) == 0 {
+		f.Roles = []string{"user", "agent", "decision"}
+	}
+	ids, err := st.Latest(ctx, f, pool)
+	if err != nil {
+		return nil, "", err
+	}
+	hits, err := st.Hits(ctx, ids)
+	return results(hits, ids, nil, query.Exclude, limit), "", err
+}
+
+func excluded(part string, phrases []string) bool {
+	if len(phrases) == 0 {
+		return false
+	}
+	have := " " + strings.Join(textx.Words(textx.Fold(part)), " ") + " "
+	for _, p := range phrases {
+		if w := textx.Words(textx.Fold(p)); len(w) > 0 && strings.Contains(have, " "+strings.Join(w, " ")+" ") {
+			return true
+		}
+	}
+	return false
+}
+
+func results(hits map[int64]store.Hit, ids []int64, terms, exclude []string, limit int) []Result {
 	seen := map[string]bool{}
 	var out []Result
 	for _, id := range ids {
@@ -101,18 +131,17 @@ func Run(ctx context.Context, st *store.Store, em Embedder, q string, f store.Fi
 		}
 		ref := Ref(h.Session, h.N)
 		part := h.Part()
-		if seen[ref] && h.Decision == "" || seen[part] {
+		if seen[ref] && h.Decision == "" || seen[part] || excluded(part, exclude) {
 			continue
 		}
 		seen[ref], seen[part] = true, true
-		role := h.Role
-		out = append(out, Result{Ref: ref, Project: h.Project, Agent: h.Agent, Role: role, Title: h.Title, At: h.TS,
+		out = append(out, Result{Ref: ref, Project: h.Project, Agent: h.Agent, Role: h.Role, Title: h.Title, At: h.TS,
 			Snippet: textx.Snippet(part, terms, snippetWidth), Decision: h.Decision, Replaced: h.Replaced})
 		if len(out) == limit {
 			break
 		}
 	}
-	return out, note, nil
+	return out
 }
 
 func Ref(session string, n int) string {

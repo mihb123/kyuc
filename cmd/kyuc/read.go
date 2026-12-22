@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"strconv"
@@ -30,60 +29,87 @@ func printJSON(v any) error {
 	return e.Encode(v)
 }
 
-func scopeFlags(fs *flag.FlagSet) *app.Scope {
+func projectFlags(fs *flagSet) *app.Scope {
 	s := &app.Scope{}
-	fs.StringVar(&s.Project, "p", "", "dự án (tên, đường dẫn, host:đường/dẫn); mặc định là thư mục hiện tại")
-	fs.BoolVar(&s.All, "all", false, "mọi dự án")
-	fs.StringVar(&s.Agent, "agent", "", "claude, codex hoặc agy")
-	fs.StringVar(&s.From, "from", "", "từ ngày YYYY-MM-DD hoặc 30d")
-	fs.StringVar(&s.To, "to", "", "đến ngày YYYY-MM-DD")
+	fs.StringVar(&s.Project, "project", "", "Trong `dự án` này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại")
+	fs.alias("p", "project")
+	fs.BoolVar(&s.All, "all", false, "Ở mọi dự án")
 	return s
 }
 
-func searchFlags(name string, args []string) (*app.Scope, *int, *bool, string, error) {
-	fs := flags(name)
+func scopeFlags(fs *flagSet) *app.Scope {
+	s := projectFlags(fs)
+	fs.StringVar(&s.Agent, "agent", "", "Chỉ `agent` này: claude, codex hoặc agy")
+	fs.StringVar(&s.From, "from", "", "Từ `lúc` này: 2026-11-01, 7d, yesterday")
+	fs.StringVar(&s.To, "to", "", "Đến hết `lúc` này")
+	return s
+}
+
+func limitFlag(fs *flagSet, def int, usage string) *int {
+	n := fs.Int("limit", def, usage)
+	fs.alias("n", "limit")
+	return n
+}
+
+func jsonFlag(fs *flagSet) *bool { return fs.Bool("json", false, "In kết quả dạng JSON") }
+
+func queryFlags(fs *flagSet) (*app.Scope, *string) {
 	s := scopeFlags(fs)
-	roles := fs.String("role", "", "user, agent, assistant, decision, tool (cách nhau dấu phẩy); mặc định trừ tool")
-	fs.StringVar(&s.File, "file", "", "chỉ phiên từng sửa file này")
-	fs.StringVar(&s.Session, "session", "", "chỉ trong một phiên")
-	n := fs.Int("n", 10, "số kết quả")
-	asJSON := fs.Bool("json", false, "in JSON")
-	pos, err := parse(fs, args)
-	if err != nil {
-		return nil, nil, nil, "", err
+	fs.StringVar(&s.File, "file", "", "Chỉ phiên từng sửa `file` này")
+	fs.StringVar(&s.Session, "session", "", "Chỉ trong `phiên` này")
+	return s, fs.String("role", "", "Chỉ các `loại` tin này, cách nhau dấu phẩy; bỏ trống là mọi loại trừ tool")
+}
+
+func withRoles(s *app.Scope, roles string) app.Scope {
+	if roles != "" {
+		s.Roles = strings.Split(roles, ",")
 	}
-	if *roles != "" {
-		s.Roles = strings.Split(*roles, ",")
-	}
-	q, err := one(pos, "câu hỏi")
-	return s, n, asJSON, q, err
+	return *s
 }
 
 func cmdSearch(ctx context.Context, args []string) error {
-	s, n, asJSON, q, err := searchFlags("search", args)
+	fs := flags("search")
+	s, roles := queryFlags(fs)
+	n := limitFlag(fs, 10, "Tối đa `n` kết quả, nhiều nhất 100")
+	asJSON := jsonFlag(fs)
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	q, err := one(fs, pos, "câu hỏi")
 	if err != nil {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
-		rs, note, err := a.Search(ctx, q, *s, *n)
+		rs, note, err := a.Search(ctx, q, withRoles(s, *roles), *n)
 		if err != nil {
 			return err
+		}
+		if note != "" {
+			fmt.Fprintln(os.Stderr, note)
 		}
 		if *asJSON {
 			return printJSON(rs)
 		}
-		fmt.Print(app.SearchText(rs, note))
+		fmt.Print(app.SearchText(rs, ""))
 		return nil
 	})
 }
 
 func cmdAsk(ctx context.Context, args []string) error {
-	s, _, _, q, err := searchFlags("ask", args)
+	fs := flags("ask")
+	s, roles := queryFlags(fs)
+	n := limitFlag(fs, 12, "Trả lời từ tối đa `n` đoạn chat")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	q, err := one(fs, pos, "câu hỏi")
 	if err != nil {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
-		out, err := a.Ask(ctx, q, *s)
+		out, err := a.Ask(ctx, q, withRoles(s, *roles), *n)
 		if err == nil {
 			fmt.Println(out)
 		}
@@ -91,43 +117,103 @@ func cmdAsk(ctx context.Context, args []string) error {
 	})
 }
 
+func refOrCurrent(fs *flagSet, pos []string, current bool) (string, error) {
+	if current && len(pos) > 0 {
+		return "", badUsage(fs.name, "chỉ dùng một trong hai: ref hoặc --current")
+	}
+	if current {
+		return app.CurrentSession()
+	}
+	return one(fs, pos, "ref, ví dụ claude:75ad04d0#112")
+}
+
 func cmdShow(ctx context.Context, args []string) error {
 	fs := flags("show")
-	span := fs.String("m", "", "khoảng tin, ví dụ 1-40")
-	tools := fs.Bool("tools", false, "kèm lệnh và output tool")
-	width := fs.Int("w", 0, "cắt mỗi tin ở số ký tự này")
-	asJSON := fs.Bool("json", false, "in JSON")
+	format := fs.String("format", "prose", "`Kiểu` xem: prose, full hoặc outline")
+	span := fs.String("messages", "", "`Khoảng` tin, ví dụ 1-40")
+	fs.alias("m", "messages")
+	current := fs.Bool("current", false, "Phiên Claude Code đang chạy lệnh này")
+	width := fs.Int("width", 0, "Cắt mỗi tin ở số `ký tự` này")
+	fs.alias("w", "width")
+	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	ref, err := one(pos, "ref hoặc phiên")
+	ref, err := refOrCurrent(fs, pos, *current)
 	if err != nil {
 		return err
 	}
+	if *format != "prose" && *format != "full" && *format != "outline" {
+		return badUsage(fs.name, "không có kiểu xem %q, chỉ có prose, full, outline", *format)
+	}
 	from, to := 0, 0
 	if *span != "" {
-		x, y, _ := strings.Cut(*span, "-")
-		from, err = strconv.Atoi(x)
-		if err == nil && y != "" {
-			to, err = strconv.Atoi(y)
-		}
-		if err != nil {
-			return fmt.Errorf("khoảng tin %q không hợp lệ", *span)
+		if from, to, err = pair(*span, "-"); err != nil {
+			return badUsage(fs.name, "khoảng tin %q phải có dạng 1-40", *span)
 		}
 	}
 	return withApp(ctx, func(a *app.App) error {
 		if err := a.Refresh(ctx); err != nil {
 			return err
 		}
-		v, err := a.Show(ctx, ref, from, to, *tools)
+		var v app.View
+		if *format == "outline" {
+			v, err = a.Outline(ctx, ref)
+		} else {
+			v, err = a.Show(ctx, ref, from, to, *format == "full")
+		}
+		if err != nil {
+			return err
+		}
+		switch {
+		case *asJSON:
+			return printJSON(v)
+		case *format == "outline":
+			fmt.Print(app.OutlineText(v))
+		default:
+			fmt.Print(app.ViewText(v, *width))
+		}
+		return nil
+	})
+}
+
+func pair(s, sep string) (int, int, error) {
+	x, y, two := strings.Cut(s, sep)
+	from, err := strconv.Atoi(x)
+	if err != nil || !two || y == "" {
+		return from, from, err
+	}
+	n, err := strconv.Atoi(strings.TrimPrefix(y, "+"))
+	if strings.HasPrefix(y, "+") {
+		n += from - 1
+	}
+	return from, n, err
+}
+
+func cmdTree(ctx context.Context, args []string) error {
+	fs := flags("tree")
+	asJSON := jsonFlag(fs)
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	ref, err := refOrCurrent(fs, pos, len(pos) == 0)
+	if err != nil {
+		return err
+	}
+	return withApp(ctx, func(a *app.App) error {
+		if err := a.Refresh(ctx); err != nil {
+			return err
+		}
+		n, err := a.Tree(ctx, ref)
 		if err != nil {
 			return err
 		}
 		if *asJSON {
-			return printJSON(v)
+			return printJSON(n)
 		}
-		fmt.Print(app.ViewText(v, *width))
+		fmt.Print(app.TreeText(n))
 		return nil
 	})
 }
@@ -135,10 +221,11 @@ func cmdShow(ctx context.Context, args []string) error {
 func cmdSessions(ctx context.Context, args []string) error {
 	fs := flags("sessions")
 	s := scopeFlags(fs)
-	children := fs.Bool("children", false, "kèm phiên con do agent khác gọi")
-	n := fs.Int("n", 30, "số phiên")
-	asJSON := fs.Bool("json", false, "in JSON")
-	if _, err := parse(fs, args); err != nil {
+	children := fs.Bool("children", false, "Kèm phiên con do agent khác gọi")
+	fs.BoolVar(&s.Archived, "archived", false, "Chỉ phiên đã lưu trữ")
+	n := limitFlag(fs, 30, "Tối đa `n` phiên")
+	asJSON := jsonFlag(fs)
+	if err := none(fs, args); err != nil {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
@@ -156,6 +243,9 @@ func cmdSessions(ctx context.Context, args []string) error {
 		if *asJSON {
 			return printJSON(l)
 		}
+		if len(l) == 0 {
+			fmt.Fprintln(os.Stderr, "không có phiên nào; --all để xem mọi dự án")
+		}
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 		for _, v := range l {
 			fmt.Fprintf(w, "%s\t%s\t%s\t%d tin\t%s\n", app.Time(v.UpdatedAt), v.Project, v.UID, v.Messages, textx.Short(v.Title, 60))
@@ -167,17 +257,20 @@ func cmdSessions(ctx context.Context, args []string) error {
 func cmdDecide(ctx context.Context, args []string) error {
 	fs := flags("decide")
 	var in app.DecisionInput
-	fs.StringVar(&in.Choice, "choice", "", "đã chọn gì (bắt buộc)")
-	fs.StringVar(&in.Why, "why", "", "lý do")
-	fs.StringVar(&in.Rejected, "rejected", "", "phương án đã loại và lý do")
-	fs.StringVar(&in.Replaces, "replaces", "", "id quyết định cũ bị thay")
-	fs.StringVar(&in.Ref, "ref", "", "ref đoạn chat gốc; mặc định tự tìm phiên hiện tại")
+	fs.StringVar(&in.Choice, "choice", "", "Đã `chọn` gì (bắt buộc)")
+	fs.StringVar(&in.Why, "why", "", "`Lý do` chính")
+	fs.StringVar(&in.Rejected, "rejected", "", "Phương án đã `loại` và lý do loại")
+	fs.StringVar(&in.Replaces, "replaces", "", "`ID` quyết định cũ bị thay")
+	fs.StringVar(&in.Ref, "ref", "", "`Ref` đoạn chat gốc; bỏ trống thì tự tìm phiên hiện tại")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	if in.Title, err = one(pos, "vấn đề cần quyết"); err != nil {
+	if in.Title, err = one(fs, pos, "vấn đề cần quyết"); err != nil {
 		return err
+	}
+	if in.Choice == "" {
+		return badUsage(fs.name, "thiếu --choice")
 	}
 	return withApp(ctx, func(a *app.App) error {
 		d, err := a.Decide(ctx, in)
@@ -190,11 +283,11 @@ func cmdDecide(ctx context.Context, args []string) error {
 
 func cmdDecisions(ctx context.Context, args []string) error {
 	fs := flags("decisions")
-	s := scopeFlags(fs)
-	old := fs.Bool("old", false, "kèm quyết định đã bị thay")
-	n := fs.Int("n", 50, "số quyết định")
-	asJSON := fs.Bool("json", false, "in JSON")
-	if _, err := parse(fs, args); err != nil {
+	s := projectFlags(fs)
+	old := fs.Bool("old", false, "Kèm quyết định đã bị thay")
+	n := limitFlag(fs, 50, "Tối đa `n` quyết định")
+	asJSON := jsonFlag(fs)
+	if err := none(fs, args); err != nil {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
@@ -216,14 +309,23 @@ func cmdDecisions(ctx context.Context, args []string) error {
 
 func cmdBlame(ctx context.Context, args []string) error {
 	fs := flags("blame")
-	asJSON := fs.Bool("json", false, "in JSON")
+	lines := fs.String("lines", "", "Các `dòng` cần xem như git blame -L: 40,60 hoặc 40,+20")
+	fs.alias("L", "lines")
+	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	target, err := one(pos, "file")
+	target, err := one(fs, pos, "file")
 	if err != nil {
 		return err
+	}
+	if *lines != "" {
+		from, to, err := pair(*lines, ",")
+		if err != nil {
+			return badUsage(fs.name, "khoảng dòng %q phải có dạng 40,60 hoặc 40,+20", *lines)
+		}
+		target = fmt.Sprintf("%s:%d-%d", target, from, to)
 	}
 	return withApp(ctx, func(a *app.App) error {
 		rs, err := a.Blame(ctx, target)
@@ -240,12 +342,12 @@ func cmdBlame(ctx context.Context, args []string) error {
 
 func cmdSQL(ctx context.Context, args []string) error {
 	fs := flags("sql")
-	asJSON := fs.Bool("json", false, "in JSON")
+	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	q, err := one(pos, "câu SQL")
+	q, err := one(fs, pos, "câu SQL")
 	if err != nil {
 		return err
 	}

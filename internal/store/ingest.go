@@ -25,6 +25,7 @@ type Session struct {
 	StartedAt, UpdatedAt        int64
 	Project                     string
 	Messages                    int
+	Archived                    bool
 }
 
 type Edit struct{ Path, Added string }
