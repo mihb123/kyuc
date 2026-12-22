@@ -1,0 +1,13 @@
+CREATE TABLE accent_words (
+  plain TEXT NOT NULL,
+  word TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (plain, word)
+) WITHOUT ROWID;
+
+CREATE TABLE accent_pairs (
+  a TEXT NOT NULL,
+  b TEXT NOT NULL,
+  n INTEGER NOT NULL,
+  PRIMARY KEY (a, b)
+) WITHOUT ROWID;

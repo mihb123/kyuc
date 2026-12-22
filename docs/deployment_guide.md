@@ -32,7 +32,7 @@ Bản mới có thêm migration thì bản cũ không mở được database: sa
 | `ignore` | `[]` | Thư mục không lưu, ngoài `/tmp` |
 | `redact_extra` | `[]` | Regex che thêm; đổi xong chạy `kyuc redact` |
 | `embedding` | `true` | Tắt thì chỉ tìm theo từ khoá |
-| `threads` | `4` | Số luồng CPU cho embedding |
+| `threads` | `2` | Số luồng CPU cho embedding |
 | `ask_command` | `claude -p …` | Lệnh nhận prompt qua stdin cho `kyuc ask` |
 
 Đổi xong: `systemctl --user restart kyuc`.

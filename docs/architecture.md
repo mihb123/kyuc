@@ -5,7 +5,7 @@ flowchart LR
   A["log Claude, Codex, agy"] -->|"đọc phần mới, 15 giây/lần"| P["source: phân tích"]
   P --> R["redact: che secret"]
   R --> D[("kyuc.db: SQLite + FTS5")]
-  D --> E["embed: llama-server, EmbeddingGemma 2"]
+  D --> E["embed: llama-server, Bekko a25m"]
   E -->|"vector int8"| D
   C["CLI"] --> S["search, show, blame, decide"]
   M["MCP cho agent"] --> S
@@ -20,8 +20,8 @@ flowchart LR
 | Đọc file log, không dùng hook | Không làm chậm hay chặn agent; nạp được cả lịch sử cũ; Codex không phải duyệt hook. `search`, `show`, `blame` tự nạp tin mới trước khi trả lời |
 | Một DB chung cho cả máy | Tìm được xuyên dự án; dự án là bộ lọc |
 | Dự án = `host:đường/dẫn gốc git` | Thư mục con và git worktree tính vào repo gốc. Gộp = trỏ nhiều đường dẫn vào một dự án, tách lại được |
-| Vector quét thẳng, không dùng extension | Vài chục nghìn đoạn, mỗi đoạn 768 byte |
-| Embedding là tiến trình con | Binary Go thuần, không CGO; tự tắt sau 5 phút rảnh |
+| Vector quét thẳng, không dùng extension | Vài chục nghìn đoạn, mỗi đoạn 384 byte |
+| Embedding là tiến trình con | Binary Go thuần, không CGO; tự tắt sau 30 phút rảnh |
 
 ## Package
 
@@ -36,6 +36,7 @@ internal/redact     che secret
 internal/store      SQLite, migration, mọi câu SQL
 internal/search     tách câu tìm, xếp hạng
 internal/embed      model embedding
+internal/accent     khôi phục dấu tiếng Việt
 internal/blame      dòng code → phiên chat
 internal/transfer   export, import, đồng bộ ssh
 internal/setup      kết nối agent, systemd
@@ -50,6 +51,7 @@ Ai được import ai: `test/arch/layout_test.go`. SQL chỉ nằm trong `intern
 |---|---|
 | Nạp log mới, nối phiên con | 15 giây, và ngay khi có lệnh đọc |
 | Tạo vector còn thiếu | Khi có tin mới; thử lại mỗi phút |
+| Học lại thống kê dấu | Khi số tin tăng 5%, hoặc sau khi xoá, che lại dữ liệu |
 | Xoá phiên quá `keep_days` | Mỗi ngày, chỉ khi `keep_days` > 0 |
 
 Không có tiến trình nền thì lệnh vẫn chạy: tự nạp log và tìm theo từ khoá.

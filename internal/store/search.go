@@ -142,7 +142,7 @@ func ids(rows *sql.Rows, err error) ([]int64, error) {
 
 func (s *Store) EachVector(ctx context.Context, f Filter, each func(id int64, vec []byte)) error {
 	w, args := f.where()
-	rows, err := s.ro.QueryContext(ctx, `SELECT c.id, c.vec`+hitFrom+`WHERE c.vec IS NOT NULL`+w, args...)
+	rows, err := s.ro.QueryContext(ctx, `SELECT c.id, c.vec`+hitFrom+`WHERE c.embed = 1`+w, args...)
 	if err != nil {
 		return err
 	}

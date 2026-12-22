@@ -75,6 +75,14 @@ func (a *App) Here(ctx context.Context) (store.Project, bool, error) {
 }
 
 func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]search.Result, string, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var em search.Embedder
+	if a.Cfg.EmbeddingOn() {
+		em = a.Client
+	}
+	text, _ := search.Parse(q)
+	mean := search.Understand(ctx, a.Store, em, text)
 	if err := a.Refresh(ctx); err != nil {
 		return nil, "", err
 	}
@@ -85,11 +93,7 @@ func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]searc
 	if limit <= 0 {
 		limit = 10
 	}
-	var em search.Embedder
-	if a.Cfg.EmbeddingOn() {
-		em = a.Client
-	}
-	return search.Run(ctx, a.Store, em, parsed, f, min(limit, 100))
+	return search.Run(ctx, a.Store, mean, parsed, f, min(limit, 100))
 }
 
 func SplitRef(ref string) (string, int, error) {

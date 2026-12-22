@@ -6,6 +6,7 @@
 |---|---|
 | `00001_init.sql` | Toàn bộ bảng, view |
 | `00002_archived.sql` | `sessions.archived` |
+| `00003_accents.sql` | `accent_words`, `accent_pairs` |
 
 Đổi schema: thêm file `0000N_*.sql` mới; `PRAGMA user_version` giữ số đã chạy.
 
@@ -18,10 +19,11 @@
 | `messages` | Tin và lệnh tool; `n` là số trong ref `claude:…#n`. Input cắt ở 5.000 ký tự, output ở 2.000 |
 | `edits` | Các dòng agent đã thêm vào từng file, dùng cho `blame` |
 | `decisions` | Quyết định; `replaced_by` khác rỗng là đã bị thay |
-| `chunks`, `chunks_fts` | Đoạn ≤ 1.200 byte để tìm; `raw` có dấu, `folded` bỏ dấu; `vec` là vector int8 768 chiều |
+| `chunks`, `chunks_fts` | Đoạn ≤ 1.200 byte để tìm; `raw` có dấu, `folded` bỏ dấu; `vec` là vector int8 384 chiều, rỗng là chưa tạo |
 | `files` | Vị trí đã đọc của từng file log |
 | `deleted_sessions` | Phiên đã xoá, không nạp lại |
-| `meta` | Cờ nội bộ |
+| `accent_words`, `accent_pairs` | Số lần gặp mỗi từ và cặp từ, dùng để khôi phục dấu; xoá sạch rồi học lại khi có phiên bị xoá |
+| `meta` | Cờ nội bộ, tên model đang dùng |
 
 Hàm thêm: `fold(x)` bỏ dấu và viết thường.
 

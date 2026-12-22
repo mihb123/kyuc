@@ -61,7 +61,7 @@ func Load() (Config, error) {
 		c.Host, _ = os.Hostname()
 	}
 	if c.Threads <= 0 {
-		c.Threads = 4
+		c.Threads = 2
 	}
 	if len(c.AskCommand) == 0 {
 		c.AskCommand = []string{"claude", "-p", "--model", "claude-haiku-5-5", "--tools", "", "--no-session-persistence"}

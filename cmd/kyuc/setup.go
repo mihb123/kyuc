@@ -190,6 +190,13 @@ func cmdUpdate(ctx context.Context, args []string) error {
 	if err := update.Install(ctx, r.Tag, in.Bin); err != nil {
 		return err
 	}
+	if embed.HasDir(config.DataDir()) {
+		pull := exec.CommandContext(ctx, in.Bin, "model", "pull")
+		pull.Stderr = os.Stderr
+		if err := pull.Run(); err != nil {
+			fmt.Fprintln(os.Stderr, "tải model:", err)
+		}
+	}
 	if exec.CommandContext(ctx, "systemctl", "--user", "is-active", "-q", "kyuc").Run() != nil {
 		return nil
 	}

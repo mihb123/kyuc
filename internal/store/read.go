@@ -181,6 +181,9 @@ func (s *Store) Prune(ctx context.Context, before int64) error {
 
 func (s *Store) deleteWhere(ctx context.Context, cond string, arg any) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
+		if err := clearAccents(ctx, tx); err != nil {
+			return err
+		}
 		for _, q := range []string{
 			`INSERT OR REPLACE INTO deleted_sessions(uid, deleted_at) SELECT uid, unixepoch() * 1000 FROM sessions WHERE ` + cond,
 			`DELETE FROM chunks WHERE message_id IN (SELECT m.id FROM messages m JOIN sessions s ON s.id = m.session_id WHERE ` + strings.NewReplacer("parent_uid", "s.parent_uid", "uid", "s.uid", "updated_at", "s.updated_at").Replace(cond) + `)`,
