@@ -22,6 +22,7 @@ var allowed = map[string][]string{
 	"internal/textx":    {},
 	"internal/setup":    {},
 	"internal/embed":    {},
+	"internal/update":   {},
 	"internal/source":   {},
 	"internal/redact":   {"internal/textx"},
 	"internal/store":    {"internal/textx"},

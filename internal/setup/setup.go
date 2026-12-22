@@ -197,12 +197,23 @@ func (i Installer) Service(ctx context.Context) error {
 	if err := write(path, []byte(strings.ReplaceAll(unit, "__BIN__", i.Bin))); err != nil {
 		return err
 	}
-	for _, a := range [][]string{{"daemon-reload"}, {"enable", "-q", "kyuc"}, {"restart", "kyuc"}} {
-		if out, err := exec.CommandContext(ctx, "systemctl", append([]string{"--user"}, a...)...).CombinedOutput(); err != nil {
-			return fmt.Errorf("systemctl --user %s: %w: %s", strings.Join(a, " "), err, strings.TrimSpace(string(out)))
-		}
+	if err := systemctl(ctx, "daemon-reload"); err != nil {
+		return err
+	}
+	if err := systemctl(ctx, "enable", "-q", "kyuc"); err != nil {
+		return err
 	}
 	i.Log("systemd: %s", path)
+	return i.Restart(ctx)
+}
+
+func (i Installer) Restart(ctx context.Context) error { return systemctl(ctx, "restart", "kyuc") }
+
+func systemctl(ctx context.Context, args ...string) error {
+	out, err := exec.CommandContext(ctx, "systemctl", append([]string{"--user"}, args...)...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("systemctl --user %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+	}
 	return nil
 }
 

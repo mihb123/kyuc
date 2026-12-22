@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"embed"
 	"errors"
 	"fmt"
@@ -12,13 +13,24 @@ import (
 	"path/filepath"
 	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+
+	"github.com/mihb123/kyuc/internal/textx"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
 var ErrNotFound = errors.New("không tìm thấy")
+
+func init() {
+	sqlite.MustRegisterDeterministicScalarFunction("fold", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
+		if s, ok := args[0].(string); ok {
+			return textx.Fold(s), nil
+		}
+		return args[0], nil
+	})
+}
 
 type Store struct {
 	db   *sql.DB

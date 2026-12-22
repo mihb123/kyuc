@@ -52,17 +52,24 @@ func SearchText(rs []search.Result, note string) string {
 	return b.String()
 }
 
-func ViewText(v View, width int) string {
-	var b strings.Builder
+func head(b *strings.Builder, v View) {
 	s := v.Session
-	fmt.Fprintf(&b, "%s · %s · %s · %s\n%s → %s · %d tin", s.UID, s.Project, s.Host+":"+s.Root, s.Model, Time(s.StartedAt), Time(s.UpdatedAt), s.Messages)
+	fmt.Fprintf(b, "%s · %s · %s · %s\n%s → %s · %d tin", s.UID, s.Project, s.Host+":"+s.Root, s.Model, Time(s.StartedAt), Time(s.UpdatedAt), s.Messages)
 	if s.Title != "" {
-		fmt.Fprintf(&b, "\n%s", s.Title)
+		fmt.Fprintf(b, "\n%s", s.Title)
+	}
+	if s.Archived {
+		b.WriteString("\nđã lưu trữ")
 	}
 	if v.Parent != "" {
-		fmt.Fprintf(&b, "\nđược gọi từ %s", v.Parent)
+		fmt.Fprintf(b, "\nđược gọi từ %s", v.Parent)
 	}
 	b.WriteString("\n")
+}
+
+func ViewText(v View, width int) string {
+	var b strings.Builder
+	head(&b, v)
 	for _, m := range v.Messages {
 		if m.Role == "tool" {
 			mark := ""
@@ -83,6 +90,50 @@ func ViewText(v View, width int) string {
 			fmt.Fprintf(&b, "  %s  %s  %d tin  %s\n", Time(c.StartedAt), c.UID, c.Messages, textx.Short(c.Title, 70))
 		}
 	}
+	return b.String()
+}
+
+func OutlineText(v View) string {
+	var b strings.Builder
+	head(&b, v)
+	b.WriteString("\nYêu cầu:\n")
+	for _, m := range v.Messages {
+		fmt.Fprintf(&b, "  #%-5d %s\n", m.N, textx.Short(m.Text, 160))
+	}
+	if len(v.Decisions) > 0 {
+		b.WriteString("\nQuyết định:\n")
+		for _, d := range v.Decisions {
+			fmt.Fprintf(&b, "  %s  %s → %s\n", d.UID, textx.Short(d.Title, 70), textx.Short(d.Choice, 90))
+		}
+	}
+	if len(v.Files) > 0 {
+		fmt.Fprintf(&b, "\nFile đã sửa (%d):\n", len(v.Files))
+		for _, f := range v.Files {
+			fmt.Fprintf(&b, "  %s\n", f)
+		}
+	}
+	if len(v.Children) > 0 {
+		fmt.Fprintf(&b, "\n%d phiên con, xem: kyuc tree %s\n", len(v.Children), v.Session.UID)
+	}
+	return b.String()
+}
+
+func TreeText(n Node) string {
+	var b strings.Builder
+	var walk func(n Node, pad string)
+	walk = func(n Node, pad string) {
+		s := n.Session
+		fmt.Fprintf(&b, "%s  %d tin  %s  %s\n", s.UID, s.Messages, Time(s.StartedAt), textx.Short(s.Title, 70))
+		for i, c := range n.Children {
+			mark, next := "├─ ", "│  "
+			if i == len(n.Children)-1 {
+				mark, next = "└─ ", "   "
+			}
+			b.WriteString(pad + mark)
+			walk(c, pad+next)
+		}
+	}
+	walk(n, "")
 	return b.String()
 }
 

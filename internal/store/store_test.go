@@ -107,3 +107,36 @@ func TestRewrite(t *testing.T) {
 		t.Error("chỉ mục còn secret", ids, err)
 	}
 }
+
+func TestFilters(t *testing.T) {
+	ctx := context.Background()
+	s := open(t)
+	put(t, s, "claude:1", "h", "/w", Message{Key: "a", Role: "user", Text: "tìm tôi", TS: 100})
+	put(t, s, "claude:2", "h", "/w", Message{Key: "a", Role: "assistant", Text: "tìm tôi nữa", TS: 200})
+	if _, err := s.db.ExecContext(ctx, `UPDATE sessions SET title = 'Hoá Đơn' WHERE uid = 'claude:2'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetArchived(ctx, "claude:1", true); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		f    Filter
+		want int
+	}{
+		"ẩn phiên lưu trữ":    {Filter{}, 1},
+		"chỉ phiên lưu trữ":   {Filter{Archived: true}, 1},
+		"tiêu đề không dấu":   {Filter{Title: "hoa don"}, 1},
+		"loại trừ vai trò":    {Filter{Not: []Filter{{Roles: []string{"assistant"}}}}, 0},
+		"danh sách phiên":     {Filter{Sessions: []string{"claude:2"}}, 1},
+		"không phiên nào":     {Filter{Sessions: []string{}}, 0},
+		"trước mốc thời gian": {Filter{To: 200}, 0},
+	} {
+		ids, err := s.MatchText(ctx, `folded:"tim"`, c.f, 10)
+		if err != nil || len(ids) != c.want {
+			t.Errorf("%s: %d kết quả, cần %d (%v)", name, len(ids), c.want, err)
+		}
+		if ids, err := s.Latest(ctx, c.f, 10); err != nil || len(ids) != c.want {
+			t.Errorf("%s (mới nhất): %d kết quả, cần %d (%v)", name, len(ids), c.want, err)
+		}
+	}
+}
