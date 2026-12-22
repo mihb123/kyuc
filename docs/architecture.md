@@ -23,11 +23,42 @@ flowchart LR
 | Vector quét thẳng, không dùng extension | Vài chục nghìn đoạn, mỗi đoạn 768 byte |
 | Embedding là tiến trình con | Binary Go thuần, không CGO; tự tắt sau 5 phút rảnh |
 
-## Quy tắc cần giữ
+## Package
 
-- **Nạp lại không trùng:** mỗi tin có khoá riêng theo phiên (`UNIQUE(session_id, key)`), vị trí đã đọc lưu trong `files`.
-- **Che trước khi ghi:** theo mẫu token, cặp `password=…`, và giá trị secret trong `.env*` của dự án.
-- **Phiên con:** Claude và Codex ghi sẵn phiên cha. agy hoặc `codex exec` do agent khác gọi thì suy ra từ lệnh gọi trùng thời điểm (`LinkChildren`).
-- **`role`:** `user` là người thật; tin do agent khác gửi là `agent`.
-- **Blame:** so dòng hiện tại với dòng agent đã ghi. Không khớp thì đoán theo phiên có lệnh commit sát giờ commit, và ghi rõ là đoán.
-- **Sync:** so số tin từng phiên hai bên, chỉ gửi phiên thiếu. Dự án, quyết định: bản sửa sau thắng. Xoá ở một máy không lan sang máy kia, nhưng không bị nạp lại.
+```text
+cmd/kyuc            lệnh, cờ, help
+internal/app        ghép các phần cho CLI và MCP
+internal/mcpsrv     công cụ MCP
+internal/daemon     tiến trình nền và client của nó (unix socket)
+internal/source     đọc log của từng agent
+internal/ingest     che, cắt, nạp vào DB
+internal/redact     che secret
+internal/store      SQLite, migration, mọi câu SQL
+internal/search     tách câu tìm, xếp hạng
+internal/embed      model embedding
+internal/blame      dòng code → phiên chat
+internal/transfer   export, import, đồng bộ ssh
+internal/setup      kết nối agent, systemd
+internal/update     tải bản mới từ GitHub
+```
+
+Ai được import ai: `test/arch/layout_test.go`. SQL chỉ nằm trong `internal/store`; `internal/embed`, `internal/source`, `internal/setup` không phụ thuộc package nào khác của dự án.
+
+## Tiến trình nền
+
+| Việc | Chu kỳ |
+|---|---|
+| Nạp log mới, nối phiên con | 15 giây, và ngay khi có lệnh đọc |
+| Tạo vector còn thiếu | Khi có tin mới; thử lại mỗi phút |
+| Xoá phiên quá `keep_days` | Mỗi ngày, chỉ khi `keep_days` > 0 |
+
+Không có tiến trình nền thì lệnh vẫn chạy: tự nạp log và tìm theo từ khoá.
+
+## Bảo mật
+
+- Thư mục dữ liệu quyền `0700`, database và socket `0600`.
+- Mọi chữ đi qua `redact` trước khi ghi: [feature/ingest.md](feature/ingest.md#che-secret).
+- `kyuc sql` và mọi lệnh đọc dùng kết nối chỉ đọc.
+- File tải về được kiểm sha256.
+
+Chi tiết từng tính năng: [index.md](index.md).

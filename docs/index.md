@@ -2,8 +2,27 @@
 
 | Bạn cần | Đọc |
 |---|---|
-| Cài, cấu hình, thời gian lưu, sao lưu | [getting_started.md](getting_started.md) |
-| Luồng dữ liệu, vì sao làm vậy | [architecture.md](architecture.md) |
-| Bảng, view để viết SQL | [database_structure.md](database_structure.md) |
-| Số đo chọn model embedding tiếng Việt | [research/embedding-tieng-viet.md](research/embedding-tieng-viet.md) |
-| Đã làm, chưa làm | [plan/roadmap.md](plan/roadmap.md) |
+| Cài, cấu hình, sao lưu, phát hành | [deployment_guide.md](deployment_guide.md) |
+| Mọi lệnh và cờ | [cli.md](cli.md) (sinh từ `--help`) |
+| Hiểu luồng dữ liệu, ranh giới package | [architecture.md](architecture.md) |
+| Viết SQL, đổi schema | [database_structure.md](database_structure.md) |
+| Thư viện, công cụ | [techstack.md](techstack.md) |
+| Chạy và thêm test | [testing.md](testing.md) |
+| Sửa một tính năng | bảng dưới, mỗi file có Code map |
+
+## Tính năng (23/12/2026)
+
+| File | Nội dung | Trạng thái |
+|---|---|---|
+| [feature/ingest.md](feature/ingest.md) | Đọc log Claude, Codex, agy; nối phiên con; che secret | Xong |
+| [feature/search.md](feature/search.md) | Từ khoá, ngữ nghĩa, bộ lọc, `ask` | Xong |
+| [feature/decisions-blame.md](feature/decisions-blame.md) | `decide`, `decisions`, `blame` | Xong |
+| [feature/projects-sync.md](feature/projects-sync.md) | Dự án, `sync`, export/import, lưu trữ, xoá | Xong; `sync` mới thử với hai máy giả lập |
+| [feature/agents.md](feature/agents.md) | `install`, MCP, `update` | Xong |
+
+Việc còn lại: [plan/roadmap.md](plan/roadmap.md). Số đo tìm kiếm: [research/embedding-tieng-viet.md](research/embedding-tieng-viet.md).
+
+## Quy ước viết tài liệu
+
+- Tiếng Việt, ngắn, số liệu lấy từ code. Đổi lệnh hoặc cờ thì chạy `make docs-cli`.
+- Mỗi điều ở một chỗ, chỗ khác link sang. Kiểm link bằng `make docs-check`.

@@ -1,34 +1,65 @@
-# Cài và dùng
+# Cài đặt, cấu hình, phát hành
+
+## Cài
 
 ```bash
-git clone git@github.com:mihb123/kyuc.git ~/kyuc && cd ~/kyuc
-scripts/ship.sh deploy     # build, cài ~/.local/bin/kyuc, đăng ký MCP + hướng dẫn cho agent, bật service
+curl -fsSL https://raw.githubusercontent.com/mihb123/kyuc/main/install.sh | sh
+kyuc install
 kyuc status
 ```
 
-`kyuc install` làm 4 việc, chạy lại được nhiều lần; `kyuc uninstall` gỡ, giữ nguyên dữ liệu:
+Các bước của `kyuc install`: [feature/agents.md](feature/agents.md). Lần đầu nạp toàn bộ lịch sử mất vài phút.
 
-1. Tải `llama.cpp` + EmbeddingGemma 2 (~335 MB, kiểm sha256). Bỏ qua: `--no-model`.
-2. Đăng ký MCP `kyuc` cho Claude, Codex, agy.
-3. Thêm mục `KYUC` vào `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`.
-4. Bật service `systemctl --user` tên `kyuc`. Bỏ qua: `--no-service`.
+Kiểm nguồn gốc gói (tuỳ chọn): `gh attestation verify kyuc_linux_amd64.tar.gz -R mihb123/kyuc`.
 
-Lần đầu nạp toàn bộ lịch sử mất vài phút, tạo vector chạy nền thêm 1–2 giờ; trong lúc đó vẫn tìm được bằng từ khoá.
+## Vận hành
+
+| Lệnh | Việc |
+|---|---|
+| `kyuc update` | Lên bản mới nhất |
+| `cp ~/.local/bin/kyuc.old ~/.local/bin/kyuc.tmp && mv ~/.local/bin/kyuc.tmp ~/.local/bin/kyuc && systemctl --user restart kyuc` | Quay lại bản trước |
+| `journalctl --user -u kyuc` | Log |
+| `kyuc export backup.jsonl.gz` | Sao lưu; khôi phục bằng `kyuc import backup.jsonl.gz` |
+
+Bản mới có thêm migration thì bản cũ không mở được database: sao lưu trước khi quay lại.
 
 ## Cấu hình `~/.config/kyuc/config.json`
 
 | Khoá | Mặc định | Ý nghĩa |
 |---|---|---|
-| `keep_days` | `0` | Số ngày giữ phiên; `0` là giữ mãi. Xoá tay: `kyuc prune 365d`, `kyuc forget <phiên>` |
-| `host` | hostname | Tên máy khi đồng bộ; đặt khác nhau nếu hai máy trùng hostname |
-| `ignore` | `/tmp` | Thư mục không lưu |
-| `redact_extra` | `[]` | Regex che thêm; đổi xong chạy `kyuc redact` để che lại dữ liệu cũ |
+| `keep_days` | `0` | Số ngày giữ phiên; `0` là giữ mãi |
+| `host` | hostname | Tên máy khi đồng bộ |
+| `ignore` | `[]` | Thư mục không lưu, ngoài `/tmp` |
+| `redact_extra` | `[]` | Regex che thêm; đổi xong chạy `kyuc redact` |
 | `embedding` | `true` | Tắt thì chỉ tìm theo từ khoá |
 | `threads` | `4` | Số luồng CPU cho embedding |
 | `ask_command` | `claude -p …` | Lệnh nhận prompt qua stdin cho `kyuc ask` |
 
-Đổi cấu hình xong: `systemctl --user restart kyuc`.
+Đổi xong: `systemctl --user restart kyuc`.
 
-## Sao lưu
+| Biến môi trường | Ý nghĩa |
+|---|---|
+| `KYUC_HOME` | Đổi chỗ để database, cấu hình, model; dùng khi thử nghiệm |
+| `KYUC_SSH` | Lệnh thay cho `ssh` khi đồng bộ |
 
-`kyuc export backup.jsonl.gz`, khôi phục bằng `kyuc import backup.jsonl.gz`.
+## Phát triển
+
+```bash
+git clone https://github.com/mihb123/kyuc && cd kyuc
+make test lint build
+make dev      # chạy nền với dữ liệu thử ở ~/.cache/kyuc-dev
+```
+
+## Phát hành
+
+```mermaid
+flowchart LR
+  P["PR"] -->|"lint, test, build"| C["CI trên GitHub"]
+  C -->|"rebase and merge"| M["main"]
+  M -->|"release.yml"| R["GitHub Release"]
+  R -->|"install.sh, kyuc update"| U["máy người dùng"]
+```
+
+- Phiên bản tính từ tiêu đề commit (`scripts/version.sh`): `feat` tăng số giữa; `fix`, `perf`, `refactor`, `build` tăng số cuối; loại khác không phát hành.
+- `scripts/package.sh` build Linux amd64, arm64 kèm `checksums.txt`. Mỗi gói có chứng thực nguồn gốc của GitHub.
+- Merge không cài gì lên máy người phát triển.
