@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 )
@@ -22,7 +23,7 @@ import (
 const (
 	Model   = "embeddinggemma-2-q8"
 	Dim     = 768
-	Batch   = 16
+	Batch   = 4
 	idleOff = 5 * time.Minute
 )
 
@@ -37,6 +38,7 @@ type Engine struct {
 	client  *http.Client
 	idle    *time.Timer
 	busy    int
+	asking  atomic.Int32
 }
 
 func New(dir string, threads int) *Engine {
@@ -51,12 +53,16 @@ func New(dir string, threads int) *Engine {
 func (e *Engine) socket() string { return filepath.Join(e.dir, "run", "llama.sock") }
 
 func (e *Engine) Query(ctx context.Context, q string) ([]byte, error) {
+	e.asking.Add(1)
+	defer e.asking.Add(-1)
 	v, err := e.embed(ctx, []string{"task: search result | query: " + q})
 	if err != nil {
 		return nil, err
 	}
 	return v[0], nil
 }
+
+func (e *Engine) Asking() bool { return e.asking.Load() > 0 }
 
 func (e *Engine) Documents(ctx context.Context, docs []string) ([][]byte, error) {
 	in := make([]string, len(docs))
