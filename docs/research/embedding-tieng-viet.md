@@ -1,23 +1,39 @@
 # Chọn embedding cho tiếng Việt (23/12/2026)
 
-Đo trên lịch sử chat thật: 40 câu hỏi diễn đạt khác câu gốc (20 có dấu, 20 không dấu), mỗi câu một đoạn đích. Máy i5-9500T, chỉ CPU. Mẫu nhỏ: chênh một câu là 0,05 ở cột có dấu/không dấu.
+Đo trên lịch sử chat thật, máy i5-9500T chỉ dùng CPU. Mỗi câu hỏi diễn đạt khác câu gốc và có một đoạn đích. Mẫu nhỏ: chênh một câu là khoảng 0,03 ở từng nhóm. MRR càng cao càng tốt, 1 là luôn đứng đầu.
 
-**So model (540 đoạn):**
+## Lần 2: nhẹ hơn, nhanh hơn, hiểu câu không dấu
 
-| | R@5 có dấu | R@5 không dấu | Tốc độ | RAM |
-|---|---|---|---|---|
-| FTS5 bỏ dấu | 0,65 | **0,90** | | |
-| EmbeddingGemma 2 Q8 | **0,70** | 0,10 | ~1.500 ký tự/s | 0,64 GB |
-| Qwen3-Embedding 0.6B Q8 | 0,65–0,70 | 0,20–0,40 | ~660 ký tự/s | 1,2 GB |
-| multilingual-e5-small GGUF | hỏng bộ tách từ hoặc không nạp được | | | |
+62 câu (30 có dấu, 32 không dấu), 1.263 đoạn, trộn với từ khoá:
 
-**Cách kết hợp (1.540 đoạn, EmbeddingGemma 2):**
+| | MRR | R@1 | R@5 | MRR có dấu | MRR không dấu |
+|---|---|---|---|---|---|
+| Chỉ từ khoá | 0,498 | 0,37 | 0,61 | 0,466 | 0,527 |
+| Trước đây: EmbeddingGemma 2, bỏ qua câu không dấu | 0,561 | 0,42 | 0,71 | 0,598 | 0,527 |
+| Bekko a8m + khôi phục dấu | 0,572 | 0,50 | 0,68 | 0,528 | 0,612 |
+| **Bekko a25m + khôi phục dấu** | **0,604** | **0,50** | **0,74** | **0,575** | **0,631** |
+| EmbeddingGemma 2 + khôi phục dấu | 0,640 | 0,53 | 0,77 | 0,598 | 0,679 |
 
-| | R@1 | R@5 | MRR | R@5 có dấu |
-|---|---|---|---|---|
-| Chỉ FTS (cột có dấu + bỏ dấu) | 0,30 | 0,68 | 0,466 | 0,55 |
-| Chỉ vector | 0,17 | 0,33 | 0,245 | 0,55 |
-| **RRF k=20, vector chỉ dùng khi câu có dấu** | **0,42** | **0,72** | **0,561** | **0,65** |
-| RRF k=60, vector dùng cho mọi câu | 0,28 | 0,50 | 0,407 | 0,65 |
+| Model (Q8, llama.cpp b13630) | File | RAM riêng | RAM kể cả file ánh xạ | Tạo vector, 3 luồng | Truy vấn | Khởi động |
+|---|---|---|---|---|---|---|
+| EmbeddingGemma 2 | 310 MB | 147–260 MB | 446–560 MB | ~1.500 ký tự/s | 58–62 ms | 1,3–1,7 s |
+| **Bekko a25m** | 137 MB | 52–101 MB | 196–245 MB | ~5.000 ký tự/s | 11 ms | 0,8 s |
+| Bekko a8m | 119 MB | 51–109 MB | 178–236 MB | ~16.000 ký tự/s | 4–5 ms | 0,8 s |
 
-Đã thử, không tốt hơn: cụm 2 âm tiết, bỏ từ đệm, lượt tìm riêng cho từ hiếm. Sàn tương đồng 0,70 không đổi điểm, giữ để chặn nhiễu khi vector chưa tạo đủ.
+- **Chọn a25m:** điểm chung cao hơn bản cũ, tốn khoảng một phần ba. Riêng câu có dấu thấp hơn chút (0,575 so với 0,598), bù lại câu không dấu cao hơn nhiều. EmbeddingGemma + khôi phục dấu chính xác nhất nhưng tạo vector chậm hơn 3 lần, RAM riêng gấp 2–3 lần.
+- **Khôi phục dấu** đúng 336/357 âm tiết, là phần tăng điểm nhiều nhất. Không có nó, mọi model đều gần 0 với câu không dấu.
+- **Đã loại:** Bekko static (chỉ tra bảng, rất nhẹ, nhưng bỏ dấu nên thua cả từ khoá); Granite 97M (kém a8m, chậm hơn 3 lần); EmbeddingGemma Q4 (RAM và tốc độ không giảm); các model PhoBERT (cần tách từ trước, nặng ~540 MB).
+- Sàn tương đồng: 0,30 không đổi điểm, từ 0,35 bắt đầu giảm.
+
+## Lần 1
+
+40 câu, 1.540 đoạn, EmbeddingGemma 2:
+
+| | R@1 | R@5 | MRR |
+|---|---|---|---|
+| Chỉ từ khoá | 0,30 | 0,68 | 0,466 |
+| Chỉ vector | 0,17 | 0,33 | 0,245 |
+| Trộn RRF k = 20 | 0,42 | 0,72 | 0,561 |
+| Trộn RRF k = 60 | 0,28 | 0,50 | 0,407 |
+
+Không tốt hơn: cụm 2 âm tiết, bỏ từ đệm, lượt tìm riêng cho từ hiếm. Qwen3-Embedding 0.6B ngang EmbeddingGemma 2 nhưng gấp đôi RAM.

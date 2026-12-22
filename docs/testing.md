@@ -15,7 +15,8 @@ CI chạy lint, test, build song song cho mỗi PR. Pre-push chạy lint.
 | `internal/source/source_test.go` | Đọc đúng định dạng log của từng agent | [ingest](feature/ingest.md) |
 | `internal/redact/redact_test.go` | Che secret, không che nhầm code | [ingest](feature/ingest.md) |
 | `internal/store/store_test.go` | Nạp lại không trùng, gộp + đồng bộ + xoá, bộ lọc | [projects-sync](feature/projects-sync.md) |
-| `internal/search/query_test.go` | Tách bộ lọc khỏi câu tìm | [search](feature/search.md) |
+| `internal/search/*_test.go` | Tách bộ lọc; câu không dấu vẫn tìm được theo nghĩa; đổi model thì tạo lại vector | [search](feature/search.md) |
+| `internal/accent/accent_test.go` | Khôi phục dấu theo ngữ cảnh | [search](feature/search.md) |
 | `internal/update/update_test.go` | Từ chối gói sai sha256 | [agents](feature/agents.md) |
 | `test/arch/layout_test.go` | Ranh giới import, file Go tối đa 600 dòng | [architecture](architecture.md) |
 

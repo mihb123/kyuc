@@ -114,7 +114,16 @@ func (s *server) scanLoop(ctx context.Context) {
 func (s *server) embedLoop(ctx context.Context) {
 	retry := time.NewTicker(time.Minute)
 	defer retry.Stop()
+	if err := s.st.UseModel(ctx, embed.Model); err != nil {
+		slog.Error("đổi model", "err", err)
+		return
+	}
 	for {
+		if done, err := s.st.LearnAccents(ctx); err != nil && ctx.Err() == nil {
+			slog.Warn("học dấu", "err", err)
+		} else if done {
+			slog.Info("đã học lại thống kê dấu")
+		}
 		if err := s.embedPending(ctx); err != nil && ctx.Err() == nil {
 			slog.Warn("tạo vector", "err", err)
 		}
@@ -129,13 +138,6 @@ func (s *server) embedLoop(ctx context.Context) {
 
 func (s *server) embedPending(ctx context.Context) error {
 	for ctx.Err() == nil {
-		if s.em.Asking() {
-			select {
-			case <-ctx.Done():
-			case <-time.After(50 * time.Millisecond):
-			}
-			continue
-		}
 		todo, err := s.st.PendingVectors(ctx, embed.Batch)
 		if err != nil || len(todo) == 0 {
 			return err

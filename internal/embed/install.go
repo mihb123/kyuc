@@ -17,15 +17,17 @@ import (
 )
 
 const (
-	llamaTag = "b13630"
-	modelURL = "https://huggingface.co/unsloth/embeddinggemma-2-GGUF/resolve/main/embeddinggemma-2-Q8_0.gguf"
-	modelSum = "6f1bd4ac6c5df7444f9cca7ca36cafe6cfa34cd6f49fefb1e0b4be8143aed8bc"
-	llamaURL = "https://github.com/ggml-org/llama.cpp/releases/download/" + llamaTag + "/llama-" + llamaTag + "-bin-ubuntu-x64.tar.gz"
-	llamaSum = "8884e61a2b1a3b380390a6aefbc641bd11bd7fc8f7bf9f50793ef6d61bb9fcf7"
+	llamaTag  = "b13630"
+	modelTag  = "e66a79ccc629ecce20a9c54c55bf3d5a8d7a4b13"
+	modelGGUF = "bekko-embedding-v1-a25m-Q8_0.gguf"
+	modelURL  = "https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m-GGUF/resolve/" + modelTag + "/" + modelGGUF
+	modelSum  = "f905325002c0ac60729f0abefaf5ea515a8e233f74fe07445ec2a613b5694795"
+	llamaURL  = "https://github.com/ggml-org/llama.cpp/releases/download/" + llamaTag + "/llama-" + llamaTag + "-bin-ubuntu-x64.tar.gz"
+	llamaSum  = "8884e61a2b1a3b380390a6aefbc641bd11bd7fc8f7bf9f50793ef6d61bb9fcf7"
 )
 
 func modelPath(dir string) string {
-	return filepath.Join(dir, "models", "embeddinggemma-2-Q8_0.gguf")
+	return filepath.Join(dir, "models", modelGGUF)
 }
 func serverPath(dir string) string {
 	return filepath.Join(dir, "llama-"+llamaTag, "llama-server")
@@ -38,6 +40,11 @@ func Installed(dir string) bool {
 		}
 	}
 	return true
+}
+
+func HasDir(dir string) bool {
+	_, err := os.Stat(filepath.Join(dir, "models"))
+	return err == nil
 }
 
 func Install(ctx context.Context, dir string, progress func(string)) error {
@@ -61,10 +68,25 @@ func Install(ctx context.Context, dir string, progress func(string)) error {
 		}
 	}
 	if _, err := os.Stat(modelPath(dir)); err != nil {
-		progress("tải EmbeddingGemma 2 (310 MB)")
-		return download(ctx, modelURL, modelSum, modelPath(dir))
+		progress("tải model Bekko a25m (137 MB)")
+		if err := download(ctx, modelURL, modelSum, modelPath(dir)); err != nil {
+			return err
+		}
 	}
-	return nil
+	return removeOld(dir)
+}
+
+func removeOld(dir string) error {
+	old, err := filepath.Glob(filepath.Join(dir, "models", "*.gguf"))
+	if err != nil {
+		return err
+	}
+	for _, p := range old {
+		if p != modelPath(dir) {
+			err = errors.Join(err, os.Remove(p))
+		}
+	}
+	return err
 }
 
 func download(ctx context.Context, url, sum, dst string) error {

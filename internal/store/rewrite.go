@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 )
 
 const rewriteBatch = 2000
@@ -21,6 +22,9 @@ func (s *Store) Rewrite(ctx context.Context, clean func(text, root string) strin
 		last = next
 	}
 	n, err := s.rewriteEdits(ctx, clean)
+	if total+n > 0 {
+		err = errors.Join(err, s.tx(ctx, func(tx *sql.Tx) error { return clearAccents(ctx, tx) }))
+	}
 	return total + n, err
 }
 

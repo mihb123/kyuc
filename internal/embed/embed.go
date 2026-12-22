@@ -21,10 +21,10 @@ import (
 )
 
 const (
-	Model   = "embeddinggemma-2-q8"
-	Dim     = 768
-	Batch   = 4
-	idleOff = 5 * time.Minute
+	Model   = "bekko-embedding-v1-a25m-q8"
+	Dim     = 384
+	Batch   = 16
+	idleOff = 30 * time.Minute
 )
 
 var ErrNotInstalled = errors.New("chưa cài model embedding, chạy: kyuc model pull")
@@ -55,21 +55,39 @@ func (e *Engine) socket() string { return filepath.Join(e.dir, "run", "llama.soc
 func (e *Engine) Query(ctx context.Context, q string) ([]byte, error) {
 	e.asking.Add(1)
 	defer e.asking.Add(-1)
-	v, err := e.embed(ctx, []string{"task: search result | query: " + q})
+	v, err := e.embed(ctx, []string{q})
 	if err != nil {
 		return nil, err
 	}
 	return v[0], nil
 }
 
-func (e *Engine) Asking() bool { return e.asking.Load() > 0 }
-
 func (e *Engine) Documents(ctx context.Context, docs []string) ([][]byte, error) {
-	in := make([]string, len(docs))
+	out := make([][]byte, len(docs))
 	for i, d := range docs {
-		in[i] = "title: none | text: " + d
+		if err := e.giveWay(ctx); err != nil {
+			return nil, err
+		}
+		v, err := e.embed(ctx, []string{d})
+		if err != nil {
+			return nil, err
+		}
+		out[i] = v[0]
 	}
-	return e.embed(ctx, in)
+	return out, nil
+}
+
+func (e *Engine) giveWay(ctx context.Context) error {
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for e.asking.Load() > 0 {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-tick.C:
+		}
+	}
+	return nil
 }
 
 func (e *Engine) embed(ctx context.Context, in []string) ([][]byte, error) {
@@ -172,7 +190,7 @@ func (e *Engine) start(ctx context.Context) error {
 	}
 	defer log.Close()
 	cmd := exec.CommandContext(context.WithoutCancel(ctx), serverPath(e.dir), "-m", modelPath(e.dir), "--embeddings", "--pooling", "mean",
-		"-c", "8192", "-b", "2048", "-ub", "2048", "-np", "4", "-t", strconv.Itoa(e.threads), "--host", e.socket(), "--offline")
+		"-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1", "--no-warmup", "-t", strconv.Itoa(e.threads), "--host", e.socket(), "--offline")
 	cmd.Stdout, cmd.Stderr = log, log
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	if err := cmd.Start(); err != nil {
@@ -183,7 +201,7 @@ func (e *Engine) start(ctx context.Context) error {
 	go func() { _ = cmd.Wait(); close(exited) }()
 	e.cmd, e.exited = cmd, exited
 	deadline := time.After(60 * time.Second)
-	tick := time.NewTicker(100 * time.Millisecond)
+	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
 	for {
 		select {
