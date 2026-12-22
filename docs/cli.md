@@ -1,0 +1,516 @@
+# Lệnh kyuc
+
+File này sinh từ `kyuc <lệnh> --help` bằng `make docs-cli`, không sửa tay.
+
+```text
+Lưu và tìm lại lịch sử chat, quyết định của mọi agent trên máy
+
+Cách dùng: kyuc <LỆNH> [CỜ]
+
+Tìm và đọc lại:
+  search      Tìm trong lịch sử chat và quyết định
+  ask         Trả lời câu hỏi từ lịch sử, kèm ref đoạn chat gốc
+  show        Mở đoạn chat quanh một ref, hoặc cả phiên
+  sessions    Liệt kê phiên chat, mới nhất trước
+  tree        Xem cây phiên: agent nào gọi agent nào
+  blame       Xem dòng code do phiên chat nào sinh ra
+  sql         Truy vấn SQL chỉ đọc
+
+Quyết định:
+  decide      Ghi một quyết định đã chốt
+  decisions   Liệt kê quyết định còn hiệu lực
+
+Quản lý dữ liệu:
+  project     Xem, gộp, tách, đổi tên dự án
+  sync        Đồng bộ hai chiều với kyuc trên máy khác
+  export      Xuất dữ liệu ra file .jsonl.gz
+  import      Nạp file đã xuất
+  archive     Ẩn một phiên khỏi tìm kiếm, vẫn giữ dữ liệu
+  unarchive   Đưa phiên đã lưu trữ trở lại
+  forget      Xem trước hoặc xoá hẳn một phiên, một quyết định
+  prune       Xem trước hoặc xoá hẳn các phiên cũ
+  redact      Che lại secret trong dữ liệu đã lưu theo luật hiện tại
+
+Cài đặt và vận hành:
+  status      Xem số liệu, dung lượng, tình trạng nền
+  install     Kết nối với Claude, Codex, agy và chạy nền
+  uninstall   Gỡ kết nối và tiến trình nền, giữ dữ liệu
+  update      Kiểm tra hoặc cài bản mới từ GitHub
+  model       Tải model embedding
+  serve       Chạy tiến trình nền ở cửa sổ này
+  mcp         Chạy MCP server qua stdio cho agent
+
+Cờ:
+  -h, --help     In hướng dẫn; dùng được sau mọi lệnh
+  -V, --version  In phiên bản
+
+Kết quả in ra stdout, thông báo và lỗi in ra stderr.
+Mã thoát: 0 thành công, 1 lỗi khi chạy, 2 gọi sai cú pháp.
+```
+
+## Tìm và đọc lại
+
+### kyuc search
+
+```text
+Tìm trong lịch sử chat và quyết định
+
+Cách dùng: kyuc search [CỜ] <CÂU HỎI>...
+
+Tham số:
+  <CÂU HỎI>...  Từ cần tìm, "cụm", và bộ lọc như agent:claude
+
+Cờ:
+      --agent <AGENT>    Chỉ agent này: claude, codex hoặc agy
+      --all              Ở mọi dự án
+      --file <FILE>      Chỉ phiên từng sửa file này
+      --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
+      --json             In kết quả dạng JSON
+  -n, --limit <N>        Tối đa n kết quả, nhiều nhất 100 [mặc định: 10]
+  -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
+      --role <LOẠI>      Chỉ các loại tin này, cách nhau dấu phẩy; bỏ trống là mọi loại trừ tool
+      --session <PHIÊN>  Chỉ trong phiên này
+      --to <LÚC>         Đến hết lúc này
+  -h, --help             In hướng dẫn này
+
+Mặc định tìm trong dự án của thư mục hiện tại, đoạn khớp nhiều từ và gần nghĩa hơn đứng trước. Viết có dấu thì mới tìm theo ngữ nghĩa; không phân biệt hoa thường.
+
+  "nguyên cụm"          phải có đúng cụm này, theo thứ tự
+  -"cụm"                bỏ đoạn có cụm này
+  project:TÊN           trong dự án này
+  agent:claude          claude, codex hoặc agy
+  role:user             user, agent, assistant, tool, decision; nhiều loại cách nhau dấu phẩy
+  title:TỪ              tiêu đề phiên hoặc quyết định có từ này
+  file:ĐƯỜNG_DẪN        phiên từng sửa file này
+  wrote:FILE#L10-L20    phiên đã viết ra các dòng hiện có của file
+  session:REF           trong một phiên
+  after:7d              từ lúc đó; nhận 12h, 7d, 2w, 3mo, 2026-11-01, 2026-11, today, yesterday
+  before:2026-11-01     trước lúc đó
+  during:2026-11        trong khoảng đó
+  is:archived           phiên đã lưu trữ
+
+Thêm - trước bộ lọc để loại trừ, ví dụ -agent:codex (trừ bộ lọc thời gian). Giá trị có dấu cách thì đặt trong ngoặc kép: title:"hoá đơn". Chỉ có bộ lọc, không có từ nào, thì in tin mới nhất trước.
+
+Ví dụ:
+  kyuc search "vì sao bỏ squash merge"
+  kyuc search --all '"tailscale" after:3mo'
+  kyuc search 'wrote:scripts/ship.sh#L20-L40'
+```
+
+### kyuc ask
+
+```text
+Trả lời câu hỏi từ lịch sử, kèm ref đoạn chat gốc
+
+Cách dùng: kyuc ask [CỜ] <CÂU HỎI>...
+
+Tham số:
+  <CÂU HỎI>...  Câu hỏi; dùng được mọi bộ lọc của kyuc search
+
+Cờ:
+      --agent <AGENT>    Chỉ agent này: claude, codex hoặc agy
+      --all              Ở mọi dự án
+      --file <FILE>      Chỉ phiên từng sửa file này
+      --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
+  -n, --limit <N>        Trả lời từ tối đa n đoạn chat [mặc định: 12]
+  -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
+      --role <LOẠI>      Chỉ các loại tin này, cách nhau dấu phẩy; bỏ trống là mọi loại trừ tool
+      --session <PHIÊN>  Chỉ trong phiên này
+      --to <LÚC>         Đến hết lúc này
+  -h, --help             In hướng dẫn này
+
+Gửi các đoạn tìm được cho lệnh ask_command trong cấu hình (mặc định là Claude Haiku). Chỉ trả lời về việc đã qua, không làm việc mới.
+
+Ví dụ:
+  kyuc ask "đã chốt cách deploy thế nào?"
+```
+
+### kyuc show
+
+```text
+Mở đoạn chat quanh một ref, hoặc cả phiên
+
+Cách dùng: kyuc show [CỜ] [REF]
+
+Tham số:
+  <REF>  claude:75ad04d0#112 là tin số 112, claude:75ad04d0 là cả phiên; id viết tắt được nếu không trùng
+
+Cờ:
+      --current            Phiên Claude Code đang chạy lệnh này
+      --format <KIỂU>      Kiểu xem: prose, full hoặc outline [mặc định: prose]
+      --json               In kết quả dạng JSON
+  -m, --messages <KHOẢNG>  Khoảng tin, ví dụ 1-40
+  -w, --width <KÝ TỰ>      Cắt mỗi tin ở số ký tự này
+  -h, --help               In hướng dẫn này
+
+Kiểu xem (--format):
+  prose    lời người dùng và agent
+  full     thêm lệnh, input và output của tool
+  outline  chỉ các yêu cầu, quyết định và file đã sửa
+
+Ví dụ:
+  kyuc show claude:75ad04d0#112
+  kyuc show claude:75ad04d0 --format outline
+  kyuc show claude:75ad04d0 -m 1-40 --format full
+```
+
+### kyuc sessions
+
+```text
+Liệt kê phiên chat, mới nhất trước
+
+Cách dùng: kyuc sessions [CỜ]
+
+Cờ:
+      --agent <AGENT>    Chỉ agent này: claude, codex hoặc agy
+      --all              Ở mọi dự án
+      --archived         Chỉ phiên đã lưu trữ
+      --children         Kèm phiên con do agent khác gọi
+      --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
+      --json             In kết quả dạng JSON
+  -n, --limit <N>        Tối đa n phiên [mặc định: 30]
+  -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
+      --to <LÚC>         Đến hết lúc này
+  -h, --help             In hướng dẫn này
+
+Ví dụ:
+  kyuc sessions --all --agent codex --from 7d
+```
+
+### kyuc tree
+
+```text
+Xem cây phiên: agent nào gọi agent nào
+
+Cách dùng: kyuc tree [CỜ] [REF]
+
+Tham số:
+  <REF>  claude:75ad04d0#112 là tin số 112, claude:75ad04d0 là cả phiên; id viết tắt được nếu không trùng
+
+Cờ:
+      --json  In kết quả dạng JSON
+  -h, --help  In hướng dẫn này
+
+In từ phiên gốc xuống. Bỏ trống ref thì lấy phiên hiện tại khi chạy trong Claude Code.
+```
+
+### kyuc blame
+
+```text
+Xem dòng code do phiên chat nào sinh ra
+
+Cách dùng: kyuc blame [CỜ] <FILE>[:DÒNG[-DÒNG]]
+
+Tham số:
+  <FILE>  File cần xem, tính từ thư mục hiện tại
+
+Cờ:
+      --json          In kết quả dạng JSON
+  -L, --lines <DÒNG>  Các dòng cần xem như git blame -L: 40,60 hoặc 40,+20
+  -h, --help          In hướng dẫn này
+
+Dòng khớp với phần agent đã ghi thì chỉ đúng tin đó. Không khớp thì đoán theo giờ commit và ghi rõ là đoán.
+
+Ví dụ:
+  kyuc blame scripts/ship.sh:28
+  kyuc blame -L 40,60 internal/store/store.go
+```
+
+### kyuc sql
+
+```text
+Truy vấn SQL chỉ đọc
+
+Cách dùng: kyuc sql [CỜ] <CÂU SQL>
+
+Tham số:
+  <CÂU SQL>  Bảng và view: v_messages, v_decisions, sessions, edits…
+
+Cờ:
+      --json  In kết quả dạng JSON
+  -h, --help  In hướng dẫn này
+
+Có thêm hàm fold(x) để so sánh không dấu, không phân biệt hoa thường.
+
+Ví dụ:
+  kyuc sql "select agent, count(*) from sessions group by 1"
+```
+
+## Quyết định
+
+### kyuc decide
+
+```text
+Ghi một quyết định đã chốt
+
+Cách dùng: kyuc decide [CỜ] <VẤN ĐỀ> --choice <CHỌN>
+
+Tham số:
+  <VẤN ĐỀ>  Vấn đề cần quyết, một dòng
+
+Cờ:
+      --choice <CHỌN>    Đã chọn gì (bắt buộc)
+      --ref <REF>        Ref đoạn chat gốc; bỏ trống thì tự tìm phiên hiện tại
+      --rejected <LOẠI>  Phương án đã loại và lý do loại
+      --replaces <ID>    ID quyết định cũ bị thay
+      --why <LÝ DO>      Lý do chính
+  -h, --help             In hướng dẫn này
+
+Tự gắn với đoạn chat hiện tại. Quyết định đứng cao hơn khi tìm kiếm.
+
+Ví dụ:
+  kyuc decide "Hàng đợi" --choice "NATS" --why "đã có sẵn" --rejected "Redis: thêm một dịch vụ"
+```
+
+### kyuc decisions
+
+```text
+Liệt kê quyết định còn hiệu lực
+
+Cách dùng: kyuc decisions [CỜ]
+
+Cờ:
+      --all              Ở mọi dự án
+      --json             In kết quả dạng JSON
+  -n, --limit <N>        Tối đa n quyết định [mặc định: 50]
+      --old              Kèm quyết định đã bị thay
+  -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
+  -h, --help             In hướng dẫn này
+```
+
+## Quản lý dữ liệu
+
+### kyuc project
+
+```text
+Xem, gộp, tách, đổi tên dự án
+
+Cách dùng: kyuc project [CỜ] [merge|split|rename] ...
+
+Tham số:
+  (bỏ trống)            Liệt kê, gợi ý gộp khi cùng git remote
+  merge <GIỮ> <GỘP>...  Gộp các dự án sau vào dự án đầu
+  split <ĐƯỜNG DẪN>     Tách một đường dẫn ra lại thành dự án riêng
+  rename <DỰ ÁN> <TÊN>  Đổi tên hiển thị
+
+Cờ:
+      --json  In kết quả dạng JSON
+  -h, --help  In hướng dẫn này
+
+Dự án là tên, đường dẫn trên máy này, hoặc host:đường/dẫn của máy khác.
+
+Ví dụ:
+  kyuc project merge ~/shop server2:/var/www/shop
+```
+
+### kyuc sync
+
+```text
+Đồng bộ hai chiều với kyuc trên máy khác
+
+Cách dùng: kyuc sync [CỜ] <SSH HOST>
+
+Tham số:
+  <SSH HOST>  Host ssh; máy đó cũng cần cài kyuc
+
+Cờ:
+  -h, --help  In hướng dẫn này
+
+Chỉ gửi phiên còn thiếu. Xoá và lưu trữ không lan sang máy kia.
+```
+
+### kyuc export
+
+```text
+Xuất dữ liệu ra file .jsonl.gz
+
+Cách dùng: kyuc export [CỜ] [FILE]
+
+Tham số:
+  [FILE]  Mặc định kyuc-<ngày giờ>.jsonl.gz; không ghi đè file có sẵn
+
+Cờ:
+      --stdin  Đọc danh sách phiên từ stdin, xuất ra stdout
+  -h, --help   In hướng dẫn này
+```
+
+### kyuc import
+
+```text
+Nạp file đã xuất
+
+Cách dùng: kyuc import [CỜ] <FILE>
+
+Tham số:
+  <FILE>  File export, hoặc - để đọc stdin
+
+Cờ:
+  -h, --help  In hướng dẫn này
+
+Nạp lại nhiều lần không bị trùng.
+```
+
+### kyuc archive
+
+```text
+Ẩn một phiên khỏi tìm kiếm, vẫn giữ dữ liệu
+
+Cách dùng: kyuc archive [CỜ] <REF>
+
+Tham số:
+  <REF>  claude:75ad04d0#112 là tin số 112, claude:75ad04d0 là cả phiên; id viết tắt được nếu không trùng
+
+Cờ:
+  -h, --help  In hướng dẫn này
+
+Tìm lại bằng is:archived hoặc kyuc sessions --archived.
+```
+
+### kyuc unarchive
+
+```text
+Đưa phiên đã lưu trữ trở lại
+
+Cách dùng: kyuc unarchive [CỜ] <REF>
+
+Tham số:
+  <REF>  claude:75ad04d0#112 là tin số 112, claude:75ad04d0 là cả phiên; id viết tắt được nếu không trùng
+
+Cờ:
+  -h, --help  In hướng dẫn này
+```
+
+### kyuc forget
+
+```text
+Xem trước hoặc xoá hẳn một phiên, một quyết định
+
+Cách dùng: kyuc forget [CỜ] <REF|ID QUYẾT ĐỊNH>
+
+Cờ:
+      --force  Xoá thật; không có cờ này thì chỉ xem trước
+  -h, --help   In hướng dẫn này
+
+Không có --force thì chỉ in những gì sẽ bị xoá. Log gốc của agent không bị đụng tới, và phiên đã xoá không bị nạp lại.
+```
+
+### kyuc prune
+
+```text
+Xem trước hoặc xoá hẳn các phiên cũ
+
+Cách dùng: kyuc prune [CỜ] <SỐ NGÀY>d
+
+Tham số:
+  <SỐ NGÀY>d  Xoá phiên không có tin mới trong số ngày này
+
+Cờ:
+      --force  Xoá thật; không có cờ này thì chỉ xem trước
+  -h, --help   In hướng dẫn này
+
+Không có --force thì chỉ đếm số phiên sẽ bị xoá.
+
+Ví dụ:
+  kyuc prune 365d
+```
+
+### kyuc redact
+
+```text
+Che lại secret trong dữ liệu đã lưu theo luật hiện tại
+
+Cách dùng: kyuc redact [CỜ]
+
+Cờ:
+  -h, --help  In hướng dẫn này
+
+Chạy sau khi thêm redact_extra vào cấu hình. Phần đã che không khôi phục được.
+```
+
+## Cài đặt và vận hành
+
+### kyuc status
+
+```text
+Xem số liệu, dung lượng, tình trạng nền
+
+Cách dùng: kyuc status [CỜ]
+
+Cờ:
+      --json  In kết quả dạng JSON
+  -h, --help  In hướng dẫn này
+```
+
+### kyuc install
+
+```text
+Kết nối với Claude, Codex, agy và chạy nền
+
+Cách dùng: kyuc install [CỜ]
+
+Cờ:
+      --agents <AGENT>  Chỉ các agent này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy
+      --no-model        Không tải model embedding
+      --no-service      Không cài tiến trình nền systemd
+  -h, --help            In hướng dẫn này
+
+Chạy lại được nhiều lần.
+```
+
+### kyuc uninstall
+
+```text
+Gỡ kết nối và tiến trình nền, giữ dữ liệu
+
+Cách dùng: kyuc uninstall [CỜ]
+
+Cờ:
+  -h, --help  In hướng dẫn này
+```
+
+### kyuc update
+
+```text
+Kiểm tra hoặc cài bản mới từ GitHub
+
+Cách dùng: kyuc update [CỜ]
+
+Cờ:
+      --check  Chỉ xem có bản mới không, không tải
+  -h, --help   In hướng dẫn này
+
+Tải bản mới nhất, kiểm sha256, thay binary rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.
+```
+
+### kyuc model
+
+```text
+Tải model embedding
+
+Cách dùng: kyuc model [CỜ] pull
+
+Cờ:
+  -h, --help  In hướng dẫn này
+```
+
+### kyuc serve
+
+```text
+Chạy tiến trình nền ở cửa sổ này
+
+Cách dùng: kyuc serve [CỜ]
+
+Cờ:
+  -h, --help  In hướng dẫn này
+```
+
+### kyuc mcp
+
+```text
+Chạy MCP server qua stdio cho agent
+
+Cách dùng: kyuc mcp [CỜ]
+
+Cờ:
+  -h, --help  In hướng dẫn này
+```
