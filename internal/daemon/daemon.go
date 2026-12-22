@@ -129,6 +129,13 @@ func (s *server) embedLoop(ctx context.Context) {
 
 func (s *server) embedPending(ctx context.Context) error {
 	for ctx.Err() == nil {
+		if s.em.Asking() {
+			select {
+			case <-ctx.Done():
+			case <-time.After(50 * time.Millisecond):
+			}
+			continue
+		}
 		todo, err := s.st.PendingVectors(ctx, embed.Batch)
 		if err != nil || len(todo) == 0 {
 			return err

@@ -261,6 +261,9 @@ func (a *App) Decide(ctx context.Context, in DecisionInput) (store.Decision, err
 		}
 		if id := os.Getenv("CLAUDE_CODE_SESSION_ID"); d.Session == "" && id != "" {
 			d.Session = "claude:" + id
+			if v, err := a.Store.Session(ctx, d.Session); err == nil {
+				d.N = v.Messages
+			}
 		}
 	}
 	return a.Store.AddDecision(ctx, d, in.Replaces)
