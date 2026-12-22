@@ -1,6 +1,6 @@
 # kyuc — quy ước cho agent
 
-CLI Go lưu lịch sử chat và quyết định của mọi agent trên máy. Đọc [docs/architecture.md](docs/architecture.md) trước khi sửa.
+CLI Go lưu lịch sử chat và quyết định của mọi agent trên máy. Đọc [docs/architecture.md](docs/architecture.md) trước khi sửa; tra file theo tính năng ở [docs/index.md](docs/index.md).
 
 ## Quy trình mỗi yêu cầu (bắt buộc, tự làm không cần hỏi)
 
@@ -8,18 +8,19 @@ CLI Go lưu lịch sử chat và quyết định của mọi agent trên máy. �
 scripts/ship.sh new feat/<tên-ngắn>   # branch mới từ origin/main; đang ở branch khác main thì làm tiếp trên đó
 scripts/ship.sh check                  # lint + test phần bị đổi
 scripts/ship.sh pr "feat(search): ..." "type:feature,area:search" "Closes #3 ..." <file của mình…>
-scripts/ship.sh merge                  # chờ CI xanh, rebase and merge, tự deploy
+scripts/ship.sh merge                  # chờ CI xanh, rebase and merge, chờ GitHub Actions phát hành
 ```
 
 - Merge **luôn rebase and merge**, không squash, không merge commit. Mỗi commit một ý.
+- Tiêu đề commit quyết định phiên bản: `feat` tăng số giữa; `fix`, `perf`, `refactor`, `build` tăng số cuối; loại khác không phát hành.
 - Hai session cùng làm: chỉ đưa file của mình vào `ship.sh pr`; không commit, revert, stash thay đổi của session khác.
 - CI đỏ thì sửa trên branch đó rồi `ship.sh merge` lại.
 
 ## Môi trường
 
-- **`~/.local/bin/kyuc` + `~/.local/share/kyuc` + systemd `--user` `kyuc` là bản đang dùng thật.** Thử nghiệm thì đặt `KYUC_HOME` sang thư mục khác (`make dev`).
+- **Repo công khai.** Không đưa vào code, docs, commit, PR: đoạn chat thật, tên khách hàng, hostname, đường dẫn riêng, secret. CI chỉ chạy trên runner của GitHub, không dùng máy cá nhân.
+- **Phát hành ở GitHub Releases, không deploy lên máy này.** Bản đang dùng (`~/.local/bin/kyuc`, `~/.local/share/kyuc`, service `kyuc`) chỉ lên bản mới bằng `kyuc update`. Thử nghiệm thì đặt `KYUC_HOME` sang thư mục khác (`make dev`).
 - `kyuc.db` giữ cả những phiên Claude Code đã tự xoá sau 30 ngày: không xoá, không `rm` để "nạp lại cho sạch".
-- Deploy = cài binary mới và restart service; bản trước ở `~/.local/bin/kyuc.old`. Log: `journalctl --user -u kyuc`.
 
 ## Luật code
 
@@ -28,6 +29,7 @@ scripts/ship.sh merge                  # chờ CI xanh, rebase and merge, tự d
 - Đọc log của agent, không bao giờ ghi vào thư mục của agent (trừ `kyuc install`).
 - Đổi cách xếp hạng tìm kiếm: đo trước/sau, ghi số vào [docs/research/embedding-tieng-viet.md](docs/research/embedding-tieng-viet.md).
 - Ranh giới package ở `test/arch/layout_test.go`.
+- Thêm hoặc đổi lệnh: khai trong `cmd/kyuc/commands.go`, rồi `make docs-cli`. Lệnh xoá dữ liệu phải xem trước, chỉ làm thật khi có `--force`. Kết quả ra stdout, thông báo ra stderr.
 
 ## Issue
 

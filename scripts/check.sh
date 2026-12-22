@@ -2,8 +2,7 @@
 # scripts/check.sh <bước…>   go-lint go-test build
 #   Bỏ qua bước không liên quan tới file đổi (CHECK_FILES, mặc định so với origin/main; CHECK_ALL=1 chạy mọi bước)
 #   và bước đã xanh cho đúng nội dung code này (dấu ở ~/.cache/kyuc-check, CHECK_FORCE=1 chạy lại).
-#   Dùng chung cho hook Stop, ship.sh check, pre-push, CI và deploy nên mỗi bước chỉ chạy một lần.
-# scripts/check.sh build-dir  in thư mục binary build cho nội dung hiện tại
+#   Dùng chung cho hook Stop, ship.sh check, pre-push và CI nên mỗi bước chỉ chạy một lần.
 set -euo pipefail
 
 root=$(git rev-parse --show-toplevel)
@@ -44,20 +43,13 @@ go_lint() {
 
 go_test() { go test -race $(go list ./... | grep -v '/test/arch$'); }
 
-build() {
-  local out="$cache/build/$k" ver
-  ver=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
-  rm -rf "$out.tmp"
-  CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$ver" -o "$out.tmp/kyuc" ./cmd/kyuc
-  mv -T "$out.tmp" "$out" 2>/dev/null || rm -rf "$out.tmp"
-  ls -1dt "$cache/build"/*/ 2>/dev/null | tail -n +5 | xargs -r rm -rf
-}
+build() { CGO_ENABLED=0 go build -trimpath -o /dev/null ./cmd/kyuc; }
 
 run() {
   local name=$1 fn=$2 k stamp rc
   if [ "$all" != 1 ] && ! grep -Eq "$go_re" <<<"$files"; then echo "check: $name — bỏ qua (không đổi file liên quan)"; return; fi
   k=$(key "$name")
-  if [ "$name" = build ]; then stamp="$cache/build/$k/.ok"; else stamp="$cache/ok/$name-$k"; fi
+  stamp="$cache/ok/$name-$k"
   if [ -z "${CHECK_FORCE:-}" ] && [ -e "$stamp" ]; then echo "check: $name — đã xanh cho nội dung này, bỏ qua"; return; fi
   echo "check: $name"
   set +e
@@ -68,9 +60,8 @@ run() {
   mkdir -p "$(dirname "$stamp")" && touch "$stamp"
 }
 
-[ $# -gt 0 ] || { sed -n '2,6p' "$0"; exit 1; }
+[ $# -gt 0 ] || { sed -n '2,5p' "$0"; exit 1; }
 tree=$(worktree_tree)
-if [ "$1" = build-dir ]; then echo "$cache/build/$(key build)"; exit; fi
 
 all=${CHECK_ALL:-0}
 if [ -n "${CHECK_FILES+x}" ]; then
