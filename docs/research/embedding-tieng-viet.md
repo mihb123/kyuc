@@ -20,9 +20,19 @@
 | **Bekko a25m** | 137 MB | 52–101 MB | 196–245 MB | ~5.000 ký tự/s | 11 ms | 0,8 s |
 | Bekko a8m | 119 MB | 51–109 MB | 178–236 MB | ~16.000 ký tự/s | 4–5 ms | 0,8 s |
 
+**Trên toàn bộ lịch sử** (15.800 đoạn, chạy `kyuc search --all` thật, khó hơn vì nhiều đoạn gần giống nhau):
+
+| | MRR | R@1 | R@5 | R@10 | Thời gian giữa | p95 |
+|---|---|---|---|---|---|---|
+| Chỉ từ khoá | 0,271 | 0,19 | 0,35 | 0,42 | 150 ms | 190 ms |
+| **Bản hiện tại** | **0,346** | **0,26** | **0,42** | **0,56** | 222 ms | 262 ms |
+
+Model đang tắt thì lần tìm đầu mất 0,85–0,87 giây. Đang tạo vector ở nền: giữa 211 ms, chậm nhất 0,96 giây.
+
 - **Chọn a25m:** điểm chung cao hơn bản cũ, tốn khoảng một phần ba. Riêng câu có dấu thấp hơn chút (0,575 so với 0,598), bù lại câu không dấu cao hơn nhiều. EmbeddingGemma + khôi phục dấu chính xác nhất nhưng tạo vector chậm hơn 3 lần, RAM riêng gấp 2–3 lần.
 - **Khôi phục dấu** đúng 336/357 âm tiết, là phần tăng điểm nhiều nhất. Không có nó, mọi model đều gần 0 với câu không dấu.
 - **Đã loại:** Bekko static (chỉ tra bảng, rất nhẹ, nhưng bỏ dấu nên thua cả từ khoá); Granite 97M (kém a8m, chậm hơn 3 lần); EmbeddingGemma Q4 (RAM và tốc độ không giảm); các model PhoBERT (cần tách từ trước, nặng ~540 MB).
+- Đổi k của RRF (5–40) hay trọng số vector (0,7–2) trên toàn bộ lịch sử chỉ chênh trong mức nhiễu, giữ k = 20, trọng số 1.
 - Sàn tương đồng: 0,30 không đổi điểm, từ 0,35 bắt đầu giảm.
 
 ## Lần 1
