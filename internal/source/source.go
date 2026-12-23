@@ -165,6 +165,18 @@ func addedLines(before, after string) string {
 	return strings.Join(out, "\n")
 }
 
+var shellWrite = regexp.MustCompile(`<<-?\s*['"\\]?\w|\bsed\s+(-\S+\s+)*(-\w*i|--in-place)|\bperl\s+-\w*i|\b(echo|printf)\b.*>|\btee\b|write_text|writeFile|\.write\(`)
+
+func shellEdits(cmd string) []Edit {
+	if e := parsePatch(cmd); e != nil {
+		return e
+	}
+	if shellWrite.MatchString(cmd) {
+		return []Edit{{"", cmd}}
+	}
+	return nil
+}
+
 func parsePatch(s string) []Edit {
 	i := strings.Index(s, "*** Begin Patch")
 	if i < 0 {

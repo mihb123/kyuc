@@ -49,7 +49,8 @@ type decisionsIn struct {
 }
 
 type blameIn struct {
-	Target string `json:"target" jsonschema:"đường/dẫn/file, file:12 hoặc file:12-40"`
+	Target string   `json:"target" jsonschema:"đường/dẫn/file, file:12 hoặc file:12-40"`
+	Roles  []string `json:"roles,omitempty" jsonschema:"Lọc: user (người dùng đã yêu cầu gì), assistant (agent đã nói, đề xuất gì), agent (agent giao việc cho agent), decision; bỏ trống là tất cả"`
 }
 
 type rangeIn struct {
@@ -95,10 +96,13 @@ func Run(ctx context.Context, a *app.App, version string) error {
 			ds, err := a.Store.Decisions(ctx, f.ProjectUID, in.Old, 50)
 			return text(app.DecisionsText(ds), err)
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "kyuc_blame", Annotations: read, Description: "Dòng code này do phiên chat nào sinh ra và yêu cầu gốc là gì."},
+	mcp.AddTool(s, &mcp.Tool{Name: "kyuc_blame", Annotations: read, Description: "Vì sao dòng code này có mặt: người dùng đã yêu cầu gì, agent đã đề xuất, giải thích và quyết định gì khi viết nó. Chỉ đưa file thì liệt kê từng đoạn dòng kèm yêu cầu."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in blameIn) (*mcp.CallToolResult, any, error) {
-			rs, err := a.Blame(ctx, in.Target)
-			return text(app.BlameText(rs), err)
+			os, err := a.Why(ctx, in.Target, in.Roles)
+			if len(in.Roles) == 0 && !app.HasLines(in.Target) {
+				return text(app.BlameText(app.Ranges(os)), err)
+			}
+			return text(app.WhyText(os, app.WhyWidth), err)
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "kyuc_range", Annotations: read, Description: "Mọi thứ giữa 2 commit: commit, file đã đổi, quyết định, các phiên chat và yêu cầu trong khoảng đó."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in rangeIn) (*mcp.CallToolResult, any, error) {

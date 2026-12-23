@@ -140,7 +140,7 @@ func (g *Ingester) convert(b source.Batch) (store.Session, string, []store.Messa
 		}
 		out := store.Message{Key: m.Key, Role: role, Text: clean(m.Text), Tool: m.Tool, Input: cut(m.Input, inputHead, inputTail), TS: m.TS}
 		for _, e := range m.Edits {
-			if e.Path == "" || strings.TrimSpace(e.Added) == "" || len(e.Added) > maxEdit {
+			if strings.TrimSpace(e.Added) == "" || len(e.Added) > maxEdit {
 				continue
 			}
 			out.Edits = append(out.Edits, store.Edit{Path: relative(root, b.Session.Cwd, e.Path), Added: clean(e.Added)})
@@ -155,6 +155,9 @@ func (g *Ingester) convert(b source.Batch) (store.Session, string, []store.Messa
 }
 
 func relative(root, cwd, path string) string {
+	if path == "" {
+		return ""
+	}
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(cwd, path)
 	}

@@ -13,7 +13,7 @@ Tìm và đọc lại:
   show        Mở đoạn chat quanh một ref, hoặc cả phiên
   sessions    Liệt kê phiên chat, mới nhất trước
   tree        Xem cây phiên: agent nào gọi agent nào
-  blame       Xem dòng code do phiên chat nào sinh ra
+  blame       Xem vì sao dòng code có mặt: bạn đã yêu cầu gì, agent đã quyết định gì
   range       Xem mọi thứ giữa 2 commit: commit, file, quyết định, phiên chat
   web         Mở trang web để xem trực quan
   sql         Truy vấn SQL chỉ đọc
@@ -199,7 +199,7 @@ In từ phiên gốc xuống. Bỏ trống ref thì lấy phiên hiện tại kh
 ### kyuc blame
 
 ```text
-Xem dòng code do phiên chat nào sinh ra
+Xem vì sao dòng code có mặt: bạn đã yêu cầu gì, agent đã quyết định gì
 
 Cách dùng: kyuc blame [CỜ] <FILE>[:DÒNG[-DÒNG]]
 
@@ -207,15 +207,25 @@ Tham số:
   <FILE>  File cần xem, tính từ thư mục hiện tại
 
 Cờ:
-      --json          In kết quả dạng JSON
-  -L, --lines <DÒNG>  Các dòng cần xem như git blame -L: 40,60 hoặc 40,+20
-  -h, --help          In hướng dẫn này
+      --format <KIỂU>  Kiểu xem: outline, prose hoặc full; bỏ trống thì chỉ rõ dòng là prose, cả file là outline
+      --json           In kết quả dạng JSON
+  -L, --lines <DÒNG>   Các dòng cần xem như git blame -L: 40,60 hoặc 40,+20
+      --role <LOẠI>    Chỉ các loại này, cách nhau dấu phẩy: user, assistant, agent, decision; có cờ này thì kiểu xem là prose
+  -h, --help           In hướng dẫn này
 
-Dòng khớp với phần agent đã ghi thì chỉ đúng tin đó. Không khớp thì đoán theo giờ commit và ghi rõ là đoán.
+Dòng khớp với phần agent đã ghi thì chỉ đúng lần sinh ra nó. Không khớp thì đoán theo giờ commit và ghi rõ là đoán.
+
+Kiểu xem (--format):
+  outline  từng đoạn dòng và yêu cầu ngắn gọn
+  prose    gom theo yêu cầu: lời bạn, đề xuất bạn đã duyệt, lời agent có nhắc tới đoạn code, quyết định
+  full     như prose, không cắt
 
 Ví dụ:
   kyuc blame scripts/ship.sh:28
   kyuc blame -L 40,60 internal/store/store.go
+  kyuc blame scripts/ship.sh:28 --role user
+  kyuc blame scripts/ship.sh:28 --role assistant,decision
+  kyuc blame scripts/ship.sh --format prose
 ```
 
 ### kyuc range

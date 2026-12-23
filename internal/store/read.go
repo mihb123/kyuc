@@ -123,7 +123,7 @@ func (s *Store) MessageN(ctx context.Context, session int64, key string) (int, e
 }
 
 func (s *Store) EditedFiles(ctx context.Context, session int64, from, to int) ([]string, error) {
-	rows, err := s.ro.QueryContext(ctx, `SELECT e.path FROM edits e JOIN messages m ON m.id = e.message_id WHERE m.session_id = ? AND m.n >= ? AND (? = 0 OR m.n <= ?) GROUP BY e.path ORDER BY min(m.n)`, session, from, to, to)
+	rows, err := s.ro.QueryContext(ctx, `SELECT e.path FROM edits e JOIN messages m ON m.id = e.message_id WHERE m.session_id = ? AND m.n >= ? AND (? = 0 OR m.n <= ?) AND e.path <> '' GROUP BY e.path ORDER BY min(m.n)`, session, from, to, to)
 	if err != nil {
 		return nil, err
 	}
@@ -137,47 +137,6 @@ func (s *Store) EditedFiles(ctx context.Context, session int64, from, to int) ([
 		out = append(out, p)
 	}
 	return out, rows.Err()
-}
-
-type EditHit struct {
-	Added, Session, Agent, Title string
-	N                            int
-	TS                           int64
-	Ask                          string
-	AskN                         int
-}
-
-func (s *Store) EditsOf(ctx context.Context, project, rel, abs string) ([]EditHit, error) {
-	rows, err := s.ro.QueryContext(ctx, `SELECT e.added, s.uid, s.agent, s.title, m.n, m.ts, coalesce(q.text, ''), coalesce(q.n, 0)
-		FROM edits e JOIN messages m ON m.id = e.message_id JOIN sessions s ON s.id = m.session_id
-		LEFT JOIN project_paths pp ON pp.host = s.host AND pp.path = s.root
-		LEFT JOIN messages q ON q.id = (SELECT x.id FROM messages x WHERE x.session_id = s.id AND x.n < m.n AND x.role IN ('user', 'agent') ORDER BY x.n DESC LIMIT 1)
-		WHERE (e.path = ? AND pp.project_uid = ?) OR e.path = ? ORDER BY m.ts DESC`, rel, project, abs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []EditHit
-	for rows.Next() {
-		var h EditHit
-		if err := rows.Scan(&h.Added, &h.Session, &h.Agent, &h.Title, &h.N, &h.TS, &h.Ask, &h.AskN); err != nil {
-			return nil, err
-		}
-		out = append(out, h)
-	}
-	return out, rows.Err()
-}
-
-func (s *Store) SessionAt(ctx context.Context, project string, ts int64) (EditHit, error) {
-	var h EditHit
-	err := s.ro.QueryRowContext(ctx, `SELECT s.uid, s.agent, s.title, m.n, m.ts FROM messages m JOIN sessions s ON s.id = m.session_id
-		JOIN project_paths pp ON pp.host = s.host AND pp.path = s.root
-		WHERE pp.project_uid = ? AND m.role = 'tool' AND (m.input LIKE '%git%commit%' OR m.input LIKE '%ship.sh pr%') AND m.ts BETWEEN ? AND ? ORDER BY m.ts DESC LIMIT 1`,
-		project, ts-900_000, ts+5_000).Scan(&h.Session, &h.Agent, &h.Title, &h.N, &h.TS)
-	if errors.Is(err, sql.ErrNoRows) {
-		return h, ErrNotFound
-	}
-	return h, err
 }
 
 func (s *Store) DeleteSession(ctx context.Context, uid string) error {

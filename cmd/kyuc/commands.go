@@ -57,10 +57,15 @@ func commands() []command {
 			[]string{"kyuc sessions --all --agent codex --from 7d"}},
 		{groupFind, "tree", "[REF]", "Xem cây phiên: agent nào gọi agent nào", cmdTree, [][2]string{ref},
 			"In từ phiên gốc xuống. Bỏ trống ref thì lấy phiên hiện tại khi chạy trong Claude Code.", nil},
-		{groupFind, "blame", "<FILE>[:DÒNG[-DÒNG]]", "Xem dòng code do phiên chat nào sinh ra", cmdBlame,
+		{groupFind, "blame", "<FILE>[:DÒNG[-DÒNG]]", "Xem vì sao dòng code có mặt: bạn đã yêu cầu gì, agent đã quyết định gì", cmdBlame,
 			[][2]string{{"<FILE>", "File cần xem, tính từ thư mục hiện tại"}},
-			"Dòng khớp với phần agent đã ghi thì chỉ đúng tin đó. Không khớp thì đoán theo giờ commit và ghi rõ là đoán.",
-			[]string{"kyuc blame scripts/ship.sh:28", "kyuc blame -L 40,60 internal/store/store.go"}},
+			`Dòng khớp với phần agent đã ghi thì chỉ đúng lần sinh ra nó. Không khớp thì đoán theo giờ commit và ghi rõ là đoán.
+
+Kiểu xem (--format):
+  outline  từng đoạn dòng và yêu cầu ngắn gọn
+  prose    gom theo yêu cầu: lời bạn, đề xuất bạn đã duyệt, lời agent có nhắc tới đoạn code, quyết định
+  full     như prose, không cắt`,
+			[]string{"kyuc blame scripts/ship.sh:28", "kyuc blame -L 40,60 internal/store/store.go", "kyuc blame scripts/ship.sh:28 --role user", "kyuc blame scripts/ship.sh:28 --role assistant,decision", "kyuc blame scripts/ship.sh --format prose"}},
 		{groupFind, "range", "<TỪ>[..<ĐẾN>]", "Xem mọi thứ giữa 2 commit: commit, file, quyết định, phiên chat", cmdRange,
 			[][2]string{{"<TỪ>[..<ĐẾN>]", "Hash, tag hoặc branch, commit cũ đứng trước; bỏ trống ĐẾN thì lấy HEAD. Viết <TỪ> <ĐẾN> cũng được"}},
 			`Lấy các phiên có tin từ lúc viết commit TỪ đến lúc commit ĐẾN vào nhánh: phiên của dự án này, phiên con của chúng, và phiên ở dự án khác có sửa file hoặc commit vào đây. Bỏ qua phiên đã lưu trữ.

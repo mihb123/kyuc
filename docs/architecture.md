@@ -39,7 +39,7 @@ internal/store      SQLite, migration, mọi câu SQL
 internal/search     tách câu tìm, xếp hạng
 internal/embed      model embedding
 internal/accent     khôi phục dấu tiếng Việt
-internal/blame      dòng code → phiên chat
+internal/blame      dòng code → lần agent sinh ra nó
 internal/transfer   export, import, đồng bộ ssh
 internal/setup      kết nối agent, systemd
 internal/update     tải bản mới từ GitHub

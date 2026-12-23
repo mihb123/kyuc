@@ -46,7 +46,7 @@ func (s *Store) Summary(ctx context.Context, project string) (Summary, error) {
 		(SELECT count(*) FROM sessions s`+inProject+` AND s.child = 1),
 		(SELECT count(*) FROM messages m JOIN sessions s ON s.id = m.session_id`+inProject+`),
 		(SELECT count(*) FROM messages m JOIN sessions s ON s.id = m.session_id`+inProject+` AND m.role = 'user'),
-		(SELECT count(DISTINCT s.root || '/' || e.path) FROM edits e JOIN messages m ON m.id = e.message_id JOIN sessions s ON s.id = m.session_id`+inProject+`),
+		(SELECT count(DISTINCT s.root || '/' || e.path) FROM edits e JOIN messages m ON m.id = e.message_id AND e.path <> '' JOIN sessions s ON s.id = m.session_id`+inProject+`),
 		(SELECT count(*) FROM decisions d LEFT JOIN project_paths dp ON dp.host = d.host AND dp.path = d.root WHERE ?1 = '' OR dp.project_uid = ?1),
 		(SELECT coalesce(min(s.started_at), 0) FROM sessions s`+inProject+` AND s.started_at > 0)`, project).
 		Scan(&v.Sessions, &v.Children, &v.Messages, &v.Requests, &v.Files, &v.Decisions, &v.Since)

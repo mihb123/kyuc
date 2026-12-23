@@ -37,7 +37,7 @@ Khi trả lời, nói đã đổi gì, vì sao, ai yêu cầu, kèm hash và ref
 | Đã chốt gì, vì sao | `kyuc search "vì sao bỏ squash merge"` | `kyuc_search` |
 | Tìm tên riêng, mọi dự án | `kyuc search --all '"tailscale" after:3mo'` | `kyuc_search` |
 | Mở đoạn chat | `kyuc show <ref>` | `kyuc_show` |
-| Dòng code do đâu mà có | `kyuc blame file:40-60` | `kyuc_blame` |
+| Dòng code do đâu mà có: người dùng yêu cầu gì, agent quyết định gì | `kyuc blame file:40-60` (chỉ lời người dùng: `--role user`; chỉ phía agent: `--role assistant,decision`) | `kyuc_blame` |
 | Phiên từng sửa một file | `kyuc search 'file:src/a.go'` | `kyuc_search` |
 | Agent nào gọi agent nào | `kyuc tree <ref>` | |
 | Người dùng muốn xem trực quan | bảo họ chạy `kyuc web` (có `--host <ip>` để mở từ máy khác) | |

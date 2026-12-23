@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mihb123/kyuc/internal/blame"
 	"github.com/mihb123/kyuc/internal/search"
 	"github.com/mihb123/kyuc/internal/store"
 	"github.com/mihb123/kyuc/internal/textx"
@@ -162,33 +161,6 @@ func DecisionsText(ds []store.Decision) string {
 		}
 		if d.ReplacedBy != "" {
 			fmt.Fprintf(&b, "  Đã thay bằng: %s\n", d.ReplacedBy)
-		}
-	}
-	return b.String()
-}
-
-func BlameText(rs []blame.Range) string {
-	var b strings.Builder
-	for _, r := range rs {
-		lines := fmt.Sprintf("%d", r.From)
-		if r.To != r.From {
-			lines = fmt.Sprintf("%d-%d", r.From, r.To)
-		}
-		if r.Source == blame.SourceNone {
-			who := "chưa commit, không rõ ai sửa"
-			if r.Commit != "" {
-				who = "commit " + r.Commit + ", không thấy phiên chat nào"
-			}
-			fmt.Fprintf(&b, "%s  %s\n", lines, who)
-			continue
-		}
-		sure := ""
-		if r.Source == blame.SourceCommit {
-			sure = " (đoán theo commit " + r.Commit + ")"
-		}
-		fmt.Fprintf(&b, "%s  [%s] %s%s  %s\n", lines, Time(r.At), r.Agent, sure, r.Ref)
-		if r.Ask != "" {
-			fmt.Fprintf(&b, "    yêu cầu %s: %s\n", r.AskRef, textx.Short(r.Ask, 200))
 		}
 	}
 	return b.String()
