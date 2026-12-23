@@ -19,7 +19,6 @@ func TypeScript() (string, error) {
 		return "", g.err
 	}
 	var b strings.Builder
-	b.WriteString("// Sinh từ kiểu Go bằng make web-types, không sửa tay.\n\n")
 	for _, name := range slices.Sorted(maps.Keys(g.body)) {
 		fmt.Fprintf(&b, "export interface %s {\n%s}\n\n", name, g.body[name])
 	}
