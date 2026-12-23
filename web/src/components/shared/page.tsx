@@ -1,39 +1,71 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect } from 'react'
 import { Link } from 'react-router'
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 
-export function PageHeader({ title, description, children }: { title: string; description?: ReactNode; children?: ReactNode }) {
+interface HeaderProps {
+  title: string
+  heading?: ReactNode
+  description?: ReactNode
+  children?: ReactNode
+}
+
+export function PageHeader({ title, heading, description, children }: HeaderProps) {
+  useEffect(() => {
+    document.title = `${title} · kyuc`
+  }, [title])
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex min-w-0 flex-col gap-1">
-        <h1 className="text-balance break-words font-heading font-semibold text-2xl">{title}</h1>
-        {description && <p className="break-words text-muted-foreground text-sm">{description}</p>}
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="flex min-w-0 max-w-full flex-col gap-1.5">
+        <h1 className="text-pretty font-heading font-medium text-2xl leading-tight wrap-anywhere sm:text-[1.75rem]">{heading ?? title}</h1>
+        {description && <div className="text-muted-foreground text-sm wrap-anywhere">{description}</div>}
       </div>
       {children}
     </div>
   )
 }
 
-export function Section({ title, description, action, children }: { title: string; description?: string; action?: ReactNode; children: ReactNode }) {
+interface PanelProps {
+  title: string
+  count?: string
+  description?: string
+  action?: ReactNode
+  flush?: boolean
+  className?: string
+  children: ReactNode
+}
+
+export function Panel({ title, count, description, action, flush = false, className, children }: PanelProps) {
   return (
-    <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-        {action && <CardAction>{action}</CardAction>}
-      </CardHeader>
-      <CardContent className="min-w-0">{children}</CardContent>
-    </Card>
+    <section className={cn('min-w-0 overflow-clip rounded-lg border bg-card', className)}>
+      <header className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b bg-muted/60 px-4 py-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+          <h2 className="font-medium text-sm">{title}</h2>
+          {count && <span className="font-mono text-muted-foreground text-xs">{count}</span>}
+          {description && <p className="w-full text-muted-foreground text-xs">{description}</p>}
+        </div>
+        {action}
+      </header>
+      <div className={cn('min-w-0', !flush && 'p-4')}>{children}</div>
+    </section>
+  )
+}
+
+export function DayRule({ label, count }: { label: string; count?: string }) {
+  return (
+    <div className="flex items-center gap-3 border-b bg-muted/60 px-4 py-1.5 text-muted-foreground text-xs">
+      <h2 className="font-medium text-foreground">{label}</h2>
+      {count && <span className="font-mono">{count}</span>}
+    </div>
   )
 }
 
 export function Stats({ children }: { children: ReactNode }) {
-  return <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">{children}</dl>
+  return <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border *:last:odd:col-span-2 sm:flex sm:flex-wrap">{children}</dl>
 }
 
 export function Stat({ label, value, to }: { label: string; value: ReactNode; to?: string }) {
   return (
-    <div className="relative flex flex-col-reverse justify-end gap-1 bg-card px-5 py-4 has-[a:hover]:bg-muted">
+    <div className="relative flex min-w-0 grow basis-36 flex-col-reverse justify-end gap-0.5 bg-card px-4 py-3 has-[a:hover]:bg-accent">
       <dt className="text-muted-foreground text-sm">
         {to ? (
           <Link to={to} className="outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset">
@@ -43,15 +75,15 @@ export function Stat({ label, value, to }: { label: string; value: ReactNode; to
           label
         )}
       </dt>
-      <dd className="font-semibold text-2xl tabular-nums">{value}</dd>
+      <dd className="font-medium text-2xl tabular-nums">{value}</dd>
     </div>
   )
 }
 
 export function Lines({ added, deleted }: { added: ReactNode; deleted: ReactNode }) {
   return (
-    <span className="whitespace-nowrap tabular-nums">
-      <span className="text-success-foreground">+{added}</span> <span className="text-destructive-foreground">-{deleted}</span>
+    <span className="whitespace-nowrap font-mono text-xs">
+      <span className="text-success-foreground">+{added}</span> <span className="text-destructive-foreground">−{deleted}</span>
     </span>
   )
 }

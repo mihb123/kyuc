@@ -16,7 +16,7 @@ interface Row {
 }
 
 const STEP = 500
-const LOOK: Record<Kind, string> = { add: 'bg-success/12', del: 'bg-destructive/12', hunk: 'bg-muted text-muted-foreground', same: '' }
+const LOOK: Record<Kind, string> = { add: 'bg-success/14 [&>td:nth-child(3)]:text-success-foreground', del: 'bg-destructive/12 [&>td:nth-child(3)]:text-destructive-foreground', hunk: 'bg-muted text-muted-foreground', same: '' }
 
 export function parseDiff(patch: string): Row[] {
   const rows: Row[] = []
@@ -54,7 +54,7 @@ const DiffRow = memo(function DiffRow({ row }: { row: Row }) {
       <td className="w-px select-none px-2 text-right text-muted-foreground tabular-nums">{row.old}</td>
       <td className="w-px select-none px-2 text-right text-muted-foreground tabular-nums">{row.next}</td>
       <td className="w-px select-none pl-1">{SIGN[row.kind]}</td>
-      <td className={cn('whitespace-pre py-px pr-4 pl-1', row.text === '' && 'h-5')}>{row.text}</td>
+      <td className={cn('whitespace-pre pr-4 pl-1', row.text === '' && 'h-5')}>{row.text}</td>
     </tr>
   )
 })
@@ -67,9 +67,9 @@ export function Diff({ project, range, path }: { project: string; range: string;
   if (!query.data) return <Skeleton className="h-32 w-full" />
   if (rows.length === 0) return <p className="p-3 text-muted-foreground text-sm">Chỉ đổi tên hoặc quyền file, không đổi nội dung.</p>
   return (
-    <div className="flex flex-col gap-2">
-      <div className="max-h-[70dvh] overflow-auto rounded-lg border">
-        <table className="w-full border-collapse font-mono text-xs">
+    <div className="flex flex-col">
+      <div className="max-h-[75dvh] overflow-auto">
+        <table className="w-full border-collapse font-mono text-xs leading-5">
           <tbody>
             {rows.slice(0, shown).map((row) => (
               <DiffRow key={row.id} row={row} />
@@ -78,7 +78,7 @@ export function Diff({ project, range, path }: { project: string; range: string;
         </table>
       </div>
       {rows.length > shown && (
-        <Button variant="outline" className="self-center" onClick={() => setShown(shown + STEP * 4)}>
+        <Button variant="outline" className="my-3 self-center" onClick={() => setShown(shown + STEP * 4)}>
           Xem tiếp, còn {count(rows.length - shown)} dòng
         </Button>
       )}

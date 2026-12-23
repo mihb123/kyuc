@@ -4,12 +4,12 @@ import remarkGfm from 'remark-gfm'
 
 const components: Components = {
   a: ({ href, children }) => (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+    <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary">
       {children}
     </a>
   ),
   img: ({ alt, src }) => <span className="text-muted-foreground">[ảnh: {alt || String(src ?? '')}]</span>,
-  h1: ({ children }) => <h3 className="font-semibold text-lg">{children}</h3>,
+  h1: ({ children }) => <h3 className="font-semibold text-lg leading-snug">{children}</h3>,
   h2: ({ children }) => <h3 className="font-semibold text-base">{children}</h3>,
   h3: ({ children }) => <h4 className="font-semibold">{children}</h4>,
   ul: ({ children }) => <ul className="flex list-disc flex-col gap-1 pl-5">{children}</ul>,
@@ -19,11 +19,11 @@ const components: Components = {
     </ol>
   ),
   blockquote: ({ children }) => <blockquote className="border-l-2 pl-3 text-muted-foreground">{children}</blockquote>,
-  pre: ({ children }) => <pre className="max-h-[60dvh] overflow-auto rounded-lg border bg-muted p-3 text-xs [&_code]:bg-transparent [&_code]:p-0">{children}</pre>,
-  code: ({ children }) => <code className="rounded bg-muted px-1 py-0.5 text-[0.9em]">{children}</code>,
+  pre: ({ children }) => <pre className="max-h-[60dvh] overflow-auto rounded-lg border bg-muted p-3 text-[0.8125rem] leading-relaxed [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-[1em]">{children}</pre>,
+  code: ({ children }) => <code className="rounded-sm bg-muted box-decoration-clone px-1 py-0.5 text-[0.875em]">{children}</code>,
   table: ({ children }) => (
     <div className="overflow-x-auto">
-      <table className="border-collapse text-sm">{children}</table>
+      <table className="border-collapse text-sm [overflow-wrap:normal]">{children}</table>
     </div>
   ),
   th: ({ children }) => <th className="border px-2.5 py-1.5 text-left font-medium">{children}</th>,
@@ -34,7 +34,7 @@ const plugins = [remarkGfm]
 
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
   return (
-    <div className="flex min-w-0 max-w-[80ch] flex-col gap-3 break-words leading-relaxed">
+    <div className="flex min-w-0 max-w-[75ch] flex-col gap-3 leading-relaxed wrap-anywhere">
       <ReactMarkdown remarkPlugins={plugins} components={components}>
         {text}
       </ReactMarkdown>

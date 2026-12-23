@@ -1,6 +1,7 @@
 import { ChevronRightIcon } from 'lucide-react'
 import { memo } from 'react'
-import { Lines, Section } from '@/components/shared/page'
+import { Lines } from '@/components/shared/page'
+import { Nothing } from '@/components/shared/state'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Diff } from '@/features/range/diff'
 import type { RangeFile } from '@/lib/api-types'
@@ -14,23 +15,41 @@ const currentPath = (path: string): string =>
     .replace(/^.* => /, '')
     .replaceAll('//', '/')
 
-const FileRow = memo(function FileRow({ file, most, project, range }: { file: RangeFile; most: number; project: string; range: string }) {
+function PathName({ path }: { path: string }) {
+  const cut = path.includes('=>') ? -1 : path.lastIndexOf('/')
+  return (
+    <span className="min-w-0 font-mono text-[0.8125rem] wrap-anywhere">
+      <span className="font-medium">{path.slice(cut + 1)}</span>
+      {cut > 0 && <span className="text-muted-foreground"> {path.slice(0, cut)}</span>}
+    </span>
+  )
+}
+
+interface RowProps {
+  file: RangeFile
+  most: number
+  open: boolean
+  project: string
+  range: string
+}
+
+const FileRow = memo(function FileRow({ file, most, open, project, range }: RowProps) {
   const added = lines(file.added)
   const deleted = lines(file.deleted)
   return (
     <li>
-      <Collapsible>
-        <CollapsibleTrigger className="grid w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-2 text-left outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring md:grid-cols-[1rem_minmax(0,1fr)_7rem_8rem] [&>svg]:size-4 [&>svg]:transition-transform data-panel-open:[&>svg]:rotate-90">
+      <Collapsible defaultOpen={open}>
+        <CollapsibleTrigger className="grid min-h-10 w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:grid-cols-[1rem_minmax(0,1fr)_7rem_7rem] [&>svg]:size-4 [&>svg]:text-muted-foreground [&>svg]:transition-transform data-panel-open:[&>svg]:rotate-90">
           <ChevronRightIcon />
-          <code className="break-all text-sm">{file.path}</code>
+          <PathName path={file.path} />
           <span className="text-right text-sm">{file.added === '-' ? 'Nhị phân' : <Lines added={count(added)} deleted={count(deleted)} />}</span>
-          <span aria-hidden className="flex h-2 overflow-hidden rounded-full bg-muted max-md:hidden">
+          <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-muted max-md:hidden">
             <span className="bg-success" style={{ width: `${(added / most) * 100}%` }} />
             <span className="bg-destructive" style={{ width: `${(deleted / most) * 100}%` }} />
           </span>
         </CollapsibleTrigger>
         <CollapsiblePanel>
-          <div className="py-2">
+          <div className="border-t">
             <Diff project={project} range={range} path={currentPath(file.path)} />
           </div>
         </CollapsiblePanel>
@@ -39,15 +58,16 @@ const FileRow = memo(function FileRow({ file, most, project, range }: { file: Ra
   )
 })
 
+const OPEN_UP_TO = 3
+
 export function Files({ files, project, range }: { files: RangeFile[]; project: string; range: string }) {
   const most = Math.max(1, ...files.map((f) => lines(f.added) + lines(f.deleted)))
+  if (files.length === 0) return <Nothing title="Không có file nào thay đổi" />
   return (
-    <Section title={`File đã đổi (${count(files.length)})`} description="Bấm vào file để xem diff">
-      <ul className="flex flex-col">
-        {files.map((file) => (
-          <FileRow key={file.path} file={file} most={most} project={project} range={range} />
-        ))}
-      </ul>
-    </Section>
+    <ul className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
+      {files.map((file) => (
+        <FileRow key={file.path} file={file} most={most} open={files.length <= OPEN_UP_TO} project={project} range={range} />
+      ))}
+    </ul>
   )
 }
