@@ -29,6 +29,7 @@ flowchart LR
 cmd/kyuc            lệnh, cờ, help
 internal/app        ghép các phần cho CLI và MCP
 internal/mcpsrv     công cụ MCP
+internal/web        trang web chỉ đọc, giao diện nhúng sẵn
 internal/daemon     tiến trình nền và client của nó (unix socket)
 internal/source     đọc log của từng agent
 internal/ingest     che, cắt, nạp vào DB
@@ -61,6 +62,7 @@ Không có tiến trình nền thì lệnh vẫn chạy: tự nạp log và tìm
 - Thư mục dữ liệu quyền `0700`, database và socket `0600`.
 - Mọi chữ đi qua `redact` trước khi ghi: [feature/ingest.md](feature/ingest.md#che-secret).
 - `kyuc sql` và mọi lệnh đọc dùng kết nối chỉ đọc.
+- `kyuc web` chỉ đọc, mặc định chỉ mở ở `127.0.0.1`, cần link có khoá: [feature/web.md](feature/web.md#quy-tắc--lưu-ý).
 - File tải về được kiểm sha256.
 
 Chi tiết từng tính năng: [index.md](index.md).

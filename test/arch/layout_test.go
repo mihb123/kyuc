@@ -34,6 +34,7 @@ var allowed = map[string][]string{
 	"internal/daemon":   {"internal/config", "internal/embed", "internal/ingest", "internal/store"},
 	"internal/app":      {"internal/blame", "internal/config", "internal/daemon", "internal/ingest", "internal/redact", "internal/search", "internal/store", "internal/textx"},
 	"internal/mcpsrv":   {"internal/app"},
+	"internal/web":      {"internal/app", "internal/store"},
 }
 
 func eachGoFile(t *testing.T, visit func(rel string, src []byte)) {

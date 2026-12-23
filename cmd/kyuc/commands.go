@@ -70,6 +70,9 @@ Kiểu xem (--format):
   prose    thêm toàn bộ lời người dùng và agent
   full     thêm lệnh, output của tool, và diff`,
 			[]string{"kyuc range v0.1.0..v0.2.0", "kyuc range HEAD~5", "kyuc range a27a3e7..HEAD --format full > giua-2-commit.txt"}},
+		{groupFind, "web", "", "Mở trang web để xem trực quan", cmdWeb, nil,
+			"Chỉ đọc. Xem hoạt động theo ngày, danh sách commit, mọi thứ giữa 2 commit trên trục thời gian, phiên chat, quyết định, tìm kiếm. Link in ra có khoá riêng. Dùng --host thì chỉ nên chọn mạng bạn tin (Tailscale, LAN), vì kết nối là http.",
+			[]string{"kyuc web", "kyuc web --host 100.64.0.1"}},
 		{groupFind, "sql", "<CÂU SQL>", "Truy vấn SQL chỉ đọc", cmdSQL,
 			[][2]string{{"<CÂU SQL>", "Bảng và view: v_messages, v_decisions, sessions, edits…"}},
 			"Có thêm hàm fold(x) để so sánh không dấu, không phân biệt hoa thường.",

@@ -34,6 +34,8 @@ type RangeSession struct {
 	Session  store.Session   `json:"session"`
 	From     int             `json:"from"`
 	To       int             `json:"to"`
+	FirstAt  int64           `json:"first_at"`
+	LastAt   int64           `json:"last_at"`
 	Children int             `json:"other_children,omitempty"`
 	Files    []string        `json:"files,omitempty"`
 	Messages []store.Message `json:"messages"`
@@ -59,24 +61,14 @@ func (a *App) Range(ctx context.Context, repo, spec, format string) (RangeView, 
 	if err != nil {
 		return v, err
 	}
-	from, to, _ := strings.Cut(spec, "..")
-	if from == "" {
-		return v, errors.New("thiếu commit đầu, ví dụ v0.1.0..v0.2.0")
-	}
-	if to == "" {
-		to = "HEAD"
-	}
-	if v.From, err = revision(ctx, dir, from); err != nil {
-		return v, err
-	}
-	if v.To, err = revision(ctx, dir, to); err != nil {
+	if v.From, v.To, err = ends(ctx, dir, spec); err != nil {
 		return v, err
 	}
 	if err := v.readGit(ctx, dir, format == "full"); err != nil {
 		return v, err
 	}
 	if len(v.Commits) == 0 {
-		return v, fmt.Errorf("không có commit nào từ %s đến %s, commit cũ phải đứng trước", from, to)
+		return v, fmt.Errorf("không có commit nào từ %s đến %s, commit cũ phải đứng trước", v.From, v.To)
 	}
 	if err := a.Refresh(ctx); err != nil {
 		return v, err
@@ -142,12 +134,12 @@ func (r *RangeSession) pick(all []store.Message, start, end int64, format string
 			continue
 		}
 		if r.From == 0 {
-			r.From = m.N
+			r.From, r.FirstAt = m.N, m.TS
 			if ask != nil && !request {
 				r.Messages = append(r.Messages, *ask)
 			}
 		}
-		r.To = m.N
+		r.To, r.LastAt = m.N, max(r.LastAt, m.TS)
 		if request || format == "full" || (format == "prose" && m.Role != "tool") {
 			r.Messages = append(r.Messages, m)
 		}
@@ -220,6 +212,22 @@ func (v *RangeView) readGit(ctx context.Context, dir string, patch bool) error {
 		v.Patch, err = git(ctx, dir, "diff", "--no-ext-diff", "--no-color", diff)
 	}
 	return err
+}
+
+func ends(ctx context.Context, dir, spec string) (string, string, error) {
+	from, to, _ := strings.Cut(spec, "..")
+	if from == "" {
+		return "", "", errors.New("thiếu commit đầu, ví dụ v0.1.0..v0.2.0")
+	}
+	if to == "" {
+		to = "HEAD"
+	}
+	a, err := revision(ctx, dir, from)
+	if err != nil {
+		return "", "", err
+	}
+	b, err := revision(ctx, dir, to)
+	return a, b, err
 }
 
 func millis(seconds string) int64 {
