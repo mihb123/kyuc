@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"reflect"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mihb123/kyuc/internal/app"
@@ -70,8 +71,10 @@ func routes(a *app.App) map[string]endpoint {
 				return v, err
 			}
 			limit, offset := page(q)
-			v.Items, v.Total, err = a.Store.SessionPage(ctx, f, limit, offset)
-			return v, err
+			if v.Items, v.Total, err = a.Store.SessionPage(ctx, f, limit, offset); err != nil {
+				return v, err
+			}
+			return v, name(ctx, a, v.Items)
 		}),
 		"session": get(func(ctx context.Context, q url.Values) (app.View, error) {
 			uid, _, err := app.SplitRef(q.Get("ref"))
@@ -82,10 +85,34 @@ func routes(a *app.App) map[string]endpoint {
 				return app.View{}, err
 			}
 			from := number(q, "from", 1, 1<<30)
-			return a.Show(ctx, uid, from, number(q, "to", from+149, 1<<30), true, nil)
+			v, err := a.Show(ctx, uid, from, number(q, "to", from+149, 1<<30), true, nil)
+			if err != nil {
+				return v, err
+			}
+			one := []store.Session{v.Session}
+			if err := name(ctx, a, one); err != nil {
+				return v, err
+			}
+			v.Session = one[0]
+			return v, name(ctx, a, v.Children)
 		}),
 		"search": get(func(ctx context.Context, q url.Values) (searchPage, error) {
 			rs, note, err := a.Search(ctx, q.Get("q"), scope(q), number(q, "limit", 40, 100))
+			if err != nil {
+				return searchPage{}, err
+			}
+			uids := make([]string, len(rs))
+			for i, r := range rs {
+				if r.Title == "" {
+					uids[i], _, _ = strings.Cut(r.Ref, "#")
+				}
+			}
+			titles, err := a.Titles(ctx, uids)
+			for i, uid := range uids {
+				if uid != "" {
+					rs[i].Title = titles[uid]
+				}
+			}
 			return searchPage{Results: rs, Note: note}, err
 		}),
 		"decisions": get(func(ctx context.Context, q url.Values) ([]store.Decision, error) {
@@ -106,7 +133,19 @@ func routes(a *app.App) map[string]endpoint {
 			if err != nil {
 				return app.RangeView{}, err
 			}
-			return a.Range(ctx, dir, q.Get("range"), "outline", nil)
+			v, err := a.Range(ctx, dir, q.Get("range"), "outline", nil)
+			if err != nil {
+				return v, err
+			}
+			list := make([]store.Session, len(v.Sessions))
+			for i, s := range v.Sessions {
+				list[i] = s.Session
+			}
+			err = name(ctx, a, list)
+			for i := range list {
+				v.Sessions[i].Session = list[i]
+			}
+			return v, err
 		}),
 		"diff": get(func(ctx context.Context, q url.Values) (patch, error) {
 			dir, err := a.Repo(ctx, q.Get("project"))
@@ -150,6 +189,22 @@ type searchPage struct {
 
 type patch struct {
 	Patch string `json:"patch"`
+}
+
+func name(ctx context.Context, a *app.App, sessions []store.Session) error {
+	var uids []string
+	for _, s := range sessions {
+		if s.Title == "" {
+			uids = append(uids, s.UID)
+		}
+	}
+	titles, err := a.Titles(ctx, uids)
+	for i, s := range sessions {
+		if s.Title == "" {
+			sessions[i].Title = titles[s.UID]
+		}
+	}
+	return err
 }
 
 func scope(q url.Values) app.Scope {
