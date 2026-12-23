@@ -36,6 +36,14 @@ function parsePicks(text: string): Pick[] {
 
 const writePicks = (picks: Pick[]): string => picks.map((p) => `${p.hash}.${p.index}`).join(',')
 
+function follow(picks: Pick[], items: Commit[], offset: number): Pick[] {
+  for (const pick of picks) {
+    const at = items.findIndex((c) => c.hash === pick.hash)
+    if (at >= 0) return picks.map((p) => ({ ...p, index: p.index + offset + at - pick.index }))
+  }
+  return picks
+}
+
 function toggle(picks: Pick[], pick: Pick): Pick[] {
   if (picks.some((p) => p.hash === pick.hash)) return picks.filter((p) => p.hash !== pick.hash)
   return [...picks.slice(-1), pick]
@@ -69,7 +77,7 @@ const CommitRow = memo(function CommitRow({ commit: c, index, picked, inside, ab
         <span aria-hidden className={cn('absolute top-0 h-5 w-px bg-input', above && 'w-0.5 bg-primary')} />
         <span aria-hidden className={cn('absolute top-5 bottom-0 w-px bg-input', below && 'w-0.5 bg-primary')} />
         <Checkbox
-          className="rounded-full bg-card before:rounded-full after:absolute after:-inset-3 **:data-[slot=checkbox-indicator]:rounded-full"
+          className="rounded-full bg-card dark:not-data-checked:bg-card before:rounded-full after:absolute after:-inset-3 **:data-[slot=checkbox-indicator]:rounded-full"
           checked={picked}
           onCheckedChange={() => onPick(c.hash, index)}
           aria-label={`Chọn commit ${c.hash}`}
@@ -143,8 +151,8 @@ export function CommitsPage() {
   const set = useParamSetter()
   const [size, setSize] = useState(() => savedSize('commits'))
   const page = Math.max(1, Number(params.get('page')) || 1)
-  const picks = parsePicks(params.get('pick') ?? '')
   const query = useApi('commits', { project, page, limit: size }, { enabled: project !== '' })
+  const picks = follow(parsePicks(params.get('pick') ?? ''), query.data?.items ?? [], (page - 1) * size)
   const pick = useStable((hash: string, index: number) => set({ pick: writePicks(toggle(picks, { hash, index })) }))
   if (!project) {
     return (
