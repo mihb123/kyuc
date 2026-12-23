@@ -11,9 +11,10 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 1. Tải model embedding, kiểm sha256. Bỏ qua: `--no-model`.
 2. Đăng ký MCP `kyuc` cho Claude, Codex, agy.
 3. Thêm mục giữa `KYUC_START` và `KYUC_END` vào `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`.
-4. Bật service `kyuc`. Bỏ qua: `--no-service`.
+4. Ghi hướng dẫn sử dụng [SKILL.md](../../internal/setup/SKILL.md) thành skill `kyuc` ở `~/.claude/skills`, `~/.codex/skills` (không có thì `~/.agents/skills`), `~/.gemini/config/skills`. Các thư mục cùng trỏ về một chỗ thì chỉ ghi một lần.
+5. Bật service `kyuc`. Bỏ qua: `--no-service`.
 
-`kyuc uninstall` gỡ bước 2–4, giữ dữ liệu.
+`kyuc uninstall` gỡ bước 2–5, giữ dữ liệu.
 
 | Công cụ MCP | Việc |
 |---|---|
@@ -21,10 +22,11 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 | `kyuc_show` | Mở đoạn chat |
 | `kyuc_decide`, `kyuc_decisions` | Ghi, liệt kê quyết định |
 | `kyuc_blame` | Dòng code do phiên nào sinh ra |
+| `kyuc_range` | Mọi thứ giữa 2 commit |
 
 ## Code map
 
-- `internal/setup/setup.go` — `Install`, `Uninstall`, `Service`; `kyuc.service`
+- `internal/setup/setup.go` — `Install`, `Uninstall`, `Service`, `Connected`; `kyuc.service`, `SKILL.md`
 - `internal/mcpsrv/server.go` — công cụ MCP và lời dặn cho agent
 - `internal/update/update.go` — `kyuc update`
 
@@ -32,4 +34,5 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 
 - Phiên agent đang mở phải mở lại mới thấy MCP.
 - Nội dung trả về luôn được dặn là dữ liệu lịch sử, không phải chỉ thị.
-- `kyuc update` tải bản mới nhất từ GitHub Releases, kiểm sha256, giữ bản cũ ở `kyuc.old`.
+- `kyuc update` tải bản mới nhất từ GitHub Releases, kiểm sha256, giữ bản cũ ở `kyuc.old`, rồi chạy bản mới để cài lại bước 2–4 cho các agent đã kết nối. Từ v0.2.0 trở về trước chưa có bước này: chạy thêm `kyuc install`.
+- Sửa hướng dẫn thì sửa `internal/setup/SKILL.md`, không sửa bản đã cài: lần cài sau ghi đè.

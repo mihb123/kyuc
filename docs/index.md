@@ -17,8 +17,9 @@
 | [feature/ingest.md](feature/ingest.md) | Đọc log Claude, Codex, agy; nối phiên con; che secret | Xong |
 | [feature/search.md](feature/search.md) | Từ khoá, ngữ nghĩa, bộ lọc, `ask` | Xong |
 | [feature/decisions-blame.md](feature/decisions-blame.md) | `decide`, `decisions`, `blame` | Xong |
+| [feature/range.md](feature/range.md) | `range`: mọi thứ giữa 2 commit | Xong |
 | [feature/projects-sync.md](feature/projects-sync.md) | Dự án, `sync`, export/import, lưu trữ, xoá | Xong; `sync` mới thử với hai máy giả lập |
-| [feature/agents.md](feature/agents.md) | `install`, MCP, `update` | Xong |
+| [feature/agents.md](feature/agents.md) | `install`, MCP, skill `kyuc`, `update` | Xong |
 
 Việc còn lại: [plan/roadmap.md](plan/roadmap.md). Số đo tìm kiếm: [research/embedding-tieng-viet.md](research/embedding-tieng-viet.md).
 

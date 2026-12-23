@@ -197,6 +197,13 @@ func cmdUpdate(ctx context.Context, args []string) error {
 			fmt.Fprintln(os.Stderr, "tải model:", err)
 		}
 	}
+	if l := in.Connected(); len(l) > 0 {
+		guide := exec.CommandContext(ctx, in.Bin, "install", "--no-model", "--no-service", "--agents", strings.Join(l, ","))
+		guide.Stderr = os.Stderr
+		if err := guide.Run(); err != nil {
+			fmt.Fprintln(os.Stderr, "cài lại hướng dẫn cho agent:", err)
+		}
+	}
 	if exec.CommandContext(ctx, "systemctl", "--user", "is-active", "-q", "kyuc").Run() != nil {
 		return nil
 	}

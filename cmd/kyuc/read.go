@@ -340,6 +340,37 @@ func cmdBlame(ctx context.Context, args []string) error {
 	})
 }
 
+func cmdRange(ctx context.Context, args []string) error {
+	fs := flags("range")
+	repo := fs.String("repo", ".", "`Thư mục` của repo git")
+	fs.alias("C", "repo")
+	format := fs.String("format", "outline", "`Kiểu` xem: outline, prose hoặc full")
+	width := fs.Int("width", 0, "Cắt mỗi tin ở số `ký tự` này, với prose và full")
+	fs.alias("w", "width")
+	asJSON := jsonFlag(fs)
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 || len(pos) > 2 {
+		return badUsage(fs.name, "cần 2 commit, ví dụ v0.1.0..v0.2.0")
+	}
+	if *format != "prose" && *format != "full" && *format != "outline" {
+		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", *format)
+	}
+	return withApp(ctx, func(a *app.App) error {
+		v, err := a.Range(ctx, *repo, strings.Join(pos, ".."), *format)
+		if err != nil {
+			return err
+		}
+		if *asJSON {
+			return printJSON(v)
+		}
+		fmt.Print(app.RangeText(v, *format, *width))
+		return nil
+	})
+}
+
 func cmdSQL(ctx context.Context, args []string) error {
 	fs := flags("sql")
 	asJSON := jsonFlag(fs)

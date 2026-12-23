@@ -102,8 +102,8 @@ func (s *Store) MessageN(ctx context.Context, session int64, key string) (int, e
 	return n, err
 }
 
-func (s *Store) EditedFiles(ctx context.Context, session int64) ([]string, error) {
-	rows, err := s.ro.QueryContext(ctx, `SELECT e.path FROM edits e JOIN messages m ON m.id = e.message_id WHERE m.session_id = ? GROUP BY e.path ORDER BY min(m.n)`, session)
+func (s *Store) EditedFiles(ctx context.Context, session int64, from, to int) ([]string, error) {
+	rows, err := s.ro.QueryContext(ctx, `SELECT e.path FROM edits e JOIN messages m ON m.id = e.message_id WHERE m.session_id = ? AND m.n >= ? AND (? = 0 OR m.n <= ?) GROUP BY e.path ORDER BY min(m.n)`, session, from, to, to)
 	if err != nil {
 		return nil, err
 	}
