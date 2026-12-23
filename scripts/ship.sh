@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Quy trình mỗi yêu cầu: branch mới -> làm + test -> commit phần của mình -> PR -> merge main -> GitHub Actions phát hành bản mới. Không cài gì trên máy này.
 #   scripts/ship.sh new <branch>                          tạo branch từ origin/main; đang ở branch khác main thì làm tiếp trên đó
-#   scripts/ship.sh check                                 lint + unit test phần bị đổi (scripts/check.sh, bước đã xanh thì bỏ qua)
+#   scripts/ship.sh check                                 lint + unit test + build giao diện phần bị đổi (scripts/check.sh, bước đã xanh thì bỏ qua)
 #   scripts/ship.sh pr "<title>" [labels] [body] [file…]  commit đúng các file đưa vào (không đưa = phần đã git add), push, tạo PR
 #   scripts/ship.sh release                               chờ GitHub Actions phát hành bản cho origin/main (merge tự gọi)
 #   scripts/ship.sh issue "<title>" <labels> "<body>"     tạo issue khi phát hiện lỗi
@@ -21,7 +21,7 @@ cmd_new() {
   echo "$br"
 }
 
-cmd_check() { bash "$(dirname "$0")/check.sh" go-lint go-test; }
+cmd_check() { bash "$(dirname "$0")/check.sh" go-lint go-test web; }
 
 cmd_pr() {
   local title=${1:?title} labels=${2:-} body=${3:-}

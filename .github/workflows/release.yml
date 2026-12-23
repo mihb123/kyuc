@@ -30,6 +30,10 @@ jobs:
         if: steps.version.outputs.tag != ''
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.version.outputs.tag != ''
+        with:
+          node-version: 24
       - if: steps.version.outputs.tag != ''
         run: scripts/package.sh "$TAG" dist
         env:

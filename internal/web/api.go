@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"net/url"
+	"reflect"
 	"strconv"
 	"time"
 
@@ -10,19 +11,33 @@ import (
 	"github.com/mihb123/kyuc/internal/store"
 )
 
-type route func(ctx context.Context, q url.Values) (any, error)
+type endpoint struct {
+	run func(ctx context.Context, q url.Values) (any, error)
+	out reflect.Type
+}
 
-func routes(a *app.App) map[string]route {
-	return map[string]route{
-		"projects": func(ctx context.Context, _ url.Values) (any, error) {
+func get[T any](fn func(ctx context.Context, q url.Values) (T, error)) endpoint {
+	return endpoint{out: reflect.TypeFor[T](), run: func(ctx context.Context, q url.Values) (any, error) {
+		v, err := fn(ctx, q)
+		if err != nil {
+			return nil, err
+		}
+		fill(reflect.ValueOf(&v).Elem())
+		return v, nil
+	}}
+}
+
+func routes(a *app.App) map[string]endpoint {
+	return map[string]endpoint{
+		"projects": get(func(ctx context.Context, _ url.Values) ([]projectItem, error) {
 			_ = a.Refresh(ctx)
 			ps, err := a.Store.Projects(ctx)
 			if err != nil {
 				return nil, err
 			}
-			out := make([]project, 0, len(ps))
+			var out []projectItem
 			for _, p := range ps {
-				v := project{UID: p.UID, Name: p.Name}
+				v := projectItem{UID: p.UID, Name: p.Name}
 				for _, pp := range p.Paths {
 					v.Sessions += pp.Sessions
 					v.LastAt = max(v.LastAt, pp.LastAt)
@@ -33,75 +48,78 @@ func routes(a *app.App) map[string]route {
 				}
 			}
 			return out, nil
-		},
-		"overview": func(ctx context.Context, q url.Values) (any, error) {
-			s, err := a.Store.Summary(ctx, q.Get("project"))
-			if err != nil {
-				return nil, err
+		}),
+		"overview": get(func(ctx context.Context, q url.Values) (overview, error) {
+			v := overview{Days: number(q, "days", 60, 400)}
+			var err error
+			if v.Summary, err = a.Store.Summary(ctx, q.Get("project")); err != nil {
+				return v, err
 			}
-			days := number(q, "days", 60, 400)
-			since := time.Now().AddDate(0, 0, 1-days)
+			since := time.Now().AddDate(0, 0, 1-v.Days)
 			since = time.Date(since.Year(), since.Month(), since.Day(), 0, 0, 0, 0, time.Local)
-			act, err := a.Store.Activity(ctx, q.Get("project"), since.UnixMilli())
-			return overview{Summary: s, Activity: act, Days: days}, err
-		},
-		"sessions": func(ctx context.Context, q url.Values) (any, error) {
+			v.Activity, err = a.Store.Activity(ctx, q.Get("project"), since.UnixMilli())
+			return v, err
+		}),
+		"sessions": get(func(ctx context.Context, q url.Values) (sessionPage, error) {
+			var v sessionPage
 			if err := a.Refresh(ctx); err != nil {
-				return nil, err
+				return v, err
 			}
 			f, err := a.Filter(ctx, scope(q))
 			if err != nil {
-				return nil, err
+				return v, err
 			}
-			l, err := a.Store.Sessions(ctx, f, false, number(q, "limit", 50, 2000))
-			return some(l), err
-		},
-		"session": func(ctx context.Context, q url.Values) (any, error) {
+			limit, offset := page(q)
+			v.Items, v.Total, err = a.Store.SessionPage(ctx, f, limit, offset)
+			return v, err
+		}),
+		"session": get(func(ctx context.Context, q url.Values) (app.View, error) {
 			uid, _, err := app.SplitRef(q.Get("ref"))
 			if err != nil {
-				return nil, err
+				return app.View{}, err
 			}
 			if err := a.Refresh(ctx); err != nil {
-				return nil, err
+				return app.View{}, err
 			}
 			from := number(q, "from", 1, 1<<30)
 			return a.Show(ctx, uid, from, number(q, "to", from+149, 1<<30), true)
-		},
-		"search": func(ctx context.Context, q url.Values) (any, error) {
-			rs, note, err := a.Search(ctx, q.Get("q"), scope(q), number(q, "limit", 30, 100))
-			return found{Results: some(rs), Note: note}, err
-		},
-		"decisions": func(ctx context.Context, q url.Values) (any, error) {
-			ds, err := a.Store.Decisions(ctx, q.Get("project"), true, -1)
-			return some(ds), err
-		},
-		"commits": func(ctx context.Context, q url.Values) (any, error) {
+		}),
+		"search": get(func(ctx context.Context, q url.Values) (searchPage, error) {
+			rs, note, err := a.Search(ctx, q.Get("q"), scope(q), number(q, "limit", 40, 100))
+			return searchPage{Results: rs, Note: note}, err
+		}),
+		"decisions": get(func(ctx context.Context, q url.Values) ([]store.Decision, error) {
+			return a.Store.Decisions(ctx, q.Get("project"), true, -1)
+		}),
+		"commits": get(func(ctx context.Context, q url.Values) (commitPage, error) {
+			var v commitPage
 			dir, err := a.Repo(ctx, q.Get("project"))
 			if err != nil {
-				return nil, err
+				return v, err
 			}
-			l, err := app.Commits(ctx, dir, number(q, "limit", 50, 2000))
-			return some(l), err
-		},
-		"range": func(ctx context.Context, q url.Values) (any, error) {
+			limit, offset := page(q)
+			v.Items, v.Total, err = app.Commits(ctx, dir, limit, offset)
+			return v, err
+		}),
+		"range": get(func(ctx context.Context, q url.Values) (app.RangeView, error) {
 			dir, err := a.Repo(ctx, q.Get("project"))
 			if err != nil {
-				return nil, err
+				return app.RangeView{}, err
 			}
 			return a.Range(ctx, dir, q.Get("range"), "outline")
-		},
-		"diff": func(ctx context.Context, q url.Values) (any, error) {
+		}),
+		"diff": get(func(ctx context.Context, q url.Values) (patch, error) {
 			dir, err := a.Repo(ctx, q.Get("project"))
 			if err != nil {
-				return nil, err
+				return patch{}, err
 			}
-			patch, err := app.Diff(ctx, dir, q.Get("range"), q.Get("path"))
-			return map[string]string{"patch": patch}, err
-		},
+			s, err := app.Diff(ctx, dir, q.Get("range"), q.Get("path"))
+			return patch{Patch: s}, err
+		}),
 	}
 }
 
-type project struct {
+type projectItem struct {
 	UID      string   `json:"uid"`
 	Name     string   `json:"name"`
 	Paths    []string `json:"paths"`
@@ -115,14 +133,33 @@ type overview struct {
 	Days     int              `json:"days"`
 }
 
-type found struct {
-	Results any    `json:"results"`
-	Note    string `json:"note,omitempty"`
+type sessionPage struct {
+	Items []store.Session `json:"items"`
+	Total int             `json:"total"`
+}
+
+type commitPage struct {
+	Items []app.Commit `json:"items"`
+	Total int          `json:"total"`
+}
+
+type searchPage struct {
+	Results []app.SearchResult `json:"results"`
+	Note    string             `json:"note"`
+}
+
+type patch struct {
+	Patch string `json:"patch"`
 }
 
 func scope(q url.Values) app.Scope {
 	p := q.Get("project")
-	return app.Scope{Project: p, All: p == "", Agent: q.Get("agent")}
+	return app.Scope{Project: p, All: p == "", Agent: q.Get("agent"), Title: q.Get("title")}
+}
+
+func page(q url.Values) (int, int) {
+	limit := number(q, "limit", 25, 100)
+	return limit, (number(q, "page", 1, 1<<20) - 1) * limit
 }
 
 func number(q url.Values, key string, def, most int) int {
@@ -131,11 +168,4 @@ func number(q url.Values, key string, def, most int) int {
 		return def
 	}
 	return min(n, most)
-}
-
-func some[T any](l []T) []T {
-	if l == nil {
-		return []T{}
-	}
-	return l
 }

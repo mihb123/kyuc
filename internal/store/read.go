@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/mihb123/kyuc/internal/textx"
 )
 
 const sessionCols = `s.id, s.uid, s.agent, s.host, s.root, s.cwd, s.title, s.model, s.branch, s.child, s.parent_uid, s.parent_key, s.started_at, s.updated_at,
@@ -31,6 +33,21 @@ func (s *Store) sessions(ctx context.Context, tail string, args ...any) ([]Sessi
 }
 
 func (s *Store) Sessions(ctx context.Context, f Filter, children bool, limit int) ([]Session, error) {
+	w, args := sessionWhere(f, children)
+	return s.sessions(ctx, w+" ORDER BY s.updated_at DESC LIMIT ?", append(args, limit)...)
+}
+
+func (s *Store) SessionPage(ctx context.Context, f Filter, limit, offset int) ([]Session, int, error) {
+	w, args := sessionWhere(f, false)
+	var total int
+	if err := s.ro.QueryRowContext(ctx, `SELECT count(*)`+sessionFrom+w, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+	l, err := s.sessions(ctx, w+" ORDER BY s.updated_at DESC, s.id LIMIT ? OFFSET ?", append(args, limit, offset)...)
+	return l, total, err
+}
+
+func sessionWhere(f Filter, children bool) (string, []any) {
 	w, args := "WHERE s.archived = ?", []any{f.Archived}
 	if f.ProjectUID != "" {
 		w, args = w+" AND pp.project_uid = ?", append(args, f.ProjectUID)
@@ -47,7 +64,10 @@ func (s *Store) Sessions(ctx context.Context, f Filter, children bool, limit int
 	if !children {
 		w += " AND s.child = 0"
 	}
-	return s.sessions(ctx, w+" ORDER BY s.updated_at DESC LIMIT ?", append(args, limit)...)
+	if f.Title != "" {
+		w, args = w+" AND instr(fold(s.title), ?) > 0", append(args, textx.Fold(f.Title))
+	}
+	return w, args
 }
 
 func (s *Store) Session(ctx context.Context, ref string) (Session, error) {

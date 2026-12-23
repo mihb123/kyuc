@@ -29,7 +29,8 @@ flowchart LR
 cmd/kyuc            lệnh, cờ, help
 internal/app        ghép các phần cho CLI và MCP
 internal/mcpsrv     công cụ MCP
-internal/web        trang web chỉ đọc, giao diện nhúng sẵn
+internal/web        API cho trang web, nhúng giao diện đã build
+web/                giao diện React, TypeScript
 internal/daemon     tiến trình nền và client của nó (unix socket)
 internal/source     đọc log của từng agent
 internal/ingest     che, cắt, nạp vào DB

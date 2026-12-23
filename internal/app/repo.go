@@ -7,7 +7,11 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/mihb123/kyuc/internal/search"
 )
+
+type SearchResult = search.Result
 
 type Commit struct {
 	Hash    string   `json:"hash"`
@@ -41,10 +45,18 @@ func (a *App) Repo(ctx context.Context, project string) (string, error) {
 	return dir, nil
 }
 
-func Commits(ctx context.Context, dir string, limit int) ([]Commit, error) {
-	out, err := git(ctx, dir, "log", "--shortstat", "-n", strconv.Itoa(limit), "--format=%x1e%h%x1f%p%x1f%at%x1f%an%x1f%D%x1f%s")
+func Commits(ctx context.Context, dir string, limit, offset int) ([]Commit, int, error) {
+	count, err := git(ctx, dir, "rev-list", "--count", "HEAD")
 	if err != nil {
-		return nil, err
+		return nil, 0, err
+	}
+	total, err := strconv.Atoi(strings.TrimSpace(count))
+	if err != nil {
+		return nil, 0, err
+	}
+	out, err := git(ctx, dir, "log", "--shortstat", "-n", strconv.Itoa(limit), "--skip", strconv.Itoa(offset), "--format=%x1e%h%x1f%p%x1f%at%x1f%an%x1f%D%x1f%s")
+	if err != nil {
+		return nil, 0, err
 	}
 	var l []Commit
 	for _, rec := range strings.Split(out, "\x1e")[1:] {
@@ -74,7 +86,7 @@ func Commits(ctx context.Context, dir string, limit int) ([]Commit, error) {
 		}
 		l = append(l, c)
 	}
-	return l, nil
+	return l, total, nil
 }
 
 func Diff(ctx context.Context, dir, spec, path string) (string, error) {

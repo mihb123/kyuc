@@ -1,0 +1,60 @@
+import type { UseQueryResult } from '@tanstack/react-query'
+import { CircleAlertIcon, InboxIcon } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
+
+export function Nothing({ title, hint, children }: { title: string; hint?: string; children?: ReactNode }) {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <InboxIcon />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+        {hint && <EmptyDescription>{hint}</EmptyDescription>}
+      </EmptyHeader>
+      {children && <EmptyContent>{children}</EmptyContent>}
+    </Empty>
+  )
+}
+
+const ROWS = ['a', 'b', 'c', 'd', 'e', 'f']
+
+export function Loading() {
+  return (
+    <output aria-label="Đang tải" className="flex flex-col gap-3">
+      {ROWS.map((row) => (
+        <Skeleton key={row} className="h-14 w-full" />
+      ))}
+    </output>
+  )
+}
+
+export function Failed({ error, retry }: { error: Error; retry: () => void }) {
+  return (
+    <Alert variant="error">
+      <CircleAlertIcon />
+      <AlertTitle>Không tải được</AlertTitle>
+      <AlertDescription>{error.message}</AlertDescription>
+      <AlertAction>
+        <Button size="xs" variant="outline" onClick={retry}>
+          Thử lại
+        </Button>
+      </AlertAction>
+    </Alert>
+  )
+}
+
+export function Loaded<T>({ query, children }: { query: UseQueryResult<T, Error>; children: (data: T) => ReactNode }) {
+  if (query.isError) return <Failed error={query.error} retry={() => void query.refetch()} />
+  if (query.data === undefined) return <Loading />
+  return (
+    <div aria-busy={query.isPlaceholderData} className={cn('flex min-w-0 flex-col gap-6 transition-opacity', query.isPlaceholderData && 'opacity-60')}>
+      {children(query.data)}
+    </div>
+  )
+}

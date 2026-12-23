@@ -4,6 +4,9 @@ set -euo pipefail
 
 tag=${1:?tag} out=${2:?thư mục}
 mkdir -p "$out"
+npm --prefix web ci --ignore-scripts --no-audit --no-fund
+npm --prefix web run build
+[ -s internal/web/dist/index.html ] || { echo "package: chưa có giao diện web" >&2; exit 1; }
 for arch in amd64 arm64; do
   tmp=$(mktemp -d)
   CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath -ldflags "-s -w -X main.version=$tag" -o "$tmp/kyuc" ./cmd/kyuc

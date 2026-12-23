@@ -12,19 +12,20 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/mihb123/kyuc/internal/app"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
-//go:embed static
-var static embed.FS
+//go:embed all:dist
+var dist embed.FS
 
 const (
 	portKey  = "web_port"
 	tokenKey = "web_token"
-	policy   = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+	policy   = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
 func Run(ctx context.Context, a *app.App, host string, port int, ready func(link string, port int)) error {
@@ -103,19 +104,40 @@ func token(ctx context.Context, a *app.App) (string, error) {
 }
 
 func handler(a *app.App, host, token string) (http.Handler, error) {
-	files, err := fs.Sub(static, "static")
+	files, err := fs.Sub(dist, "dist")
 	if err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("GET /", http.FileServerFS(files))
-	for path, fn := range routes(a) {
+	mux.Handle("GET /", pages(files))
+	mux.HandleFunc("GET /api/", http.NotFound)
+	for path, e := range routes(a) {
 		mux.HandleFunc("GET /api/"+path, func(w http.ResponseWriter, r *http.Request) {
-			v, err := fn(r.Context(), r.URL.Query())
+			v, err := e.run(r.Context(), r.URL.Query())
 			reply(w, r, v, err)
 		})
 	}
 	return guard(mux, host, token), nil
+}
+
+func pages(files fs.FS) http.Handler {
+	server := http.FileServerFS(files)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/")
+		if strings.HasPrefix(path, "assets/") {
+			w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+		} else if _, err := fs.Stat(files, path); err != nil || path == "" {
+			index, err := fs.ReadFile(files, "index.html")
+			if err != nil {
+				http.Error(w, "bản này chưa có giao diện, chạy make web rồi build lại", http.StatusNotImplemented)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write(index)
+			return
+		}
+		server.ServeHTTP(w, r)
+	})
 }
 
 func guard(next http.Handler, host, token string) http.Handler {
