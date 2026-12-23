@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -58,7 +57,22 @@ func queryFlags(fs *flagSet) (*app.Scope, *string) {
 	s := scopeFlags(fs)
 	fs.StringVar(&s.File, "file", "", "Chỉ phiên từng sửa `file` này")
 	fs.StringVar(&s.Session, "session", "", "Chỉ trong `phiên` này")
-	return s, fs.String("role", "", "Chỉ các `loại` tin này, cách nhau dấu phẩy; bỏ trống là mọi loại trừ tool")
+	return s, roleFlag(fs, ", tool; bỏ trống là mọi loại trừ tool")
+}
+
+func roleFlag(fs *flagSet, more string) *string {
+	return fs.String("role", "", "Chỉ lời của `ai`, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision"+more)
+}
+
+func splitRoles(fs *flagSet, role string, can []string) ([]string, error) {
+	if role == "" {
+		return nil, nil
+	}
+	out, err := app.ExpandRoles(strings.Split(role, ","), can)
+	if err != nil {
+		return nil, badUsage(fs.name, "%s", err)
+	}
+	return out, nil
 }
 
 func withRoles(s *app.Scope, roles string) app.Scope {
@@ -134,6 +148,7 @@ func cmdShow(ctx context.Context, args []string) error {
 	span := fs.String("messages", "", "`Khoảng` tin, ví dụ 1-40")
 	fs.alias("m", "messages")
 	current := fs.Bool("current", false, "Phiên Claude Code đang chạy lệnh này")
+	role := roleFlag(fs, ", tool")
 	width := fs.Int("width", 0, "Cắt mỗi tin ở số `ký tự` này")
 	fs.alias("w", "width")
 	asJSON := jsonFlag(fs)
@@ -148,6 +163,10 @@ func cmdShow(ctx context.Context, args []string) error {
 	if *format != "prose" && *format != "full" && *format != "outline" {
 		return badUsage(fs.name, "không có kiểu xem %q, chỉ có prose, full, outline", *format)
 	}
+	roles, err := splitRoles(fs, *role, app.AllRoles)
+	if err != nil {
+		return err
+	}
 	from, to := 0, 0
 	if *span != "" {
 		if from, to, err = pair(*span, "-"); err != nil {
@@ -160,9 +179,9 @@ func cmdShow(ctx context.Context, args []string) error {
 		}
 		var v app.View
 		if *format == "outline" {
-			v, err = a.Outline(ctx, ref)
+			v, err = a.Outline(ctx, ref, roles)
 		} else {
-			v, err = a.Show(ctx, ref, from, to, *format == "full")
+			v, err = a.Show(ctx, ref, from, to, *format == "full", roles)
 		}
 		if err != nil {
 			return err
@@ -287,8 +306,13 @@ func cmdDecisions(ctx context.Context, args []string) error {
 	s := projectFlags(fs)
 	old := fs.Bool("old", false, "Kèm quyết định đã bị thay")
 	n := limitFlag(fs, 50, "Tối đa `n` quyết định")
+	role := fs.String("role", "", "Kèm lời của `ai` đã dẫn tới quyết định, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời)")
 	asJSON := jsonFlag(fs)
 	if err := none(fs, args); err != nil {
+		return err
+	}
+	roles, err := splitRoles(fs, *role, app.SaidRoles[:3])
+	if err != nil {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
@@ -299,6 +323,17 @@ func cmdDecisions(ctx context.Context, args []string) error {
 		ds, err := a.Store.Decisions(ctx, f.ProjectUID, *old, *n)
 		if err != nil {
 			return err
+		}
+		if roles != nil {
+			out, err := a.DecisionSources(ctx, ds, roles)
+			if err != nil {
+				return err
+			}
+			if *asJSON {
+				return printJSON(out)
+			}
+			fmt.Print(app.DecisionSourcesText(out, app.WhyWidth))
+			return nil
 		}
 		if *asJSON {
 			return printJSON(ds)
@@ -313,7 +348,7 @@ func cmdBlame(ctx context.Context, args []string) error {
 	lines := fs.String("lines", "", "Các `dòng` cần xem như git blame -L: 40,60 hoặc 40,+20")
 	fs.alias("L", "lines")
 	format := fs.String("format", "", "`Kiểu` xem: outline, prose hoặc full; bỏ trống thì chỉ rõ dòng là prose, cả file là outline")
-	role := fs.String("role", "", "Chỉ các `loại` này, cách nhau dấu phẩy: user, assistant, agent, decision; có cờ này thì kiểu xem là prose")
+	role := roleFlag(fs, "; có cờ này thì kiểu xem là prose")
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -330,14 +365,9 @@ func cmdBlame(ctx context.Context, args []string) error {
 		}
 		target = fmt.Sprintf("%s:%d-%d", target, from, to)
 	}
-	var roles []string
-	if *role != "" {
-		roles = strings.Split(*role, ",")
-	}
-	for _, r := range roles {
-		if !slices.Contains(app.WhyRoles, r) {
-			return badUsage(fs.name, "không có loại %q, chỉ có %s", r, strings.Join(app.WhyRoles, ", "))
-		}
+	roles, err := splitRoles(fs, *role, app.SaidRoles)
+	if err != nil {
+		return err
 	}
 	switch *format {
 	case "prose", "full", "outline":
@@ -376,7 +406,8 @@ func cmdRange(ctx context.Context, args []string) error {
 	fs := flags("range")
 	repo := fs.String("repo", ".", "`Thư mục` của repo git")
 	fs.alias("C", "repo")
-	format := fs.String("format", "outline", "`Kiểu` xem: outline, prose hoặc full")
+	format := fs.String("format", "", "`Kiểu` xem: outline, prose hoặc full; bỏ trống là outline, có --role thì là prose")
+	role := roleFlag(fs, ", tool")
 	width := fs.Int("width", 0, "Cắt mỗi tin ở số `ký tự` này, với prose và full")
 	fs.alias("w", "width")
 	asJSON := jsonFlag(fs)
@@ -387,18 +418,29 @@ func cmdRange(ctx context.Context, args []string) error {
 	if len(pos) == 0 || len(pos) > 2 {
 		return badUsage(fs.name, "cần 2 commit, ví dụ v0.1.0..v0.2.0")
 	}
-	if *format != "prose" && *format != "full" && *format != "outline" {
+	roles, err := splitRoles(fs, *role, app.AllRoles)
+	if err != nil {
+		return err
+	}
+	switch *format {
+	case "prose", "full", "outline":
+	case "":
+		*format = "outline"
+		if roles != nil {
+			*format = "prose"
+		}
+	default:
 		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", *format)
 	}
 	return withApp(ctx, func(a *app.App) error {
-		v, err := a.Range(ctx, *repo, strings.Join(pos, ".."), *format)
+		v, err := a.Range(ctx, *repo, strings.Join(pos, ".."), *format, roles)
 		if err != nil {
 			return err
 		}
 		if *asJSON {
 			return printJSON(v)
 		}
-		fmt.Print(app.RangeText(v, *format, *width))
+		fmt.Print(app.RangeText(v, *format, *width, roles))
 		return nil
 	})
 }

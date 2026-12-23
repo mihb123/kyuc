@@ -1,0 +1,42 @@
+package app
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/mihb123/kyuc/internal/store"
+)
+
+var (
+	AllRoles  = []string{"user", "agent", "assistant", "decision", "tool"}
+	SaidRoles = []string{"user", "agent", "assistant", "decision"}
+)
+
+func ExpandRoles(in, can []string) ([]string, error) {
+	var out []string
+	for _, r := range in {
+		r = strings.TrimSpace(r)
+		if !slices.Contains(can, r) {
+			return nil, fmt.Errorf("không có loại %q, chỉ có %s", r, strings.Join(can, ", "))
+		}
+		out = append(out, r)
+		if r == "agent" {
+			out = append(out, "assistant")
+		}
+	}
+	return out, nil
+}
+
+func only(ms []store.Message, roles []string) []store.Message {
+	if len(roles) == 0 {
+		return ms
+	}
+	var out []store.Message
+	for _, m := range ms {
+		if slices.Contains(roles, m.Role) {
+			out = append(out, m)
+		}
+	}
+	return out
+}

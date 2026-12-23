@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -95,7 +96,12 @@ func ViewText(v View, width int) string {
 func OutlineText(v View) string {
 	var b strings.Builder
 	head(&b, v)
-	b.WriteString("\nYêu cầu:\n")
+	switch {
+	case slices.ContainsFunc(v.Messages, func(m store.Message) bool { return m.Role == "assistant" }):
+		b.WriteString("\nLời đã nói:\n")
+	case len(v.Messages) > 0:
+		b.WriteString("\nYêu cầu:\n")
+	}
 	for _, m := range v.Messages {
 		fmt.Fprintf(&b, "  #%-5d %s\n", m.N, textx.Short(m.Text, 160))
 	}

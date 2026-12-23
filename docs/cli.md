@@ -70,7 +70,7 @@ Cờ:
       --json             In kết quả dạng JSON
   -n, --limit <N>        Tối đa n kết quả, nhiều nhất 100 [mặc định: 10]
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
-      --role <LOẠI>      Chỉ các loại tin này, cách nhau dấu phẩy; bỏ trống là mọi loại trừ tool
+      --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool; bỏ trống là mọi loại trừ tool
       --session <PHIÊN>  Chỉ trong phiên này
       --to <LÚC>         Đến hết lúc này
   -h, --help             In hướng dẫn này
@@ -81,7 +81,7 @@ Mặc định tìm trong dự án của thư mục hiện tại, đoạn khớp 
   -"cụm"                bỏ đoạn có cụm này
   project:TÊN           trong dự án này
   agent:claude          claude, codex hoặc agy
-  role:user             user, agent, assistant, tool, decision; nhiều loại cách nhau dấu phẩy
+  role:user             user (bạn), agent (mọi lời agent), assistant, decision, tool; nhiều loại cách nhau dấu phẩy
   title:TỪ              tiêu đề phiên hoặc quyết định có từ này
   file:ĐƯỜNG_DẪN        phiên từng sửa file này
   wrote:FILE#L10-L20    phiên đã viết ra các dòng hiện có của file
@@ -116,7 +116,7 @@ Cờ:
       --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
   -n, --limit <N>        Trả lời từ tối đa n đoạn chat [mặc định: 12]
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
-      --role <LOẠI>      Chỉ các loại tin này, cách nhau dấu phẩy; bỏ trống là mọi loại trừ tool
+      --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool; bỏ trống là mọi loại trừ tool
       --session <PHIÊN>  Chỉ trong phiên này
       --to <LÚC>         Đến hết lúc này
   -h, --help             In hướng dẫn này
@@ -142,6 +142,7 @@ Cờ:
       --format <KIỂU>      Kiểu xem: prose, full hoặc outline [mặc định: prose]
       --json               In kết quả dạng JSON
   -m, --messages <KHOẢNG>  Khoảng tin, ví dụ 1-40
+      --role <AI>          Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool
   -w, --width <KÝ TỰ>      Cắt mỗi tin ở số ký tự này
   -h, --help               In hướng dẫn này
 
@@ -153,6 +154,7 @@ Kiểu xem (--format):
 Ví dụ:
   kyuc show claude:75ad04d0#112
   kyuc show claude:75ad04d0 --format outline
+  kyuc show claude:75ad04d0 --role user
   kyuc show claude:75ad04d0 -m 1-40 --format full
 ```
 
@@ -210,7 +212,7 @@ Cờ:
       --format <KIỂU>  Kiểu xem: outline, prose hoặc full; bỏ trống thì chỉ rõ dòng là prose, cả file là outline
       --json           In kết quả dạng JSON
   -L, --lines <DÒNG>   Các dòng cần xem như git blame -L: 40,60 hoặc 40,+20
-      --role <LOẠI>    Chỉ các loại này, cách nhau dấu phẩy: user, assistant, agent, decision; có cờ này thì kiểu xem là prose
+      --role <AI>      Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision; có cờ này thì kiểu xem là prose
   -h, --help           In hướng dẫn này
 
 Dòng khớp với phần agent đã ghi thì chỉ đúng lần sinh ra nó. Không khớp thì đoán theo giờ commit và ghi rõ là đoán.
@@ -224,7 +226,7 @@ Ví dụ:
   kyuc blame scripts/ship.sh:28
   kyuc blame -L 40,60 internal/store/store.go
   kyuc blame scripts/ship.sh:28 --role user
-  kyuc blame scripts/ship.sh:28 --role assistant,decision
+  kyuc blame scripts/ship.sh:28 --role agent,decision
   kyuc blame scripts/ship.sh --format prose
 ```
 
@@ -239,9 +241,10 @@ Tham số:
   <TỪ>[..<ĐẾN>]  Hash, tag hoặc branch, commit cũ đứng trước; bỏ trống ĐẾN thì lấy HEAD. Viết <TỪ> <ĐẾN> cũng được
 
 Cờ:
-      --format <KIỂU>   Kiểu xem: outline, prose hoặc full [mặc định: outline]
+      --format <KIỂU>   Kiểu xem: outline, prose hoặc full; bỏ trống là outline, có --role thì là prose
       --json            In kết quả dạng JSON
   -C, --repo <THƯ MỤC>  Thư mục của repo git [mặc định: .]
+      --role <AI>       Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool
   -w, --width <KÝ TỰ>   Cắt mỗi tin ở số ký tự này, với prose và full
   -h, --help            In hướng dẫn này
 
@@ -252,9 +255,13 @@ Kiểu xem (--format):
   prose    thêm toàn bộ lời người dùng và agent
   full     thêm lệnh, output của tool, và diff
 
+Có --role thì chỉ in commit và lời của người được chọn, bỏ danh sách file và diff.
+
 Ví dụ:
   kyuc range v0.1.0..v0.2.0
   kyuc range HEAD~5
+  kyuc range v0.1.0..v0.2.0 --role user
+  kyuc range v0.1.0..v0.2.0 --role agent,decision
   kyuc range a27a3e7..HEAD --format full > giua-2-commit.txt
 ```
 
@@ -337,7 +344,14 @@ Cờ:
   -n, --limit <N>        Tối đa n quyết định [mặc định: 50]
       --old              Kèm quyết định đã bị thay
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
+      --role <AI>        Kèm lời của ai đã dẫn tới quyết định, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời)
   -h, --help             In hướng dẫn này
+
+Có --role thì in kèm lời đã dẫn tới từng quyết định.
+
+Ví dụ:
+  kyuc decisions --role user
+  kyuc decisions --role agent
 ```
 
 ## Quản lý dữ liệu

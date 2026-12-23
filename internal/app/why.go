@@ -23,8 +23,6 @@ const (
 	WhyWidth    = 900
 )
 
-var WhyRoles = []string{"user", "assistant", "agent", "decision"}
-
 var approval = regexp.MustCompile(`(?i)^\s*(ok|oke|okay|ừ|uh|đồng ý|duyệt|chốt|được|làm (đi|luôn|tiếp|theo|như)|tiếp|triển khai|theo (đề xuất|phương án)|chọn|yes|yep|go|continue|proceed|do it)([\s,.!]|$)`)
 
 type Said struct {
@@ -175,6 +173,16 @@ func (c *chat) number(i int) int {
 	return c.msgs[i].N
 }
 
+func (c *chat) after(ts int64) int {
+	n := 0
+	for _, m := range c.msgs {
+		if m.TS <= ts {
+			n = m.N + 1
+		}
+	}
+	return n
+}
+
 func (c *chat) prev(before int, roles ...string) int {
 	for i := before - 1; i >= 0; i-- {
 		if slices.Contains(roles, c.msgs[i].Role) {
@@ -229,11 +237,7 @@ func (t *tracer) asks(ctx context.Context, o *Origin, c *chat, turn int) error {
 			return err
 		}
 		if n == 0 {
-			for _, m := range p.msgs {
-				if m.TS <= started {
-					n = m.N + 1
-				}
-			}
+			n = p.after(started)
 		}
 		c, turn = p, p.turn(n)
 	}

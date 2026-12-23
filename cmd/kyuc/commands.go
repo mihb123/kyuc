@@ -25,7 +25,7 @@ const queryHelp = `Mặc định tìm trong dự án của thư mục hiện t�
   -"cụm"                bỏ đoạn có cụm này
   project:TÊN           trong dự án này
   agent:claude          claude, codex hoặc agy
-  role:user             user, agent, assistant, tool, decision; nhiều loại cách nhau dấu phẩy
+  role:user             user (bạn), agent (mọi lời agent), assistant, decision, tool; nhiều loại cách nhau dấu phẩy
   title:TỪ              tiêu đề phiên hoặc quyết định có từ này
   file:ĐƯỜNG_DẪN        phiên từng sửa file này
   wrote:FILE#L10-L20    phiên đã viết ra các dòng hiện có của file
@@ -52,7 +52,7 @@ func commands() []command {
   prose    lời người dùng và agent
   full     thêm lệnh, input và output của tool
   outline  chỉ các yêu cầu, quyết định và file đã sửa`,
-			[]string{"kyuc show claude:75ad04d0#112", "kyuc show claude:75ad04d0 --format outline", "kyuc show claude:75ad04d0 -m 1-40 --format full"}},
+			[]string{"kyuc show claude:75ad04d0#112", "kyuc show claude:75ad04d0 --format outline", "kyuc show claude:75ad04d0 --role user", "kyuc show claude:75ad04d0 -m 1-40 --format full"}},
 		{groupFind, "sessions", "", "Liệt kê phiên chat, mới nhất trước", cmdSessions, nil, "",
 			[]string{"kyuc sessions --all --agent codex --from 7d"}},
 		{groupFind, "tree", "[REF]", "Xem cây phiên: agent nào gọi agent nào", cmdTree, [][2]string{ref},
@@ -65,7 +65,7 @@ Kiểu xem (--format):
   outline  từng đoạn dòng và yêu cầu ngắn gọn
   prose    gom theo yêu cầu: lời bạn, đề xuất bạn đã duyệt, lời agent có nhắc tới đoạn code, quyết định
   full     như prose, không cắt`,
-			[]string{"kyuc blame scripts/ship.sh:28", "kyuc blame -L 40,60 internal/store/store.go", "kyuc blame scripts/ship.sh:28 --role user", "kyuc blame scripts/ship.sh:28 --role assistant,decision", "kyuc blame scripts/ship.sh --format prose"}},
+			[]string{"kyuc blame scripts/ship.sh:28", "kyuc blame -L 40,60 internal/store/store.go", "kyuc blame scripts/ship.sh:28 --role user", "kyuc blame scripts/ship.sh:28 --role agent,decision", "kyuc blame scripts/ship.sh --format prose"}},
 		{groupFind, "range", "<TỪ>[..<ĐẾN>]", "Xem mọi thứ giữa 2 commit: commit, file, quyết định, phiên chat", cmdRange,
 			[][2]string{{"<TỪ>[..<ĐẾN>]", "Hash, tag hoặc branch, commit cũ đứng trước; bỏ trống ĐẾN thì lấy HEAD. Viết <TỪ> <ĐẾN> cũng được"}},
 			`Lấy các phiên có tin từ lúc viết commit TỪ đến lúc commit ĐẾN vào nhánh: phiên của dự án này, phiên con của chúng, và phiên ở dự án khác có sửa file hoặc commit vào đây. Bỏ qua phiên đã lưu trữ.
@@ -73,8 +73,10 @@ Kiểu xem (--format):
 Kiểu xem (--format):
   outline  commit, file, quyết định, yêu cầu của từng phiên
   prose    thêm toàn bộ lời người dùng và agent
-  full     thêm lệnh, output của tool, và diff`,
-			[]string{"kyuc range v0.1.0..v0.2.0", "kyuc range HEAD~5", "kyuc range a27a3e7..HEAD --format full > giua-2-commit.txt"}},
+  full     thêm lệnh, output của tool, và diff
+
+Có --role thì chỉ in commit và lời của người được chọn, bỏ danh sách file và diff.`,
+			[]string{"kyuc range v0.1.0..v0.2.0", "kyuc range HEAD~5", "kyuc range v0.1.0..v0.2.0 --role user", "kyuc range v0.1.0..v0.2.0 --role agent,decision", "kyuc range a27a3e7..HEAD --format full > giua-2-commit.txt"}},
 		{groupFind, "web", "", "Mở trang web để xem trực quan", cmdWeb, nil,
 			"Chỉ đọc. Xem hoạt động theo ngày, danh sách commit, mọi thứ giữa 2 commit trên trục thời gian, phiên chat, quyết định, tìm kiếm. Link in ra có khoá riêng. Dùng --host thì chỉ nên chọn mạng bạn tin (Tailscale, LAN), vì kết nối là http.",
 			[]string{"kyuc web", "kyuc web --host 100.64.0.1"}},
@@ -87,7 +89,8 @@ Kiểu xem (--format):
 			[][2]string{{"<VẤN ĐỀ>", "Vấn đề cần quyết, một dòng"}},
 			"Tự gắn với đoạn chat hiện tại. Quyết định đứng cao hơn khi tìm kiếm.",
 			[]string{`kyuc decide "Hàng đợi" --choice "NATS" --why "đã có sẵn" --rejected "Redis: thêm một dịch vụ"`}},
-		{groupDecide, "decisions", "", "Liệt kê quyết định còn hiệu lực", cmdDecisions, nil, "", nil},
+		{groupDecide, "decisions", "", "Liệt kê quyết định còn hiệu lực", cmdDecisions, nil, "Có --role thì in kèm lời đã dẫn tới từng quyết định.",
+			[]string{"kyuc decisions --role user", "kyuc decisions --role agent"}},
 
 		{groupManage, "project", "[merge|split|rename] ...", "Xem, gộp, tách, đổi tên dự án", cmdProject,
 			[][2]string{
