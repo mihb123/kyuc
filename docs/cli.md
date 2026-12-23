@@ -14,6 +14,7 @@ Tìm và đọc lại:
   sessions    Liệt kê phiên chat, mới nhất trước
   tree        Xem cây phiên: agent nào gọi agent nào
   blame       Xem dòng code do phiên chat nào sinh ra
+  range       Xem mọi thứ giữa 2 commit: commit, file, quyết định, phiên chat
   sql         Truy vấn SQL chỉ đọc
 
 Quyết định:
@@ -214,6 +215,36 @@ Dòng khớp với phần agent đã ghi thì chỉ đúng tin đó. Không kh�
 Ví dụ:
   kyuc blame scripts/ship.sh:28
   kyuc blame -L 40,60 internal/store/store.go
+```
+
+### kyuc range
+
+```text
+Xem mọi thứ giữa 2 commit: commit, file, quyết định, phiên chat
+
+Cách dùng: kyuc range [CỜ] <TỪ>[..<ĐẾN>]
+
+Tham số:
+  <TỪ>[..<ĐẾN>]  Hash, tag hoặc branch, commit cũ đứng trước; bỏ trống ĐẾN thì lấy HEAD. Viết <TỪ> <ĐẾN> cũng được
+
+Cờ:
+      --format <KIỂU>   Kiểu xem: outline, prose hoặc full [mặc định: outline]
+      --json            In kết quả dạng JSON
+  -C, --repo <THƯ MỤC>  Thư mục của repo git [mặc định: .]
+  -w, --width <KÝ TỰ>   Cắt mỗi tin ở số ký tự này, với prose và full
+  -h, --help            In hướng dẫn này
+
+Lấy các phiên có tin từ lúc viết commit TỪ đến lúc commit ĐẾN vào nhánh: phiên của dự án này, phiên con của chúng, và phiên ở dự án khác có sửa file hoặc commit vào đây. Bỏ qua phiên đã lưu trữ.
+
+Kiểu xem (--format):
+  outline  commit, file, quyết định, yêu cầu của từng phiên
+  prose    thêm toàn bộ lời người dùng và agent
+  full     thêm lệnh, output của tool, và diff
+
+Ví dụ:
+  kyuc range v0.1.0..v0.2.0
+  kyuc range HEAD~5
+  kyuc range a27a3e7..HEAD --format full > giua-2-commit.txt
 ```
 
 ### kyuc sql
@@ -454,7 +485,7 @@ Cờ:
       --no-service      Không cài tiến trình nền systemd
   -h, --help            In hướng dẫn này
 
-Chạy lại được nhiều lần.
+Đăng ký MCP, cài skill kyuc (hướng dẫn sử dụng) và thêm lời dặn vào file chỉ dẫn của từng agent. Chạy lại được nhiều lần.
 ```
 
 ### kyuc uninstall
@@ -479,7 +510,7 @@ Cờ:
       --check  Chỉ xem có bản mới không, không tải
   -h, --help   In hướng dẫn này
 
-Tải bản mới nhất, kiểm sha256, thay binary rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.
+Tải bản mới nhất, kiểm sha256, thay binary, cài lại hướng dẫn cho các agent đã kết nối rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.
 ```
 
 ### kyuc model

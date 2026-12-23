@@ -61,6 +61,15 @@ func commands() []command {
 			[][2]string{{"<FILE>", "File cần xem, tính từ thư mục hiện tại"}},
 			"Dòng khớp với phần agent đã ghi thì chỉ đúng tin đó. Không khớp thì đoán theo giờ commit và ghi rõ là đoán.",
 			[]string{"kyuc blame scripts/ship.sh:28", "kyuc blame -L 40,60 internal/store/store.go"}},
+		{groupFind, "range", "<TỪ>[..<ĐẾN>]", "Xem mọi thứ giữa 2 commit: commit, file, quyết định, phiên chat", cmdRange,
+			[][2]string{{"<TỪ>[..<ĐẾN>]", "Hash, tag hoặc branch, commit cũ đứng trước; bỏ trống ĐẾN thì lấy HEAD. Viết <TỪ> <ĐẾN> cũng được"}},
+			`Lấy các phiên có tin từ lúc viết commit TỪ đến lúc commit ĐẾN vào nhánh: phiên của dự án này, phiên con của chúng, và phiên ở dự án khác có sửa file hoặc commit vào đây. Bỏ qua phiên đã lưu trữ.
+
+Kiểu xem (--format):
+  outline  commit, file, quyết định, yêu cầu của từng phiên
+  prose    thêm toàn bộ lời người dùng và agent
+  full     thêm lệnh, output của tool, và diff`,
+			[]string{"kyuc range v0.1.0..v0.2.0", "kyuc range HEAD~5", "kyuc range a27a3e7..HEAD --format full > giua-2-commit.txt"}},
 		{groupFind, "sql", "<CÂU SQL>", "Truy vấn SQL chỉ đọc", cmdSQL,
 			[][2]string{{"<CÂU SQL>", "Bảng và view: v_messages, v_decisions, sessions, edits…"}},
 			"Có thêm hàm fold(x) để so sánh không dấu, không phân biệt hoa thường.",
@@ -99,10 +108,10 @@ func commands() []command {
 			"Chạy sau khi thêm redact_extra vào cấu hình. Phần đã che không khôi phục được.", nil},
 
 		{groupSetup, "status", "", "Xem số liệu, dung lượng, tình trạng nền", cmdStatus, nil, "", nil},
-		{groupSetup, "install", "", "Kết nối với Claude, Codex, agy và chạy nền", cmdInstall, nil, "Chạy lại được nhiều lần.", nil},
+		{groupSetup, "install", "", "Kết nối với Claude, Codex, agy và chạy nền", cmdInstall, nil, "Đăng ký MCP, cài skill kyuc (hướng dẫn sử dụng) và thêm lời dặn vào file chỉ dẫn của từng agent. Chạy lại được nhiều lần.", nil},
 		{groupSetup, "uninstall", "", "Gỡ kết nối và tiến trình nền, giữ dữ liệu", cmdUninstall, nil, "", nil},
 		{groupSetup, "update", "", "Kiểm tra hoặc cài bản mới từ GitHub", cmdUpdate, nil,
-			"Tải bản mới nhất, kiểm sha256, thay binary rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.", nil},
+			"Tải bản mới nhất, kiểm sha256, thay binary, cài lại hướng dẫn cho các agent đã kết nối rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.", nil},
 		{groupSetup, "model", "pull", "Tải model embedding", cmdModel, nil, "", nil},
 		{groupSetup, "serve", "", "Chạy tiến trình nền ở cửa sổ này", cmdServe, nil, "", nil},
 		{groupSetup, "mcp", "", "Chạy MCP server qua stdio cho agent", cmdMCP, nil, "", nil},

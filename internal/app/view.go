@@ -87,7 +87,7 @@ func (a *App) Outline(ctx context.Context, ref string) (View, error) {
 		}
 	}
 	v.Messages = asks
-	if v.Files, err = a.Store.EditedFiles(ctx, s.ID); err != nil {
+	if v.Files, err = a.Store.EditedFiles(ctx, s.ID, 0, 0); err != nil {
 		return v, err
 	}
 	ds, err := a.Store.Decisions(ctx, "", true, -1)
