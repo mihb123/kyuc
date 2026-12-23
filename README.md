@@ -38,3 +38,7 @@ Dữ liệu nằm ở `~/.local/share/kyuc`. Chỉ các lệnh sau dùng mạng:
 ## Phát triển
 
 Go thuần, không CGO. `make help` để xem lệnh. Tài liệu: [docs/index.md](docs/index.md), quy ước cho agent: [AGENTS.md](AGENTS.md).
+
+## Giấy phép
+
+[MIT](LICENSE)
