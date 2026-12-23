@@ -15,6 +15,7 @@ Tìm và đọc lại:
   tree        Xem cây phiên: agent nào gọi agent nào
   blame       Xem dòng code do phiên chat nào sinh ra
   range       Xem mọi thứ giữa 2 commit: commit, file, quyết định, phiên chat
+  web         Mở trang web để xem trực quan
   sql         Truy vấn SQL chỉ đọc
 
 Quyết định:
@@ -245,6 +246,26 @@ Ví dụ:
   kyuc range v0.1.0..v0.2.0
   kyuc range HEAD~5
   kyuc range a27a3e7..HEAD --format full > giua-2-commit.txt
+```
+
+### kyuc web
+
+```text
+Mở trang web để xem trực quan
+
+Cách dùng: kyuc web [CỜ]
+
+Cờ:
+      --host <ĐỊA CHỈ>  Địa chỉ để máy khác mở được, ví dụ IP Tailscale hoặc IP LAN của máy này [mặc định: 127.0.0.1]
+      --no-open         Không tự mở trình duyệt
+      --port <CỔNG>     Dùng cổng này; bỏ trống thì chọn ngẫu nhiên lần đầu rồi nhớ lại
+  -h, --help            In hướng dẫn này
+
+Chỉ đọc. Xem hoạt động theo ngày, danh sách commit, mọi thứ giữa 2 commit trên trục thời gian, phiên chat, quyết định, tìm kiếm. Link in ra có khoá riêng. Dùng --host thì chỉ nên chọn mạng bạn tin (Tailscale, LAN), vì kết nối là http.
+
+Ví dụ:
+  kyuc web
+  kyuc web --host 100.64.0.1
 ```
 
 ### kyuc sql

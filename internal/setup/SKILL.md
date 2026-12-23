@@ -40,6 +40,7 @@ Khi trả lời, nói đã đổi gì, vì sao, ai yêu cầu, kèm hash và ref
 | Dòng code do đâu mà có | `kyuc blame file:40-60` | `kyuc_blame` |
 | Phiên từng sửa một file | `kyuc search 'file:src/a.go'` | `kyuc_search` |
 | Agent nào gọi agent nào | `kyuc tree <ref>` | |
+| Người dùng muốn xem trực quan | bảo họ chạy `kyuc web` (có `--host <ip>` để mở từ máy khác) | |
 | Danh sách quyết định | `kyuc decisions` | `kyuc_decisions` |
 | Ghi điều người dùng vừa chốt | `kyuc decide "<vấn đề>" --choice "…" --why "…" --rejected "…"` | `kyuc_decide` |
 

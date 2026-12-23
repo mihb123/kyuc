@@ -16,6 +16,7 @@ Hỗ trợ Linux amd64, arm64. Cập nhật bằng `kyuc update`.
 - **Tìm kiếm** theo từ khoá và ngữ nghĩa, hợp với tiếng Việt, có bộ lọc trong câu tìm. [search](docs/feature/search.md)
 - **Quyết định và blame:** ghi điều đã chốt, xem dòng code do phiên chat nào sinh ra. [decisions-blame](docs/feature/decisions-blame.md)
 - **Giữa 2 commit:** một lệnh ra commit, file, quyết định, yêu cầu và phiên chat trong khoảng đó. [range](docs/feature/range.md)
+- **Trang web** trên máy bạn: hoạt động theo ngày, chọn 2 commit rồi xem trên trục thời gian, đọc lại phiên chat. [web](docs/feature/web.md)
 - **Dự án** theo đường dẫn, gộp và đồng bộ giữa nhiều máy, giữ dữ liệu bao lâu tuỳ bạn. [projects-sync](docs/feature/projects-sync.md)
 - **Agent tự dùng** qua MCP và skill `kyuc`, tự cài cho mọi agent. [agents](docs/feature/agents.md)
 
@@ -27,6 +28,7 @@ kyuc show claude:75ad04d0#112
 kyuc ask "đã chốt cách deploy thế nào?"       # gửi trích đoạn cho Claude để trả lời
 kyuc decide "Hàng đợi" --choice "NATS" --why "đã có sẵn" --rejected "Redis: thêm một dịch vụ"
 kyuc range v0.1.0..v0.2.0                     # mọi thứ giữa 2 commit
+kyuc web                                      # xem trực quan trong trình duyệt
 kyuc blame internal/store/store.go:40-60
 kyuc project merge ~/shop server2:/var/www/shop && kyuc sync server2
 ```
