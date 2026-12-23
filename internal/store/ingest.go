@@ -135,6 +135,9 @@ func writeMessages(ctx context.Context, tx *sql.Tx, session int64, msgs []Messag
 		err := tx.QueryRowContext(ctx, `INSERT INTO messages(session_id, key, n, role, text, tool, input, output, failed, ts, done_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT(session_id, key) DO NOTHING RETURNING id`, session, m.Key, n+1, m.Role, m.Text, m.Tool, m.Input, m.Output, m.Failed, m.TS, m.DoneTS).Scan(&id)
 		if errors.Is(err, sql.ErrNoRows) {
+			if err := addShellEdits(ctx, tx, session, m); err != nil {
+				return err
+			}
 			continue
 		}
 		if err != nil {
@@ -156,6 +159,19 @@ func writeMessages(ctx context.Context, tx *sql.Tx, session int64, msgs []Messag
 	}
 	for _, r := range results {
 		if _, err := tx.ExecContext(ctx, `UPDATE messages SET output = ?, failed = ?, done_ts = ? WHERE session_id = ? AND key = ?`, r.Output, r.Failed, r.TS, session, r.Key); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func addShellEdits(ctx context.Context, tx *sql.Tx, session int64, m Message) error {
+	for _, e := range m.Edits {
+		if e.Path != "" {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO edits(message_id, path, added) SELECT m.id, '', ?3 FROM messages m
+			WHERE m.session_id = ?1 AND m.key = ?2 AND NOT EXISTS (SELECT 1 FROM edits e WHERE e.message_id = m.id AND e.path = '')`, session, m.Key, e.Added); err != nil {
 			return err
 		}
 	}

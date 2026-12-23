@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -311,6 +312,8 @@ func cmdBlame(ctx context.Context, args []string) error {
 	fs := flags("blame")
 	lines := fs.String("lines", "", "Các `dòng` cần xem như git blame -L: 40,60 hoặc 40,+20")
 	fs.alias("L", "lines")
+	format := fs.String("format", "", "`Kiểu` xem: outline, prose hoặc full; bỏ trống thì chỉ rõ dòng là prose, cả file là outline")
+	role := fs.String("role", "", "Chỉ các `loại` này, cách nhau dấu phẩy: user, assistant, agent, decision; có cờ này thì kiểu xem là prose")
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -327,15 +330,44 @@ func cmdBlame(ctx context.Context, args []string) error {
 		}
 		target = fmt.Sprintf("%s:%d-%d", target, from, to)
 	}
+	var roles []string
+	if *role != "" {
+		roles = strings.Split(*role, ",")
+	}
+	for _, r := range roles {
+		if !slices.Contains(app.WhyRoles, r) {
+			return badUsage(fs.name, "không có loại %q, chỉ có %s", r, strings.Join(app.WhyRoles, ", "))
+		}
+	}
+	switch *format {
+	case "prose", "full", "outline":
+	case "":
+		*format = "outline"
+		if roles != nil || app.HasLines(target) {
+			*format = "prose"
+		}
+	default:
+		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", *format)
+	}
 	return withApp(ctx, func(a *app.App) error {
-		rs, err := a.Blame(ctx, target)
+		os, err := a.Why(ctx, target, roles)
 		if err != nil {
 			return err
 		}
-		if *asJSON {
-			return printJSON(rs)
+		width := 0
+		if *format == "prose" {
+			width = app.WhyWidth
 		}
-		fmt.Print(app.BlameText(rs))
+		switch {
+		case *asJSON && *format == "outline":
+			return printJSON(app.Ranges(os))
+		case *asJSON:
+			return printJSON(os)
+		case *format == "outline":
+			fmt.Print(app.BlameText(app.Ranges(os)))
+		default:
+			fmt.Print(app.WhyText(os, width))
+		}
 		return nil
 	})
 }

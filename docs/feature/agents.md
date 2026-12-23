@@ -21,7 +21,7 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 | `kyuc_search` | Tìm, nhận mọi bộ lọc của CLI |
 | `kyuc_show` | Mở đoạn chat |
 | `kyuc_decide`, `kyuc_decisions` | Ghi, liệt kê quyết định |
-| `kyuc_blame` | Dòng code do phiên nào sinh ra |
+| `kyuc_blame` | Dòng code do yêu cầu và quyết định nào sinh ra |
 | `kyuc_range` | Mọi thứ giữa 2 commit |
 
 ## Code map

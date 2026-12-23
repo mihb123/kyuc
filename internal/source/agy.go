@@ -151,7 +151,8 @@ func agyTool(name string, a map[string]json.RawMessage) (string, []Edit) {
 	path := arg(a, "TargetFile", "Path", "AbsolutePath")
 	switch name {
 	case "run_command":
-		return arg(a, "CommandLine"), nil
+		cmd := arg(a, "CommandLine")
+		return cmd, shellEdits(cmd)
 	case "write_file", "write_to_file":
 		return path, []Edit{{path, arg(a, "Content", "CodeContent")}}
 	case "replace_file_content":

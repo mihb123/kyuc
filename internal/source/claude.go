@@ -196,7 +196,7 @@ func claudeTool(name string, raw json.RawMessage) (string, []Edit) {
 	_ = json.Unmarshal(raw, &in)
 	switch name {
 	case "Bash":
-		return in.Command, parsePatch(in.Command)
+		return in.Command, shellEdits(in.Command)
 	case "Read":
 		return in.FilePath, nil
 	case "Write":

@@ -172,7 +172,7 @@ func codexTool(p codexPayload) (string, []Edit) {
 			}
 		}
 	}
-	return in, parsePatch(in)
+	return in, shellEdits(in)
 }
 
 func codexOutput(raw json.RawMessage) string {

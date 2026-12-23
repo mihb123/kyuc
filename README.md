@@ -14,7 +14,7 @@ Hỗ trợ Linux amd64, arm64. Cập nhật bằng `kyuc update`.
 
 - **Tự lưu** chat của mọi agent, kể cả lịch sử cũ, che secret trước khi ghi. [ingest](docs/feature/ingest.md)
 - **Tìm kiếm** theo từ khoá và ngữ nghĩa, hợp với tiếng Việt, có bộ lọc trong câu tìm. [search](docs/feature/search.md)
-- **Quyết định và blame:** ghi điều đã chốt, xem dòng code do phiên chat nào sinh ra. [decisions-blame](docs/feature/decisions-blame.md)
+- **Quyết định và blame:** ghi điều đã chốt; từ một dòng code xem lại bạn đã yêu cầu gì, agent đã quyết định gì. [decisions-blame](docs/feature/decisions-blame.md)
 - **Giữa 2 commit:** một lệnh ra commit, file, quyết định, yêu cầu và phiên chat trong khoảng đó. [range](docs/feature/range.md)
 - **Trang web** trên máy bạn: hoạt động theo ngày, chọn 2 commit rồi xem trên trục thời gian, đọc lại phiên chat. [web](docs/feature/web.md)
 - **Dự án** theo đường dẫn, gộp và đồng bộ giữa nhiều máy, giữ dữ liệu bao lâu tuỳ bạn. [projects-sync](docs/feature/projects-sync.md)
