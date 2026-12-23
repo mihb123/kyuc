@@ -28,7 +28,7 @@ export function Pager({ page, size, total, onPage, onSize }: PagerProps) {
       </span>
       <div className="flex items-center gap-2">
         <Select items={items} value={size} onValueChange={(next) => next !== null && onSize(next)}>
-          <SelectTrigger aria-label="Số dòng mỗi trang" className="w-44">
+          <SelectTrigger aria-label="Số dòng mỗi trang" className="w-auto">
             <SelectValue />
           </SelectTrigger>
           <SelectPopup>

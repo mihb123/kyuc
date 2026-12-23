@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { AGENTS, Agent, agentFill, agentName } from '@/components/shared/agent'
+import { Panel } from '@/components/shared/page'
 import { Tooltip, TooltipPopup, TooltipTrigger } from '@/components/ui/tooltip'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import type { Activity } from '@/lib/api-types'
 import { count, day } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -25,46 +27,77 @@ function columns(rows: Activity[], days: number): Column[] {
   })
 }
 
+function ceiling(top: number): number {
+  const unit = 10 ** Math.floor(Math.log10(top))
+  return Math.ceil(top / unit) * unit
+}
+
 export function ActivityChart({ rows, days }: { rows: Activity[]; days: number }) {
-  const list = useMemo(() => columns(rows, days), [rows, days])
-  const top = Math.max(1, ...list.map((c) => c.total))
+  const wide = useMediaQuery('sm')
+  const shown = wide ? days : Math.min(days, 30)
+  const list = useMemo(() => columns(rows, shown), [rows, shown])
+  const top = ceiling(Math.max(1, ...list.map((c) => c.total)))
+  const step = Math.ceil(shown / (wide ? 6 : 3))
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-4">
-        {AGENTS.map((name) => (
-          <Agent key={name} name={name} />
-        ))}
-        <span className="text-muted-foreground text-sm tabular-nums">Cao nhất {count(top)} tin một ngày</span>
+    <Panel
+      title={`Tin mỗi ngày, ${shown} ngày qua`}
+      action={
+        <div className="flex flex-wrap gap-x-4 text-muted-foreground text-sm">
+          {AGENTS.map((name) => (
+            <Agent key={name} name={name} />
+          ))}
+        </div>
+      }
+    >
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+        <div aria-hidden className="flex h-44 flex-col justify-between text-right font-mono text-muted-foreground text-xs *:-translate-y-1/2 *:last:translate-y-1/2">
+          <span>{count(top)}</span>
+          <span>{count(top / 2)}</span>
+          <span>0</span>
+        </div>
+        <div className="relative h-44">
+          <div aria-hidden className="absolute inset-0 flex flex-col justify-between *:h-px *:bg-border">
+            <span />
+            <span />
+            <span />
+          </div>
+          <div className="absolute inset-0 flex items-stretch">
+            {list.map((column) => (
+              <Tooltip key={column.key}>
+                <TooltipTrigger
+                  tabIndex={-1}
+                  aria-label={`${column.label}: ${count(column.total)} tin`}
+                  className="flex min-w-0 flex-1 flex-col justify-end px-px outline-none hover:bg-accent sm:px-0.5"
+                >
+                  {column.parts.map((part) => (
+                    <span key={part.agent} className={cn('block w-full first:rounded-t-xs', agentFill(part.agent))} style={{ height: `${(part.messages / top) * 100}%` }} />
+                  ))}
+                </TooltipTrigger>
+                <TooltipPopup>
+                  <div className="flex flex-col gap-0.5 tabular-nums">
+                    <strong className="font-medium">{column.label}</strong>
+                    {column.parts.length === 0 && <span>Không có tin</span>}
+                    {column.parts.map((part) => (
+                      <span key={part.agent}>
+                        {agentName(part.agent)}: {count(part.messages)} tin, {count(part.sessions)} phiên
+                      </span>
+                    ))}
+                  </div>
+                </TooltipPopup>
+              </Tooltip>
+            ))}
+          </div>
+        </div>
+        <div aria-hidden className="col-start-2 flex font-mono text-muted-foreground text-xs">
+          {list
+            .filter((_, i) => i % step === 0)
+            .map((column) => (
+              <span key={column.key} className="whitespace-nowrap" style={{ width: `${(step / shown) * 100}%` }}>
+                {column.label.slice(0, 5)}
+              </span>
+            ))}
+        </div>
       </div>
-      <div className="flex h-44 items-stretch border-b">
-        {list.map((column) => (
-          <Tooltip key={column.key}>
-            <TooltipTrigger
-              aria-label={`${column.label}: ${count(column.total)} tin`}
-              className="flex min-w-0 flex-1 flex-col justify-end rounded-t-sm px-px outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {column.parts.map((part) => (
-                <span key={part.agent} className={cn('block w-full first:rounded-t-xs', agentFill(part.agent))} style={{ height: `${(part.messages / top) * 100}%` }} />
-              ))}
-            </TooltipTrigger>
-            <TooltipPopup>
-              <div className="flex flex-col gap-0.5 tabular-nums">
-                <strong>{column.label}</strong>
-                {column.parts.length === 0 && <span>Không có tin</span>}
-                {column.parts.map((part) => (
-                  <span key={part.agent}>
-                    {agentName(part.agent)}: {count(part.messages)} tin, {count(part.sessions)} phiên
-                  </span>
-                ))}
-              </div>
-            </TooltipPopup>
-          </Tooltip>
-        ))}
-      </div>
-      <div className="flex justify-between text-muted-foreground text-xs tabular-nums">
-        <span>{list[0]?.label}</span>
-        <span>Hôm nay</span>
-      </div>
-    </div>
+    </Panel>
   )
 }

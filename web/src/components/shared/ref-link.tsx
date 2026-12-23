@@ -4,7 +4,7 @@ import { useLinks } from '@/lib/links'
 
 export function TextLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="font-medium text-foreground underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-foreground">
+    <Link to={to} className="inline-flex items-center font-medium text-primary text-sm underline-offset-4 pointer-coarse:min-h-8 hover:underline">
       {children}
     </Link>
   )

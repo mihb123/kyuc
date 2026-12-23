@@ -1,12 +1,13 @@
 import { type ReactElement, type ReactNode, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Agent, agentBar, agentFill, agentName } from '@/components/shared/agent'
-import { Section } from '@/components/shared/page'
+import { AgentMark, agentBar, agentFill, agentName } from '@/components/shared/agent'
+import { Panel } from '@/components/shared/page'
 import { Toggle } from '@/components/shared/toggle'
+import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipPopup, TooltipTrigger } from '@/components/ui/tooltip'
 import { buildScale, moments, type Scale } from '@/features/range/scale'
 import type { RangeSession, RangeView } from '@/lib/api-types'
-import { clock, day, duration, short, time } from '@/lib/format'
+import { clock, count, day, duration, short, time } from '@/lib/format'
 import { useLinks } from '@/lib/links'
 import { cn } from '@/lib/utils'
 
@@ -23,7 +24,7 @@ function Hint({ trigger, children }: { trigger: ReactElement; children: ReactNod
 
 function Lane({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <li className="grid min-w-0 grid-cols-1 gap-x-4 py-1.5 md:grid-cols-[13rem_minmax(0,1fr)] md:items-center">
+    <li className="grid min-w-0 grid-cols-1 gap-x-5 px-4 py-1.5 md:grid-cols-[17rem_minmax(0,1fr)] md:items-center">
       <div className="min-w-0">{label}</div>
       <div className="relative h-8 min-w-0">{children}</div>
     </li>
@@ -40,11 +41,11 @@ function SessionLane({ entry, scale }: { entry: RangeSession; scale: Scale }) {
   return (
     <Lane
       label={
-        <Link to={open} className="flex min-w-0 items-center justify-between gap-2 text-sm hover:underline">
+        <Link to={open} className="flex min-w-0 items-center gap-2 text-sm hover:underline pointer-coarse:min-h-8">
+          <AgentMark name={s.Agent} className="size-5" />
           <span className="truncate" title={title}>
             {title}
           </span>
-          <Agent name={s.Agent} className="text-xs" />
         </Link>
       }
     >
@@ -58,7 +59,7 @@ function SessionLane({ entry, scale }: { entry: RangeSession; scale: Scale }) {
           />
         }
       >
-        <strong>{title}</strong>
+        <strong className="font-medium">{title}</strong>
         <span>
           {agentName(s.Agent)}, {s.Project}
         </span>
@@ -80,7 +81,7 @@ function SessionLane({ entry, scale }: { entry: RangeSession; scale: Scale }) {
               />
             }
           >
-            <strong>Yêu cầu lúc {time(m.TS)}</strong>
+            <strong className="font-medium">Yêu cầu lúc {time(m.TS)}</strong>
             <span>{short(m.Text, 240)}</span>
           </Hint>
         ))}
@@ -88,18 +89,23 @@ function SessionLane({ entry, scale }: { entry: RangeSession; scale: Scale }) {
   )
 }
 
+const LANES = 10
+
 export function Timeline({ view }: { view: RangeView }) {
   const links = useLinks()
   const [fold, setFold] = useState(true)
+  const [all, setAll] = useState(false)
+  const lanes = all || view.sessions.length <= LANES + 2 ? view.sessions : view.sessions.slice(0, LANES)
   const points = useMemo(() => moments(view), [view])
   const scale = useMemo(() => buildScale(points, fold), [points, fold])
   const canFold = useMemo(() => buildScale(points, true).folded, [points])
   const sameDay = day(view.start) === day(view.end)
   const decisions = view.decisions ?? []
   return (
-    <Section
+    <Panel
       title="Trục thời gian"
-      description="Thanh ngang là một phiên chat, vạch đậm là một yêu cầu. Phiên lấy theo thời gian nên có thể có phiên không liên quan."
+      flush
+      description="Thanh ngang là phiên chat, vạch đậm là yêu cầu. Phiên lấy theo thời gian nên có thể có phiên không liên quan."
       action={canFold && <Toggle label="Thu gọn lúc nghỉ" checked={fold} onChange={setFold} />}
     >
       <ol className="flex flex-col divide-y">
@@ -108,7 +114,7 @@ export function Timeline({ view }: { view: RangeView }) {
             <span
               key={tick.left}
               className={cn(
-                'absolute top-2 whitespace-nowrap text-muted-foreground text-xs tabular-nums',
+                'absolute top-2 whitespace-nowrap font-mono text-muted-foreground text-xs',
                 i > 0 && i < scale.ticks.length - 1 && '-translate-x-1/2 max-sm:hidden',
                 i === scale.ticks.length - 1 && '-translate-x-full',
               )}
@@ -126,12 +132,12 @@ export function Timeline({ view }: { view: RangeView }) {
                 <Link
                   to={links.range(`${c.hash}^`, c.hash)}
                   aria-label={`Commit ${c.hash}`}
-                  className="absolute top-2 size-4 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card outline-none focus-visible:ring-ring"
+                  className="absolute top-2 size-4 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card outline-none after:absolute after:-inset-1 focus-visible:ring-ring"
                   style={{ left: `${scale.at(c.at)}%` }}
                 />
               }
             >
-              <strong>{c.subject}</strong>
+              <strong className="font-medium">{c.subject}</strong>
               <span>
                 {c.hash}, {time(c.at)}
               </span>
@@ -152,17 +158,24 @@ export function Timeline({ view }: { view: RangeView }) {
                   />
                 }
               >
-                <strong>{d.Title}</strong>
+                <strong className="font-medium">{d.Title}</strong>
                 <span>{d.Choice}</span>
                 <span>{time(d.CreatedAt)}</span>
               </Hint>
             ))}
           </Lane>
         )}
-        {view.sessions.map((entry) => (
+        {lanes.map((entry) => (
           <SessionLane key={entry.session.UID} entry={entry} scale={scale} />
         ))}
       </ol>
-    </Section>
+      {lanes.length < view.sessions.length && (
+        <div className="border-t p-2 text-center">
+          <Button variant="ghost" size="sm" onClick={() => setAll(true)}>
+            Hiện thêm {count(view.sessions.length - lanes.length)} phiên
+          </Button>
+        </div>
+      )}
+    </Panel>
   )
 }

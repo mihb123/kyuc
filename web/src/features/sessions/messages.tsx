@@ -1,33 +1,51 @@
-import { ChevronRightIcon } from 'lucide-react'
-import { memo } from 'react'
+import { ChevronRightIcon, CornerDownRightIcon } from 'lucide-react'
+import { memo, type ReactNode, useState } from 'react'
+import { AgentMark, agentName, PersonMark } from '@/components/shared/agent'
 import { Markdown } from '@/components/shared/markdown'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { edited, summary, toolName } from '@/features/sessions/tools'
 import type { Message } from '@/lib/api-types'
-import { short, time } from '@/lib/format'
+import { clock, day, dayLabel, short, time } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-const WHO: Record<string, string> = { user: 'Bạn', agent: 'Agent khác', assistant: 'Agent' }
+const LONG = 1800
 const trigger =
-  'group flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:transition-transform data-panel-open:[&>svg]:rotate-90'
+  'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none pointer-coarse:min-h-10 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&>svg:first-child]:size-3.5 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-muted-foreground [&>svg:first-child]:transition-transform data-panel-open:[&>svg:first-child]:rotate-90'
 
-export type Block = { kind: 'text'; message: Message } | { kind: 'tools'; first: number; messages: Message[] }
+type Text = { kind: 'text'; message: Message; day: string; lead: boolean }
+type Tools = { kind: 'tools'; first: number; messages: Message[] }
+export type Block = Text | Tools
 
-export function group(messages: Message[]): Block[] {
+export function group(messages: Message[], tools: boolean): Block[] {
   const out: Block[] = []
+  let speaker = ''
+  let today = ''
   for (const message of messages) {
     const last = out.at(-1)
-    if (message.Role !== 'tool') out.push({ kind: 'text', message })
-    else if (last?.kind === 'tools') last.messages.push(message)
-    else out.push({ kind: 'tools', first: message.N, messages: [message] })
+    if (message.Role === 'tool') {
+      if (!tools) continue
+      if (last?.kind === 'tools') last.messages.push(message)
+      else out.push({ kind: 'tools', first: message.N, messages: [message] })
+      continue
+    }
+    const date = message.TS > 0 ? day(message.TS) : today
+    const changed = date !== today
+    out.push({ kind: 'text', message, day: changed ? dayLabel(message.TS) : '', lead: changed || message.Role !== speaker || message.Role !== 'assistant' })
+    speaker = message.Role
+    today = date
   }
   return out
 }
 
-function names(messages: Message[]): string {
-  const tally = new Map<string, number>()
-  for (const m of messages) tally.set(m.Tool, (tally.get(m.Tool) ?? 0) + 1)
-  return [...tally].map(([tool, n]) => (n > 1 ? `${tool} ×${n}` : tool)).join(', ')
+function Row({ mark, children }: { mark?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid min-w-0 grid-cols-1 sm:grid-cols-[1.5rem_minmax(0,1fr)] sm:gap-x-3">
+      <div className="max-sm:hidden">{mark}</div>
+      <div className="min-w-0">{children}</div>
+    </div>
+  )
 }
 
 function ToolCall({ message: m, open }: { message: Message; open: boolean }) {
@@ -35,14 +53,14 @@ function ToolCall({ message: m, open }: { message: Message; open: boolean }) {
     <Collapsible defaultOpen={open} id={`n${m.N}`} className="scroll-mt-20">
       <CollapsibleTrigger className={trigger}>
         <ChevronRightIcon />
-        <span className="shrink-0 font-medium">{m.Tool}</span>
+        <span className="shrink-0 font-medium">{toolName(m.Tool)}</span>
         {m.Failed && <Badge variant="error">Lỗi</Badge>}
-        <code className="truncate text-muted-foreground text-xs">{short(m.Input, 200)}</code>
+        <code className="min-w-0 truncate text-muted-foreground text-xs">{short(m.Input, 200)}</code>
       </CollapsibleTrigger>
       <CollapsiblePanel>
-        <div className="flex flex-col gap-2 px-3 pb-3 pl-9">
-          <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border bg-muted p-3 text-xs">{m.Input}</pre>
-          {m.Output && <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap break-words rounded-lg border p-3 text-muted-foreground text-xs">{m.Output}</pre>}
+        <div className="flex flex-col gap-2 py-2 pr-2 pl-7">
+          <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-md border bg-muted p-3 text-xs leading-relaxed wrap-anywhere">{m.Input}</pre>
+          {m.Output && <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-md border p-3 text-muted-foreground text-xs leading-relaxed wrap-anywhere">{m.Output}</pre>}
         </div>
       </CollapsiblePanel>
     </Collapsible>
@@ -52,36 +70,77 @@ function ToolCall({ message: m, open }: { message: Message; open: boolean }) {
 export const ToolGroup = memo(function ToolGroup({ messages, focus }: { messages: Message[]; focus: number }) {
   const failed = messages.filter((m) => m.Failed).length
   const inside = messages.some((m) => m.N === focus)
+  const files = edited(messages)
   return (
-    <Collapsible defaultOpen={inside} className={cn('min-w-0 rounded-xl border', inside && 'ring-2 ring-ring')}>
-      <CollapsibleTrigger className={trigger}>
-        <ChevronRightIcon />
-        <span className="shrink-0 tabular-nums">{messages.length} lệnh</span>
-        <span className="truncate text-muted-foreground">{names(messages)}</span>
-        {failed > 0 && <Badge variant="error">{failed} lỗi</Badge>}
-      </CollapsibleTrigger>
-      <CollapsiblePanel>
-        <div className="flex flex-col divide-y border-t">
-          {messages.map((m) => (
-            <ToolCall key={m.ID} message={m} open={m.N === focus} />
-          ))}
-        </div>
-      </CollapsiblePanel>
-    </Collapsible>
+    <Row>
+      <Collapsible defaultOpen={inside} className={cn('min-w-0 rounded-md sm:-ml-2', inside && 'ring-2 ring-ring')}>
+        <CollapsibleTrigger className={trigger}>
+          <ChevronRightIcon />
+          <span className="min-w-0 truncate text-muted-foreground">
+            {summary(messages)}
+            {files.length > 0 && <span className="font-mono text-foreground text-xs"> {files.join(', ')}</span>}
+          </span>
+          {failed > 0 && <Badge variant="error">{failed} lỗi</Badge>}
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
+          <div className="ml-3.5 flex flex-col border-l pl-2">
+            {messages.map((m) => (
+              <ToolCall key={m.ID} message={m} open={m.N === focus} />
+            ))}
+          </div>
+        </CollapsiblePanel>
+      </Collapsible>
+    </Row>
   )
 })
 
-export const TextMessage = memo(function TextMessage({ message: m, focused }: { message: Message; focused: boolean }) {
-  const asked = m.Role === 'user' || m.Role === 'agent'
+interface TextProps {
+  message: Message
+  agent: string
+  day: string
+  lead: boolean
+  focused: boolean
+}
+
+export const TextMessage = memo(function TextMessage({ message: m, agent, day: label, lead, focused }: TextProps) {
+  const asked = m.Role !== 'assistant'
+  const long = asked && m.Text.length > LONG
+  const [open, setOpen] = useState(focused)
+  const mine = m.Role === 'user'
+  const mark = mine ? <PersonMark /> : asked ? <AgentMark name="" /> : <AgentMark name={agent} />
+  const who = mine ? 'Bạn' : asked ? 'Agent khác' : agentName(agent)
   return (
-    <article id={`n${m.N}`} className={cn('flex min-w-0 scroll-mt-20 flex-col gap-2 rounded-xl px-4 py-3', asked && 'bg-muted', focused && 'ring-2 ring-ring')}>
-      <header className="flex items-center gap-2 text-sm">
-        <strong className="font-medium">{WHO[m.Role] ?? m.Role}</strong>
-        <span className="text-muted-foreground tabular-nums">
-          #{m.N}, {time(m.TS)}
-        </span>
-      </header>
-      <Markdown text={m.Text} />
-    </article>
+    <>
+      {label && (
+        <div className="flex items-center gap-3 text-muted-foreground text-xs">
+          <span>{label}</span>
+          <span aria-hidden className="h-px flex-1 bg-border" />
+        </div>
+      )}
+      <article id={`n${m.N}`} className={cn('scroll-mt-20 rounded-md', focused && 'outline-2 outline-ring outline-offset-4')}>
+        <Row mark={lead && mark}>
+          {lead && (
+            <header className="mb-1 flex h-6 items-center gap-2 text-sm">
+              <span className="sm:hidden">{mark}</span>
+              <strong className="font-medium">{who}</strong>
+              <time title={`#${m.N}, ${time(m.TS)}`} className="font-mono text-muted-foreground text-xs">
+                {m.TS > 0 && clock(m.TS)}
+              </time>
+            </header>
+          )}
+          <div className={cn('min-w-0 text-[0.9375rem]', asked && 'rounded-lg border bg-muted px-3.5 py-2.5')}>
+            <div className={cn(long && !open && 'max-h-64 overflow-hidden mask-b-from-60%')}>
+              <Markdown text={m.Text} />
+            </div>
+            {long && (
+              <Button variant="ghost" size="sm" className="mt-1 -ml-2" aria-expanded={open} onClick={() => setOpen(!open)}>
+                <CornerDownRightIcon />
+                {open ? 'Thu gọn' : 'Xem cả tin'}
+              </Button>
+            )}
+          </div>
+        </Row>
+      </article>
+    </>
   )
 })

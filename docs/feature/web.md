@@ -10,19 +10,23 @@ Nhìn toàn bộ lịch sử bằng mắt: ngày nào làm gì, giữa 2 commit 
 
 | Trang | Có gì |
 |---|---|
-| Tổng quan | Số liệu, biểu đồ tin mỗi ngày theo agent, phiên và quyết định gần đây |
-| Commit | Tích 2 commit để mở khoảng; "Chi tiết" để xem riêng một commit |
-| Giữa 2 commit | Trục thời gian commit, quyết định, phiên, yêu cầu, tự thu gọn lúc nghỉ; file kèm diff; [luật chọn phiên](range.md#quy-tắc--lưu-ý) |
-| Phiên chat | Đọc lại cả phiên, ẩn hiện lệnh, mở phiên con |
-| Quyết định, tìm kiếm | Như `kyuc decisions`, `kyuc search` |
+| Mọi trang | Thanh bên: chọn dự án, phiên gần đây, giao diện sáng/tối. `Ctrl K`: tới phiên, trang, dự án hoặc tìm cả lịch sử |
+| Tổng quan | Số liệu, biểu đồ tin mỗi ngày theo agent, phiên, dự án và quyết định gần đây |
+| Commit | Chọn 2 commit để mở khoảng; bấm tên để xem riêng một commit |
+| Giữa 2 commit | Tab Diễn biến (trục thời gian; yêu cầu, commit, quyết định xếp theo giờ), File đổi kèm diff, Phiên chat; [luật chọn phiên](range.md#quy-tắc--lưu-ý) |
+| Phiên chat | Danh sách theo ngày, lọc theo agent và tên. Trong phiên: mục lục yêu cầu, ẩn hiện lệnh, mở phiên con |
+| Quyết định | Như `kyuc decisions`, xếp theo ngày |
+| Tìm kiếm | Như `kyuc search`, tô từ khớp, lọc theo người nói |
 
 ## Code map
 
 - `cmd/kyuc/web.go` — lệnh, gợi ý khi chạy qua ssh
 - `internal/web/server.go` — cổng, khoá, header bảo mật
 - `internal/web/api.go` — các đường dẫn `/api/*`
+- `internal/app/title.go` — tên hiển thị cho phiên không có tiêu đề
 - `internal/web/schema.go` — sinh `web/src/lib/api-types.ts` từ kiểu Go
-- `web/src/app/` — khung trang, chọn dự án, điều hướng; `web/src/features/<trang>/` — từng trang
+- `web/src/index.css`, `web/src/fonts.css` — màu, font
+- `web/src/app/` — khung trang, chọn dự án, điều hướng, `Ctrl K` (`palette.tsx`); `web/src/features/<trang>/` — từng trang
 - `web/src/components/ui/` — component [coss ui](https://coss.com/ui) (shadcn trên Base UI); `components/shared/` — phần dùng chung của kyuc
 - `internal/app/repo.go`, `internal/store/activity.go` — danh sách commit, diff, số liệu theo ngày
 
@@ -42,6 +46,8 @@ Nhìn toàn bộ lịch sử bằng mắt: ngày nào làm gì, giữa 2 commit 
 - Mặc định chỉ mở ở `127.0.0.1`. `--host` là http không mã hoá, chỉ dùng trong mạng tin được.
 - Chỉ nhận GET. Thiếu khoá trả 401; tên miền lạ trả 403 để chặn DNS rebinding.
 - Chữ từ lịch sử chat hiện qua React và `react-markdown`, không dùng `dangerouslySetInnerHTML`; ảnh trong chat chỉ hiện tên, không tải.
+- Phiên không có tiêu đề (mọi phiên Codex, agy) hiện bằng câu yêu cầu đầu tiên; lọc theo tên cũng tìm trong câu này. Dữ liệu đã lưu không đổi.
+- Màu chỉ lấy từ token trong `index.css`. Font phải có bộ ký tự tiếng Việt.
 - CSP cấm script và thẻ style viết thẳng trong trang.
 - `go build` khi chưa `make web` vẫn chạy, nhưng `kyuc web` sẽ báo thiếu giao diện.
 - Chỉ xem được commit của repo nằm trên máy đang chạy lệnh.

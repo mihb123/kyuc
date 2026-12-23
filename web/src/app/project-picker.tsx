@@ -1,5 +1,7 @@
+import { FolderGit2Icon } from 'lucide-react'
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router'
+import { listPath } from '@/app/nav'
 import { Combobox, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxPopup } from '@/components/ui/combobox'
 import { useApi } from '@/hooks/use-api'
 import { url, useLinks, usePath } from '@/lib/links'
@@ -11,23 +13,28 @@ interface Option {
 }
 
 const ALL: Option = { value: '', label: 'Mọi dự án', hint: '' }
-const DETAIL: Record<string, string> = { '/range': '/commits', '/session': '/sessions' }
 
-export function ProjectPicker() {
+export function ProjectPicker({ onPick }: { onPick: () => void }) {
   const { project } = useLinks()
   const path = usePath()
   const navigate = useNavigate()
   const { data } = useApi('projects')
-  const options = useMemo(() => [ALL, ...(data ?? []).map((p) => ({ value: p.uid, label: p.name, hint: p.paths[0] ?? '' }))], [data])
+  const options = useMemo(
+    () => [ALL, ...(data ?? []).toSorted((a, b) => b.last_at - a.last_at).map((p) => ({ value: p.uid, label: p.name, hint: p.paths[0] ?? '' }))],
+    [data],
+  )
   const current = options.find((o) => o.value === project) ?? ALL
   return (
     <Combobox
       items={options}
       value={current}
       isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}
-      onValueChange={(next: Option | null) => void navigate(url(DETAIL[path] ?? path, { p: next?.value }))}
+      onValueChange={(next: Option | null) => {
+        void navigate(url(listPath(path), { p: next?.value }))
+        onPick()
+      }}
     >
-      <ComboboxInput aria-label="Dự án" placeholder="Chọn dự án" className="w-full" />
+      <ComboboxInput aria-label="Dự án" placeholder="Chọn dự án" startAddon={<FolderGit2Icon />} className="w-full" />
       <ComboboxPopup>
         <ComboboxEmpty>Không có dự án này.</ComboboxEmpty>
         <ComboboxList>

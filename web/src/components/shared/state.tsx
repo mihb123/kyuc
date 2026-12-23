@@ -14,7 +14,7 @@ export function Nothing({ title, hint, children }: { title: string; hint?: strin
         <EmptyMedia variant="icon">
           <InboxIcon />
         </EmptyMedia>
-        <EmptyTitle>{title}</EmptyTitle>
+        <EmptyTitle className="font-medium">{title}</EmptyTitle>
         {hint && <EmptyDescription>{hint}</EmptyDescription>}
       </EmptyHeader>
       {children && <EmptyContent>{children}</EmptyContent>}
@@ -28,7 +28,7 @@ export function Loading() {
   return (
     <output aria-label="Đang tải" className="flex flex-col gap-3">
       {ROWS.map((row) => (
-        <Skeleton key={row} className="h-14 w-full" />
+        <Skeleton key={row} className="h-12 w-full" />
       ))}
     </output>
   )
