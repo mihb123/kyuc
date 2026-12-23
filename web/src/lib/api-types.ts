@@ -1,5 +1,3 @@
-// Sinh từ kiểu Go bằng make web-types, không sửa tay.
-
 export interface Activity {
   day: string
   agent: string
