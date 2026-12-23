@@ -6,7 +6,8 @@
 | Database | `modernc.org/sqlite` 1.62, FTS5 | SQLite viết lại bằng Go, tìm toàn văn |
 | Unicode | `golang.org/x/text` | Bỏ dấu tiếng Việt |
 | MCP | `modelcontextprotocol/go-sdk` 1.9 | `kyuc mcp` |
+| Trang web | React 19, TypeScript 7, Vite 8, Tailwind 4, [coss ui](https://coss.com/ui) (shadcn, Base UI), TanStack Query, react-router | `kyuc web`, build rồi nhúng vào binary |
 | Embedding | xem [feature/search.md](feature/search.md#ngữ-nghĩa) | Tìm theo nghĩa |
 | Chạy nền | systemd `--user` | `kyuc serve` |
-| Kiểm code | golangci-lint 2.15, `test/arch`, `go test -race` | Xem [testing.md](testing.md) |
+| Kiểm code | golangci-lint 2.15, `test/arch`, `go test -race`, oxlint, `tsc` | Xem [testing.md](testing.md) |
 | CI, phát hành | GitHub Actions trên runner của GitHub | Xem [deployment_guide.md](deployment_guide.md#phát-hành) |

@@ -3,3 +3,6 @@
 *.jsonl.gz
 .env
 .husky/_
+/internal/web/dist/*
+!/internal/web/dist/.gitkeep
+node_modules/

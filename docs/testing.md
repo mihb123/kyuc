@@ -4,10 +4,11 @@
 |---|---|
 | `make test` | Unit test với `-race` |
 | `make lint` | golangci-lint, luật kiến trúc; thêm gorocheck nếu máy có cài |
+| `scripts/check.sh web` | Kiểu TypeScript khớp API Go, oxlint, typecheck, build giao diện |
 | `make docs-check` | Link trong tài liệu |
-| `scripts/ship.sh check` | lint + test, bỏ qua bước không liên quan hoặc đã xanh |
+| `scripts/ship.sh check` | lint + test + giao diện, bỏ qua bước không liên quan hoặc đã xanh |
 
-CI chạy lint, test, build song song cho mỗi PR. Pre-push chạy lint.
+CI chạy lint, test, build, giao diện song song cho mỗi PR. Pre-push chạy lint.
 
 | Test | Giữ điều gì | Tính năng |
 |---|---|---|

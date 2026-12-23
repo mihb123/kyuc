@@ -54,12 +54,12 @@ make dev      # chạy nền với dữ liệu thử ở ~/.cache/kyuc-dev
 
 ```mermaid
 flowchart LR
-  P["PR"] -->|"lint, test, build"| C["CI trên GitHub"]
+  P["PR"] -->|"lint, test, build, giao diện"| C["CI trên GitHub"]
   C -->|"rebase and merge"| M["main"]
   M -->|"release.yml"| R["GitHub Release"]
   R -->|"install.sh, kyuc update"| U["máy người dùng"]
 ```
 
 - Phiên bản tính từ tiêu đề commit (`scripts/version.sh`): `feat` tăng số giữa; `fix`, `perf`, `refactor`, `build` tăng số cuối; loại khác không phát hành.
-- `scripts/package.sh` build Linux amd64, arm64 kèm `checksums.txt`. Mỗi gói có chứng thực nguồn gốc của GitHub.
+- `scripts/package.sh` build giao diện rồi build Linux amd64, arm64 kèm `checksums.txt`. Mỗi gói có chứng thực nguồn gốc của GitHub.
 - Merge không cài gì lên máy người phát triển.

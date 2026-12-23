@@ -2,6 +2,8 @@ module github.com/mihb123/kyuc
 
 go 1.26.4
 
+ignore ./web
+
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	golang.org/x/text v0.45.0
