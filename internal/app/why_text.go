@@ -26,25 +26,7 @@ func WhyText(os []Origin, width int) string {
 		if g := guesses(o.Lines); len(g) > 0 {
 			fmt.Fprintf(&b, "  Đoán theo giờ commit: dòng %s\n", spans(g))
 		}
-		for j, p := range o.Prompts {
-			label := "Bạn yêu cầu"
-			if j < len(o.Prompts)-1 {
-				label = "Bạn nói trước đó"
-			}
-			said(&b, label, p, width)
-		}
-		if o.Proposal != nil {
-			said(&b, "Agent đề xuất trước khi bạn trả lời", *o.Proposal, width)
-		}
-		for _, h := range o.Handoffs {
-			said(&b, "Agent giao việc cho agent", h, width)
-		}
-		for _, n := range o.Notes {
-			if width > 0 {
-				n.Text = excerpt(n.Text, o.terms)
-			}
-			said(&b, "Agent nói", n, width)
-		}
+		o.words(&b, width)
 		for _, d := range o.Decisions {
 			fmt.Fprintf(&b, "  Quyết định trong lượt chat này  %s · %s\n    Chọn: %s\n", d.UID, d.Title, d.Choice)
 			if d.Why != "" {
@@ -56,6 +38,28 @@ func WhyText(os []Origin, width int) string {
 		}
 	}
 	return b.String()
+}
+
+func (o Origin) words(b *strings.Builder, width int) {
+	for j, p := range o.Prompts {
+		label := "Bạn yêu cầu"
+		if j < len(o.Prompts)-1 {
+			label = "Bạn nói trước đó"
+		}
+		said(b, label, p, width)
+	}
+	if o.Proposal != nil {
+		said(b, "Agent đề xuất trước khi bạn trả lời", *o.Proposal, width)
+	}
+	for _, h := range o.Handoffs {
+		said(b, "Agent giao việc cho agent", h, width)
+	}
+	for _, n := range o.Notes {
+		if width > 0 {
+			n.Text = excerpt(n.Text, o.terms)
+		}
+		said(b, "Agent nói", n, width)
+	}
 }
 
 func said(b *strings.Builder, label string, s Said, width int) {

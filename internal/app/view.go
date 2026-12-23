@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -38,7 +39,8 @@ type View struct {
 	Decisions []store.Decision `json:",omitempty"`
 }
 
-func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool) (View, error) {
+func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool, roles []string) (View, error) {
+	tools = tools || slices.Contains(roles, "tool")
 	uid, n, err := SplitRef(ref)
 	if err != nil {
 		return View{}, err
@@ -49,8 +51,8 @@ func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool) (V
 	}
 	if n > 0 && from == 0 && to == 0 {
 		from, to = max(1, n-3), n+3
-		if !tools {
-			from, to, err = a.around(ctx, v.Session.ID, n)
+		if !tools || len(roles) > 0 {
+			from, to, err = a.around(ctx, v.Session.ID, n, roles)
 			if err != nil {
 				return v, err
 			}
@@ -59,6 +61,7 @@ func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool) (V
 	if v.Messages, err = a.Store.Messages(ctx, v.Session.ID, from, to, tools); err != nil {
 		return v, err
 	}
+	v.Messages = only(v.Messages, roles)
 	if v.Session.ParentUID != "" {
 		v.Parent = v.Session.ParentUID
 		if p, err := a.Store.Session(ctx, v.Session.ParentUID); err == nil {
@@ -67,28 +70,31 @@ func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool) (V
 			}
 		}
 	}
-	v.Children, err = a.Store.Children(ctx, v.Session.UID)
+	if len(roles) == 0 {
+		v.Children, err = a.Store.Children(ctx, v.Session.UID)
+	}
 	return v, err
 }
 
-func (a *App) Outline(ctx context.Context, ref string) (View, error) {
+func (a *App) Outline(ctx context.Context, ref string, roles []string) (View, error) {
 	s, err := a.Session(ctx, ref)
 	if err != nil {
 		return View{}, err
 	}
-	v, err := a.Show(ctx, s.UID, 0, 0, false)
+	v, err := a.Show(ctx, s.UID, 0, 0, false, roles)
 	if err != nil {
 		return v, err
 	}
-	asks := v.Messages[:0]
-	for _, m := range v.Messages {
-		if m.Role == "user" || m.Role == "agent" {
-			asks = append(asks, m)
-		}
+	if len(roles) == 0 {
+		v.Messages = only(v.Messages, []string{"user", "agent"})
+	} else if !slices.Contains(roles, "decision") {
+		return v, nil
 	}
-	v.Messages = asks
 	if v.Files, err = a.Store.EditedFiles(ctx, s.ID, 0, 0); err != nil {
 		return v, err
+	}
+	if len(roles) > 0 {
+		v.Files = nil
 	}
 	ds, err := a.Store.Decisions(ctx, "", true, -1)
 	for _, d := range ds {
@@ -99,8 +105,9 @@ func (a *App) Outline(ctx context.Context, ref string) (View, error) {
 	return v, err
 }
 
-func (a *App) around(ctx context.Context, session int64, n int) (int, int, error) {
-	all, err := a.Store.Messages(ctx, session, 0, 0, false)
+func (a *App) around(ctx context.Context, session int64, n int, roles []string) (int, int, error) {
+	all, err := a.Store.Messages(ctx, session, 0, 0, slices.Contains(roles, "tool"))
+	all = only(all, roles)
 	if err != nil || len(all) == 0 {
 		return n, n, err
 	}
@@ -110,7 +117,7 @@ func (a *App) around(ctx context.Context, session int64, n int) (int, int, error
 			at = i
 		}
 	}
-	return all[max(0, at-2)].N, max(n, all[min(len(all)-1, at+2)].N), nil
+	return min(n, all[max(0, at-2)].N), max(n, all[min(len(all)-1, at+2)].N), nil
 }
 
 type Node struct {

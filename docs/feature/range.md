@@ -6,7 +6,7 @@ Một lệnh trả lời: từ commit A đến commit B đã đổi gì, vì sao
 
 ## Phạm vi hiện tại
 
-`kyuc range A..B` in commit, file, quyết định, phiên chat. `--format prose` thêm lời người dùng và agent; `--format full` thêm lệnh, output và diff. Cờ: [cli.md](../cli.md#kyuc-range).
+`kyuc range A..B` in commit, file, quyết định, phiên chat. `--format prose` thêm lời người dùng và agent; `--format full` thêm lệnh, output và diff. `--role user` hoặc `--role agent` chỉ in commit và lời của bên đó. Cờ: [cli.md](../cli.md#kyuc-range).
 
 ## Code map
 

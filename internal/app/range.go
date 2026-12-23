@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -55,7 +56,7 @@ type RangeView struct {
 	Patch     string           `json:"patch,omitempty"`
 }
 
-func (a *App) Range(ctx context.Context, repo, spec, format string) (RangeView, error) {
+func (a *App) Range(ctx context.Context, repo, spec, format string, roles []string) (RangeView, error) {
 	var v RangeView
 	dir, err := filepath.Abs(repo)
 	if err != nil {
@@ -64,7 +65,7 @@ func (a *App) Range(ctx context.Context, repo, spec, format string) (RangeView, 
 	if v.From, v.To, err = ends(ctx, dir, spec); err != nil {
 		return v, err
 	}
-	if err := v.readGit(ctx, dir, format == "full"); err != nil {
+	if err := v.readGit(ctx, dir, format == "full" && len(roles) == 0); err != nil {
 		return v, err
 	}
 	if len(v.Commits) == 0 {
@@ -89,6 +90,12 @@ func (a *App) Range(ctx context.Context, repo, spec, format string) (RangeView, 
 			}
 		}
 	}
+	if len(roles) > 0 {
+		v.Files = nil
+		if !slices.Contains(roles, "decision") {
+			v.Decisions = nil
+		}
+	}
 	l, err := a.Store.SessionsBetween(ctx, p.UID, v.Repo, a.Home, v.Start, v.End)
 	if err != nil {
 		return v, err
@@ -105,7 +112,10 @@ func (a *App) Range(ctx context.Context, repo, spec, format string) (RangeView, 
 		}
 		v.linkCommits(s.UID, all, best)
 		r := RangeSession{Session: s}
-		r.pick(all, v.Start, v.End, format)
+		r.pick(all, v.Start, v.End, format, roles)
+		if len(roles) > 0 && len(r.Messages) == 0 {
+			continue
+		}
 		if r.Files, err = a.Store.EditedFiles(ctx, s.ID, r.From, r.To); err != nil {
 			return v, err
 		}
@@ -123,7 +133,13 @@ func (a *App) Range(ctx context.Context, repo, spec, format string) (RangeView, 
 	return v, nil
 }
 
-func (r *RangeSession) pick(all []store.Message, start, end int64, format string) {
+func (r *RangeSession) pick(all []store.Message, start, end int64, format string, roles []string) {
+	wanted := func(m store.Message) bool {
+		if len(roles) > 0 {
+			return slices.Contains(roles, m.Role)
+		}
+		return m.Role == "user" || m.Role == "agent" || format == "full" || (format == "prose" && m.Role != "tool")
+	}
 	var ask *store.Message
 	for i, m := range all {
 		request := m.Role == "user" || m.Role == "agent"
@@ -135,12 +151,12 @@ func (r *RangeSession) pick(all []store.Message, start, end int64, format string
 		}
 		if r.From == 0 {
 			r.From, r.FirstAt = m.N, m.TS
-			if ask != nil && !request {
+			if ask != nil && !request && wanted(*ask) {
 				r.Messages = append(r.Messages, *ask)
 			}
 		}
 		r.To, r.LastAt = m.N, max(r.LastAt, m.TS)
-		if request || format == "full" || (format == "prose" && m.Role != "tool") {
+		if wanted(m) {
 			r.Messages = append(r.Messages, m)
 		}
 	}

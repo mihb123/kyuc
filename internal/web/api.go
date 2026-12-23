@@ -82,7 +82,7 @@ func routes(a *app.App) map[string]endpoint {
 				return app.View{}, err
 			}
 			from := number(q, "from", 1, 1<<30)
-			return a.Show(ctx, uid, from, number(q, "to", from+149, 1<<30), true)
+			return a.Show(ctx, uid, from, number(q, "to", from+149, 1<<30), true, nil)
 		}),
 		"search": get(func(ctx context.Context, q url.Values) (searchPage, error) {
 			rs, note, err := a.Search(ctx, q.Get("q"), scope(q), number(q, "limit", 40, 100))
@@ -106,7 +106,7 @@ func routes(a *app.App) map[string]endpoint {
 			if err != nil {
 				return app.RangeView{}, err
 			}
-			return a.Range(ctx, dir, q.Get("range"), "outline")
+			return a.Range(ctx, dir, q.Get("range"), "outline", nil)
 		}),
 		"diff": get(func(ctx context.Context, q url.Values) (patch, error) {
 			dir, err := a.Repo(ctx, q.Get("project"))

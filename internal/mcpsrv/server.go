@@ -20,7 +20,7 @@ type searchIn struct {
 	Project string   `json:"project,omitempty" jsonschema:"Tên hoặc đường dẫn dự án; bỏ trống là dự án của thư mục hiện tại"`
 	All     bool     `json:"all,omitempty" jsonschema:"Tìm ở mọi dự án"`
 	Agent   string   `json:"agent,omitempty" jsonschema:"claude, codex hoặc agy"`
-	Roles   []string `json:"roles,omitempty" jsonschema:"user, agent, assistant, decision, tool; mặc định mọi loại trừ tool (lệnh, file đã sửa)"`
+	Roles   []string `json:"roles,omitempty" jsonschema:"user, agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool; mặc định mọi loại trừ tool (lệnh, file đã sửa)"`
 	File    string   `json:"file,omitempty" jsonschema:"Chỉ các phiên từng sửa file này"`
 	From    string   `json:"from,omitempty" jsonschema:"YYYY-MM-DD hoặc 30d"`
 	To      string   `json:"to,omitempty" jsonschema:"YYYY-MM-DD"`
@@ -28,10 +28,11 @@ type searchIn struct {
 }
 
 type showIn struct {
-	Ref   string `json:"ref" jsonschema:"agent:id#số lấy từ kyuc_search, hoặc agent:id"`
-	From  int    `json:"from,omitempty" jsonschema:"Số thứ tự tin đầu; bỏ trống thì lấy quanh ref"`
-	To    int    `json:"to,omitempty"`
-	Tools bool   `json:"tools,omitempty" jsonschema:"Kèm lệnh và output tool"`
+	Ref   string   `json:"ref" jsonschema:"agent:id#số lấy từ kyuc_search, hoặc agent:id"`
+	From  int      `json:"from,omitempty" jsonschema:"Số thứ tự tin đầu; bỏ trống thì lấy quanh ref"`
+	To    int      `json:"to,omitempty"`
+	Tools bool     `json:"tools,omitempty" jsonschema:"Kèm lệnh và output tool"`
+	Roles []string `json:"roles,omitempty" jsonschema:"Lọc: user (người dùng đã nói gì), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision; bỏ trống là tất cả"`
 }
 
 type decideIn struct {
@@ -43,20 +44,22 @@ type decideIn struct {
 }
 
 type decisionsIn struct {
-	Project string `json:"project,omitempty"`
-	All     bool   `json:"all,omitempty" jsonschema:"Mọi dự án"`
-	Old     bool   `json:"include_replaced,omitempty" jsonschema:"Kèm quyết định đã bị thay"`
+	Project string   `json:"project,omitempty"`
+	All     bool     `json:"all,omitempty" jsonschema:"Mọi dự án"`
+	Old     bool     `json:"include_replaced,omitempty" jsonschema:"Kèm quyết định đã bị thay"`
+	Roles   []string `json:"roles,omitempty" jsonschema:"Kèm lời đã dẫn tới quyết định: user (người dùng), agent (mọi lời agent), assistant (chỉ lời agent trả lời)"`
 }
 
 type blameIn struct {
 	Target string   `json:"target" jsonschema:"đường/dẫn/file, file:12 hoặc file:12-40"`
-	Roles  []string `json:"roles,omitempty" jsonschema:"Lọc: user (người dùng đã yêu cầu gì), assistant (agent đã nói, đề xuất gì), agent (agent giao việc cho agent), decision; bỏ trống là tất cả"`
+	Roles  []string `json:"roles,omitempty" jsonschema:"Lọc: user (người dùng đã nói gì), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision; bỏ trống là tất cả"`
 }
 
 type rangeIn struct {
-	Range  string `json:"range" jsonschema:"TỪ..ĐẾN, commit cũ đứng trước, ví dụ v0.1.0..v0.2.0; chỉ TỪ thì lấy đến HEAD"`
-	Repo   string `json:"repo,omitempty" jsonschema:"Thư mục repo git; bỏ trống là thư mục hiện tại"`
-	Format string `json:"format,omitempty" jsonschema:"outline (mặc định): commit, file, quyết định, yêu cầu của từng phiên; prose: thêm lời người dùng và agent, rất dài"`
+	Range  string   `json:"range" jsonschema:"TỪ..ĐẾN, commit cũ đứng trước, ví dụ v0.1.0..v0.2.0; chỉ TỪ thì lấy đến HEAD"`
+	Repo   string   `json:"repo,omitempty" jsonschema:"Thư mục repo git; bỏ trống là thư mục hiện tại"`
+	Format string   `json:"format,omitempty" jsonschema:"outline (mặc định): commit, file, quyết định, yêu cầu của từng phiên; prose: thêm lời người dùng và agent, rất dài"`
+	Roles  []string `json:"roles,omitempty" jsonschema:"Lọc: user (người dùng đã nói gì), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision; bỏ trống là tất cả"`
 }
 
 func text(s string, err error) (*mcp.CallToolResult, any, error) {
@@ -79,7 +82,11 @@ func Run(ctx context.Context, a *app.App, version string) error {
 			if in.From == 0 && in.To == 0 && !strings.Contains(in.Ref, "#") {
 				in.From, in.To = 1, 60
 			}
-			v, err := a.Show(ctx, in.Ref, in.From, in.To, in.Tools)
+			roles, err := app.ExpandRoles(in.Roles, app.AllRoles)
+			if err != nil {
+				return nil, nil, err
+			}
+			v, err := a.Show(ctx, in.Ref, in.From, in.To, in.Tools, roles)
 			return text(app.ViewText(v, 3000), err)
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "kyuc_decide", Description: "Ghi một quyết định người dùng vừa chốt: chọn gì, vì sao, đã loại gì. Tự gắn link về đoạn chat hiện tại."},
@@ -93,12 +100,24 @@ func Run(ctx context.Context, a *app.App, version string) error {
 			if err != nil {
 				return nil, nil, err
 			}
+			roles, err := app.ExpandRoles(in.Roles, app.SaidRoles[:3])
+			if err != nil {
+				return nil, nil, err
+			}
 			ds, err := a.Store.Decisions(ctx, f.ProjectUID, in.Old, 50)
+			if err == nil && len(roles) > 0 {
+				out, err := a.DecisionSources(ctx, ds, roles)
+				return text(app.DecisionSourcesText(out, app.WhyWidth), err)
+			}
 			return text(app.DecisionsText(ds), err)
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "kyuc_blame", Annotations: read, Description: "Vì sao dòng code này có mặt: người dùng đã yêu cầu gì, agent đã đề xuất, giải thích và quyết định gì khi viết nó. Chỉ đưa file thì liệt kê từng đoạn dòng kèm yêu cầu."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in blameIn) (*mcp.CallToolResult, any, error) {
-			os, err := a.Why(ctx, in.Target, in.Roles)
+			roles, err := app.ExpandRoles(in.Roles, app.SaidRoles)
+			if err != nil {
+				return nil, nil, err
+			}
+			os, err := a.Why(ctx, in.Target, roles)
 			if len(in.Roles) == 0 && !app.HasLines(in.Target) {
 				return text(app.BlameText(app.Ranges(os)), err)
 			}
@@ -109,8 +128,12 @@ func Run(ctx context.Context, a *app.App, version string) error {
 			if in.Format != "prose" {
 				in.Format = "outline"
 			}
-			v, err := a.Range(ctx, in.Repo, in.Range, in.Format)
-			return text(app.RangeText(v, in.Format, 3000), err)
+			roles, err := app.ExpandRoles(in.Roles, app.AllRoles)
+			if err != nil {
+				return nil, nil, err
+			}
+			v, err := a.Range(ctx, in.Repo, in.Range, in.Format, roles)
+			return text(app.RangeText(v, in.Format, 3000, roles), err)
 		})
 	return s.Run(ctx, &mcp.StdioTransport{})
 }

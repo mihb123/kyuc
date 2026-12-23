@@ -12,10 +12,7 @@ import (
 	"github.com/mihb123/kyuc/internal/store"
 )
 
-var (
-	agents = []string{"claude", "codex", "agy"}
-	roles  = []string{"user", "agent", "assistant", "tool", "decision"}
-)
+var agents = []string{"claude", "codex", "agy"}
 
 type Scope struct {
 	Project  string
@@ -32,16 +29,14 @@ type Scope struct {
 }
 
 func (a *App) Filter(ctx context.Context, s Scope) (store.Filter, error) {
-	f := store.Filter{Agent: s.Agent, Roles: s.Roles, File: s.File, Title: s.Title, Sessions: s.Sessions, Archived: s.Archived}
+	f := store.Filter{Agent: s.Agent, File: s.File, Title: s.Title, Sessions: s.Sessions, Archived: s.Archived}
 	if s.Agent != "" && !slices.Contains(agents, s.Agent) {
 		return f, fmt.Errorf("agent %q phải là %s", s.Agent, strings.Join(agents, ", "))
 	}
-	for _, r := range s.Roles {
-		if !slices.Contains(roles, r) {
-			return f, fmt.Errorf("role %q phải là %s", r, strings.Join(roles, ", "))
-		}
-	}
 	var err error
+	if f.Roles, err = ExpandRoles(s.Roles, AllRoles); err != nil {
+		return f, err
+	}
 	if f.From, err = since(s.From); err != nil {
 		return f, err
 	}

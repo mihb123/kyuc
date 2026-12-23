@@ -37,12 +37,13 @@ Khi trả lời, nói đã đổi gì, vì sao, ai yêu cầu, kèm hash và ref
 | Đã chốt gì, vì sao | `kyuc search "vì sao bỏ squash merge"` | `kyuc_search` |
 | Tìm tên riêng, mọi dự án | `kyuc search --all '"tailscale" after:3mo'` | `kyuc_search` |
 | Mở đoạn chat | `kyuc show <ref>` | `kyuc_show` |
-| Dòng code do đâu mà có: người dùng yêu cầu gì, agent quyết định gì | `kyuc blame file:40-60` (chỉ lời người dùng: `--role user`; chỉ phía agent: `--role assistant,decision`) | `kyuc_blame` |
+| Dòng code do đâu mà có: người dùng yêu cầu gì, agent quyết định gì | `kyuc blame file:40-60` (chỉ lời người dùng: `--role user`; chỉ phía agent: `--role agent,decision`) | `kyuc_blame` |
 | Phiên từng sửa một file | `kyuc search 'file:src/a.go'` | `kyuc_search` |
 | Agent nào gọi agent nào | `kyuc tree <ref>` | |
 | Người dùng muốn xem trực quan | bảo họ chạy `kyuc web` (có `--host <ip>` để mở từ máy khác) | |
 | Danh sách quyết định | `kyuc decisions` | `kyuc_decisions` |
 | Ghi điều người dùng vừa chốt | `kyuc decide "<vấn đề>" --choice "…" --why "…" --rejected "…"` | `kyuc_decide` |
 
+- Lọc theo người nói: `--role user` (người dùng), `--role agent` (mọi lời agent), thêm `,decision` để kèm quyết định đã ghi. Dùng được với `search`, `ask`, `show`, `range`, `blame`, `decisions`; MCP là `roles`.
 - Viết câu tìm tiếng Việt có dấu; tên riêng, mã đặt trong ngoặc kép. Không ra thì đổi cách diễn đạt hoặc thêm `--all`.
 - Không tự chạy `forget`, `prune`, `redact`, `sync`, `uninstall` khi người dùng chưa yêu cầu.

@@ -7,7 +7,8 @@ import (
 	"github.com/mihb123/kyuc/internal/textx"
 )
 
-func RangeText(v RangeView, format string, width int) string {
+func RangeText(v RangeView, format string, width int, roles []string) string {
+	all := len(roles) == 0
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s..%s · %s\n%s → %s · %d commit", v.From, v.To, v.Repo, Time(v.Start), Time(v.End), len(v.Commits))
 	if v.Stat != "" {
@@ -23,23 +24,27 @@ func RangeText(v RangeView, format string, width int) string {
 		}
 		fmt.Fprintf(&b, "  %s  %s  %s  %s\n      %s\n", c.Hash, Time(c.At), c.Author, c.Subject, ref)
 	}
-	fmt.Fprintf(&b, "\nFile đã đổi (%d):\n", len(v.Files))
-	for _, f := range v.Files {
-		fmt.Fprintf(&b, "  +%s -%s  %s\n", f.Added, f.Deleted, f.Path)
+	if all {
+		fmt.Fprintf(&b, "\nFile đã đổi (%d):\n", len(v.Files))
+		for _, f := range v.Files {
+			fmt.Fprintf(&b, "  +%s -%s  %s\n", f.Added, f.Deleted, f.Path)
+		}
 	}
 	if len(v.Decisions) > 0 {
 		fmt.Fprintf(&b, "\nQuyết định (%d):\n", len(v.Decisions))
 		b.WriteString(DecisionsText(v.Decisions))
 	}
-	fmt.Fprintf(&b, "\nPhiên chat (%d):\n", len(v.Sessions))
+	if all || len(v.Sessions) > 0 {
+		fmt.Fprintf(&b, "\nPhiên chat (%d):\n", len(v.Sessions))
+	}
 	for _, s := range v.Sessions {
 		b.WriteString("\n")
 		if format != "outline" {
 			b.WriteString(ViewText(View{Session: s.Session, Parent: s.Session.ParentUID, Messages: s.Messages}, width))
 		} else {
-			rangeSession(&b, s)
+			rangeSession(&b, s, all)
 		}
-		if s.Children > 0 {
+		if all && s.Children > 0 {
 			fmt.Fprintf(&b, "  còn %d phiên con, xem: kyuc tree %s\n", s.Children, s.Session.UID)
 		}
 	}
@@ -49,7 +54,7 @@ func RangeText(v RangeView, format string, width int) string {
 	return b.String()
 }
 
-func rangeSession(b *strings.Builder, r RangeSession) {
+func rangeSession(b *strings.Builder, r RangeSession, files bool) {
 	s := r.Session
 	fmt.Fprintf(b, "%s · %s · tin %d-%d", s.UID, s.Project, r.From, r.To)
 	if s.Title != "" {
@@ -66,7 +71,7 @@ func rangeSession(b *strings.Builder, r RangeSession) {
 		}
 		fmt.Fprintf(b, "  #%-5d %s%s\n", m.N, before, textx.Short(m.Text, 200))
 	}
-	if len(r.Files) > 0 {
+	if files && len(r.Files) > 0 {
 		fmt.Fprintf(b, "  sửa: %s\n", strings.Join(r.Files, ", "))
 	}
 }
