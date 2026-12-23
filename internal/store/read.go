@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -28,6 +29,32 @@ func (s *Store) sessions(ctx context.Context, tail string, args ...any) ([]Sessi
 			return nil, err
 		}
 		out = append(out, v)
+	}
+	return out, rows.Err()
+}
+
+const opening = `(SELECT substr(o.text, 1, 1000) FROM messages o WHERE o.session_id = s.id AND o.role IN ('user', 'agent') AND o.text <> '' ORDER BY o.n LIMIT 1)`
+
+func (s *Store) Openings(ctx context.Context, uids []string) (map[string]string, error) {
+	out := map[string]string{}
+	if len(uids) == 0 {
+		return out, nil
+	}
+	list, err := json.Marshal(uids)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.ro.QueryContext(ctx, `SELECT s.uid, coalesce(`+opening+`, '') FROM sessions s WHERE s.uid IN (SELECT value FROM json_each(?))`, string(list))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var uid, text string
+		if err := rows.Scan(&uid, &text); err != nil {
+			return nil, err
+		}
+		out[uid] = text
 	}
 	return out, rows.Err()
 }
@@ -65,7 +92,7 @@ func sessionWhere(f Filter, children bool) (string, []any) {
 		w += " AND s.child = 0"
 	}
 	if f.Title != "" {
-		w, args = w+" AND instr(fold(s.title), ?) > 0", append(args, textx.Fold(f.Title))
+		w, args = w+" AND instr(fold(CASE s.title WHEN '' THEN coalesce("+opening+", '') ELSE s.title END), ?) > 0", append(args, textx.Fold(f.Title))
 	}
 	return w, args
 }
