@@ -1,5 +1,5 @@
 [Unit]
-Description=kyuc: lưu và lập chỉ mục lịch sử chat của agent
+Description=kyuc: __ABOUT__
 StartLimitIntervalSec=0
 
 [Service]

@@ -3,7 +3,8 @@ import { DayRule, PageHeader } from '@/components/shared/page'
 import { Loaded, Nothing } from '@/components/shared/state'
 import { useApi } from '@/hooks/use-api'
 import { useProjectName } from '@/hooks/use-project-name'
-import { count, groupByDay } from '@/lib/format'
+import { count, counted, groupByDay } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { useLinks } from '@/lib/links'
 
 export function DecisionsPage() {
@@ -12,7 +13,7 @@ export function DecisionsPage() {
   const query = useApi('decisions', { project })
   return (
     <>
-      <PageHeader title="Quyết định" description={[query.data && `${count(query.data.length)} quyết định`, project ? name : 'mọi dự án'].filter(Boolean).join(', ')} />
+      <PageHeader title={t.decisions} description={[query.data && counted(t.decision.count, query.data.length), project ? name : t.anyProject].filter(Boolean).join(', ')} />
       <Loaded query={query}>
         {(items) =>
           items.length > 0 ? (
@@ -31,7 +32,7 @@ export function DecisionsPage() {
               ))}
             </div>
           ) : (
-            <Nothing title="Chưa có quyết định nào" hint="Agent ghi lại khi bạn chốt một lựa chọn." />
+            <Nothing title={t.decision.none} hint={t.decision.noneHint} />
           )
         }
       </Loaded>

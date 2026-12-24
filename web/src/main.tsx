@@ -10,7 +10,7 @@ import { startTheme } from '@/lib/theme'
 
 const client = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: false } } })
 const root = document.getElementById('root')
-if (!root) throw new Error('Thiếu phần tử #root trong index.html')
+if (!root) throw new Error('Missing #root in index.html')
 
 startTheme()
 createRoot(root).render(

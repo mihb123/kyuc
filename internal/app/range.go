@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/search"
 	"github.com/mihb123/kyuc/internal/store"
 )
@@ -69,7 +70,7 @@ func (a *App) Range(ctx context.Context, repo, spec, format string, roles []stri
 		return v, err
 	}
 	if len(v.Commits) == 0 {
-		return v, fmt.Errorf("không có commit nào từ %s đến %s, commit cũ phải đứng trước", v.From, v.To)
+		return v, i18n.Errorf("không có commit nào từ %s đến %s, commit cũ phải đứng trước", "no commits from %s to %s, the older commit must come first", v.From, v.To)
 	}
 	if err := a.Refresh(ctx); err != nil {
 		return v, err
@@ -233,7 +234,7 @@ func (v *RangeView) readGit(ctx context.Context, dir string, patch bool) error {
 func ends(ctx context.Context, dir, spec string) (string, string, error) {
 	from, to, _ := strings.Cut(spec, "..")
 	if from == "" {
-		return "", "", errors.New("thiếu commit đầu, ví dụ v0.1.0..v0.2.0")
+		return "", "", i18n.Errorf("thiếu commit đầu, ví dụ v0.1.0..v0.2.0", "missing the first commit, for example v0.1.0..v0.2.0")
 	}
 	if to == "" {
 		to = "HEAD"
@@ -257,7 +258,7 @@ func millis(seconds string) int64 {
 func revision(ctx context.Context, dir, rev string) (string, error) {
 	out, err := git(ctx, dir, "rev-parse", "--verify", "--quiet", "--short", "--end-of-options", rev+"^{commit}")
 	if err != nil {
-		return "", fmt.Errorf("không có commit %q trong %s", rev, dir)
+		return "", i18n.Errorf("không có commit %q trong %s", "no commit %q in %s", rev, dir)
 	}
 	return strings.TrimSpace(out), nil
 }

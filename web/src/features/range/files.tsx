@@ -6,6 +6,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/
 import { Diff } from '@/features/range/diff'
 import type { RangeFile } from '@/lib/api-types'
 import { count } from '@/lib/format'
+import { t } from '@/lib/i18n'
 
 export const lines = (text: string): number => Number(text) || 0
 
@@ -43,7 +44,7 @@ const FileRow = memo(function FileRow({ file, most, open, project, range }: RowP
         <CollapsibleTrigger className="grid min-h-10 w-full cursor-pointer grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2 text-left outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset md:grid-cols-[1rem_minmax(0,1fr)_7rem_7rem] [&>svg]:size-4 [&>svg]:text-muted-foreground [&>svg]:transition-transform data-panel-open:[&>svg]:rotate-90">
           <ChevronRightIcon />
           <PathName path={file.path} />
-          <span className="text-right text-sm">{file.added === '-' ? 'Nhị phân' : <Lines added={count(added)} deleted={count(deleted)} />}</span>
+          <span className="text-right text-sm">{file.added === '-' ? t.range.binary : <Lines added={count(added)} deleted={count(deleted)} />}</span>
           <span aria-hidden className="flex h-1 gap-px *:rounded-full max-md:hidden">
             <span className="bg-success" style={{ width: width(added) }} />
             <span className="bg-destructive" style={{ width: width(deleted) }} />
@@ -63,7 +64,7 @@ const OPEN_UP_TO = 3
 
 export function Files({ files, project, range }: { files: RangeFile[]; project: string; range: string }) {
   const most = Math.max(1, ...files.map((f) => lines(f.added) + lines(f.deleted)))
-  if (files.length === 0) return <Nothing title="Không có file nào thay đổi" />
+  if (files.length === 0) return <Nothing title={t.range.noFiles} />
   return (
     <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
       {files.map((file) => (

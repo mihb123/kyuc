@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mihb123/kyuc/internal/embed"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/store"
 	"github.com/mihb123/kyuc/internal/textx"
 )
@@ -67,7 +68,7 @@ var questions = map[string]bool{"tai sao": true, "vi sao": true, "nhu the nao": 
 
 var quoted = regexp.MustCompile(`"([^"]+)"`)
 
-func Run(ctx context.Context, st *store.Store, mean *Meaning, query Query, f store.Filter, limit int) ([]Result, string, error) {
+func Run(ctx context.Context, st *store.Store, mean *Meaning, query Query, f store.Filter, limit int) ([]Result, i18n.Text, error) {
 	q := query.Text
 	if len(textx.Words(q)) == 0 {
 		return latest(ctx, st, query, f, limit)
@@ -78,19 +79,19 @@ func Run(ctx context.Context, st *store.Store, mean *Meaning, query Query, f sto
 	match := matchQuery(q)
 	text, err := st.MatchText(ctx, match, f, pool)
 	if err != nil {
-		return nil, "", err
+		return nil, i18n.Text{}, err
 	}
 	score := map[int64]float64{}
 	for i, id := range text {
 		score[id] = 1 / float64(rrfK+i+1)
 	}
-	note := ""
+	var note i18n.Text
 	if mean != nil {
 		near, covered, err := nearest(ctx, st, mean, f)
 		if err != nil {
-			note = "chỉ tìm theo từ khoá: " + err.Error()
+			note = i18n.Textf("chỉ tìm theo từ khoá: %v", "keyword search only: %v", err)
 		} else if covered < minCoverage {
-			note = fmt.Sprintf("đang tạo vector (%.0f%%), tạm ưu tiên từ khoá", covered*100)
+			note = i18n.Textf("đang tạo vector (%.0f%%), tạm ưu tiên từ khoá", "creating vectors (%.0f%%), keywords rank first for now", covered*100)
 		}
 		for i, id := range near {
 			if !mean.only && covered >= minCoverage {
@@ -124,16 +125,16 @@ func Run(ctx context.Context, st *store.Store, mean *Meaning, query Query, f sto
 	return results(hits, ids, terms, query.Exclude, limit), note, nil
 }
 
-func latest(ctx context.Context, st *store.Store, query Query, f store.Filter, limit int) ([]Result, string, error) {
+func latest(ctx context.Context, st *store.Store, query Query, f store.Filter, limit int) ([]Result, i18n.Text, error) {
 	if len(f.Roles) == 0 {
 		f.Roles = []string{"user", "agent", "decision"}
 	}
 	ids, err := st.Latest(ctx, f, pool)
 	if err != nil {
-		return nil, "", err
+		return nil, i18n.Text{}, err
 	}
 	hits, err := st.Hits(ctx, ids)
-	return results(hits, ids, nil, query.Exclude, limit), "", err
+	return results(hits, ids, nil, query.Exclude, limit), i18n.Text{}, err
 }
 
 func excluded(part string, phrases []string) bool {

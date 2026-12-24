@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -18,6 +17,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 const (
@@ -27,7 +28,7 @@ const (
 	idleOff = 30 * time.Minute
 )
 
-var ErrNotInstalled = errors.New("chưa cài model embedding, chạy: kyuc model pull")
+var ErrNotInstalled = i18n.Errorf("chưa cài model embedding, chạy: kyuc model pull", "the embedding model is not installed, run: kyuc model pull")
 
 type Engine struct {
 	dir     string
@@ -125,13 +126,13 @@ func (e *Engine) embed(ctx context.Context, in []string) ([][]byte, error) {
 	vecs := make([][]byte, len(in))
 	for _, d := range out.Data {
 		if d.Index < 0 || d.Index >= len(in) || len(d.Embedding) != Dim {
-			return nil, fmt.Errorf("llama-server trả vector %d chiều ở vị trí %d", len(d.Embedding), d.Index)
+			return nil, i18n.Errorf("llama-server trả vector %d chiều ở vị trí %d", "llama-server returned a vector with %d dimensions at position %d", len(d.Embedding), d.Index)
 		}
 		vecs[d.Index] = quantize(d.Embedding)
 	}
 	for _, v := range vecs {
 		if v == nil {
-			return nil, errors.New("llama-server trả thiếu vector")
+			return nil, i18n.Errorf("llama-server trả thiếu vector", "llama-server returned too few vectors")
 		}
 	}
 	return vecs, nil
@@ -209,10 +210,10 @@ func (e *Engine) start(ctx context.Context) error {
 			e.stop()
 			return ctx.Err()
 		case <-exited:
-			return fmt.Errorf("llama-server dừng ngay khi chạy, xem %s", log.Name())
+			return i18n.Errorf("llama-server dừng ngay khi chạy, xem %s", "llama-server stopped right after starting, see %s", log.Name())
 		case <-deadline:
 			e.stop()
-			return errors.New("llama-server không sẵn sàng sau 60 giây")
+			return i18n.Errorf("llama-server không sẵn sàng sau 60 giây", "llama-server was not ready after 60 seconds")
 		case <-tick.C:
 			if e.healthy(ctx) {
 				return nil

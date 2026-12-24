@@ -17,6 +17,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 const (
@@ -40,7 +42,7 @@ func Latest(ctx context.Context) (Release, error) {
 		return r, err
 	}
 	if r.Tag == "" || strings.ContainsAny(r.Tag, "/ ") {
-		return r, fmt.Errorf("GitHub trả phiên bản lạ %q", r.Tag)
+		return r, i18n.Errorf("GitHub trả phiên bản lạ %q", "GitHub returned an unexpected version %q", r.Tag)
 	}
 	return r, nil
 }
@@ -86,10 +88,10 @@ func verify(sums, data []byte, name string) error {
 			if f[0] == hex.EncodeToString(got[:]) {
 				return nil
 			}
-			return fmt.Errorf("%s sai sha256", name)
+			return i18n.Errorf("%s sai sha256", "%s has the wrong sha256", name)
 		}
 	}
-	return fmt.Errorf("checksums.txt không có %s", name)
+	return i18n.Errorf("checksums.txt không có %s", "checksums.txt has no entry for %s", name)
 }
 
 func unpack(tgz []byte) ([]byte, error) {
@@ -101,7 +103,7 @@ func unpack(tgz []byte) ([]byte, error) {
 	for {
 		h, err := tr.Next()
 		if errors.Is(err, io.EOF) {
-			return nil, errors.New("gói tải về không có file kyuc")
+			return nil, i18n.Errorf("gói tải về không có file kyuc", "the downloaded archive has no kyuc file")
 		}
 		if err != nil {
 			return nil, err

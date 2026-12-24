@@ -6,12 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
@@ -35,7 +35,7 @@ func Read(ctx context.Context, st *store.Store, r io.Reader) (int, error) {
 
 func CheckHost(host string) error {
 	if host == "" || strings.HasPrefix(host, "-") {
-		return fmt.Errorf("host không hợp lệ: %q", host)
+		return i18n.Errorf("host không hợp lệ: %q", "invalid host: %q", host)
 	}
 	return nil
 }
@@ -45,7 +45,7 @@ func Command(host, args string, opts ...string) []string {
 	if bin == "" {
 		bin = "ssh"
 	}
-	return append(append([]string{bin}, opts...), "--", host, `PATH="$HOME/.local/bin:$PATH" kyuc `+args)
+	return append(append([]string{bin}, opts...), "--", host, `PATH="$HOME/.local/bin:$PATH" KYUC_LANG=`+string(i18n.Current())+` kyuc `+args)
 }
 
 func remote(ctx context.Context, host string, args string) (*exec.Cmd, *bytes.Buffer) {
@@ -75,7 +75,7 @@ func Run(ctx context.Context, host string, args []string, out io.Writer) (string
 }
 
 func fail(host string, err error, out *bytes.Buffer) error {
-	return fmt.Errorf("kyuc trên %s: %w: %s", host, err, strings.TrimSpace(out.String()))
+	return i18n.Errorf("kyuc trên %s: %w: %s", "kyuc on %s: %w: %s", host, err, strings.TrimSpace(out.String()))
 }
 
 func manifests(ctx context.Context, st *store.Store, host string) (ours, theirs store.Manifest, err error) {
@@ -88,7 +88,7 @@ func manifests(ctx context.Context, st *store.Store, host string) (ours, theirs 
 		return nil, nil, fail(host, err, stderr)
 	}
 	if err := json.Unmarshal(raw, &theirs); err != nil {
-		return nil, nil, fmt.Errorf("manifest từ %s: %w", host, err)
+		return nil, nil, i18n.Errorf("manifest từ %s: %w", "manifest from %s: %w", host, err)
 	}
 	ours, err = st.Manifest(ctx)
 	return ours, theirs, err

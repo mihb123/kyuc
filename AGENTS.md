@@ -29,7 +29,8 @@ scripts/ship.sh merge                  # chờ CI xanh, rebase and merge, chờ 
 - Đọc log của agent, không bao giờ ghi vào thư mục của agent (trừ `kyuc install`).
 - Đổi cách xếp hạng tìm kiếm: đo trước/sau, ghi số vào [docs/research/embedding-tieng-viet.md](docs/research/embedding-tieng-viet.md).
 - Ranh giới package ở `test/arch/layout_test.go`.
-- Thêm hoặc đổi lệnh: khai trong `cmd/kyuc/commands.go`, rồi `make docs-cli`. Lệnh xoá dữ liệu phải xem trước, chỉ làm thật khi có `--force`. Kết quả ra stdout, thông báo ra stderr.
+- Chữ hiện cho người dùng hoặc agent phải có cả tiếng Việt và tiếng Anh: [docs/feature/i18n.md](docs/feature/i18n.md). Sửa tài liệu thì sửa cả bản tiếng Anh (`docs/en/`, `*.en.md`).
+- Thêm hoặc đổi lệnh: khai trong `cmd/kyuc/commands.go`, viết hướng dẫn ở `text_vi.go` và `text_en.go`, rồi `make docs-cli`. Lệnh xoá dữ liệu phải xem trước, chỉ làm thật khi có `--force`. Kết quả ra stdout, thông báo ra stderr.
 
 ## Issue
 

@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 func TypeScript() (string, error) {
@@ -45,7 +47,7 @@ func (g *generator) name(t reflect.Type) string {
 	case reflect.Struct:
 		return g.object(t)
 	}
-	g.err = fmt.Errorf("chưa hỗ trợ kiểu %s trong API web", t)
+	g.err = i18n.Errorf("chưa hỗ trợ kiểu %s trong API web", "type %s is not supported in the web API", t)
 	return "never"
 }
 
@@ -53,7 +55,7 @@ func (g *generator) object(t reflect.Type) string {
 	name := strings.ToUpper(t.Name()[:1]) + t.Name()[1:]
 	if old, ok := g.seen[name]; ok {
 		if old != t {
-			g.err = fmt.Errorf("hai kiểu cùng tên %s: %s và %s", name, old, t)
+			g.err = i18n.Errorf("hai kiểu cùng tên %s: %s và %s", "two types share the name %s: %s and %s", name, old, t)
 		}
 		return name
 	}

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router'
 import { listPath } from '@/app/nav'
 import { Combobox, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxPopup } from '@/components/ui/combobox'
 import { useApi } from '@/hooks/use-api'
+import { t } from '@/lib/i18n'
 import { url, useLinks, usePath } from '@/lib/links'
 
 interface Option {
@@ -12,7 +13,7 @@ interface Option {
   hint: string
 }
 
-const ALL: Option = { value: '', label: 'Mọi dự án', hint: '' }
+const ALL: Option = { value: '', label: t.allProjects, hint: '' }
 
 export function ProjectPicker({ onPick }: { onPick: () => void }) {
   const { project } = useLinks()
@@ -34,9 +35,9 @@ export function ProjectPicker({ onPick }: { onPick: () => void }) {
         onPick()
       }}
     >
-      <ComboboxInput aria-label="Dự án" placeholder="Chọn dự án" startAddon={<FolderGit2Icon />} className="w-full" />
+      <ComboboxInput aria-label={t.shell.project} placeholder={t.shell.pickProject} startAddon={<FolderGit2Icon />} className="w-full" />
       <ComboboxPopup>
-        <ComboboxEmpty>Không có dự án này.</ComboboxEmpty>
+        <ComboboxEmpty>{t.shell.noProject}</ComboboxEmpty>
         <ComboboxList>
           {(option: Option) => (
             <ComboboxItem key={option.value} value={option}>

@@ -12,10 +12,11 @@ import { useApi } from '@/hooks/use-api'
 import { useProjectName } from '@/hooks/use-project-name'
 import type { Result } from '@/lib/api-types'
 import { when } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { useLinks, useParamSetter } from '@/lib/links'
 import { marks, plain } from '@/lib/text'
 
-const ROLE: Record<string, string> = { user: 'Bạn', agent: 'Agent khác', assistant: 'Agent', tool: 'Lệnh', decision: 'Quyết định' }
+const ROLE: Record<string, string> = { user: t.you, agent: t.otherAgent, assistant: 'Agent', tool: t.tool, decision: t.oneDecision }
 const LIMIT = 40
 
 function Marked({ text, query }: { text: string; query: string }) {
@@ -33,7 +34,7 @@ function Marked({ text, query }: { text: string; query: string }) {
 
 function Hit({ result: r, query }: { result: Result; query: string }) {
   const links = useLinks()
-  const title = r.role === 'decision' ? 'Quyết định đã chốt' : r.title || r.ref
+  const title = r.role === 'decision' ? t.find.decision : r.title || r.ref
   return (
     <li className="relative flex min-w-0 gap-3 rounded-lg px-2.5 py-3 has-[a:hover]:bg-accent">
       <AgentMark name={r.agent ?? ''} className="mt-px" />
@@ -66,19 +67,19 @@ function Results({ results, note, query }: { results: Result[]; note: string; qu
   const current = roles.includes(role) ? role : ''
   const shown = current ? results.filter((r) => r.role === current) : results
   const items = [
-    { value: '', label: 'Tất cả', count: results.length },
+    { value: '', label: t.all, count: results.length },
     ...roles.map((r) => ({ value: r, label: ROLE[r] ?? r, count: results.filter((x) => x.role === r).length })),
   ]
   return (
     <div className="flex flex-col gap-3">
-      {roles.length > 1 && <Choice label="Lọc theo người nói" items={items} value={current} onChange={setRole} />}
+      {roles.length > 1 && <Choice label={t.find.bySpeaker} items={items} value={current} onChange={setRole} />}
       {note && <p className="text-muted-foreground text-sm first-letter:uppercase">{note}</p>}
       <ul className="flex flex-col">
         {shown.map((r) => (
           <Hit key={`${r.ref}${r.decision ?? ''}`} result={r} query={query} />
         ))}
       </ul>
-      {results.length === LIMIT && <p className="text-muted-foreground text-sm">Chỉ hiện {LIMIT} đoạn khớp nhất. Thêm từ khoá để thu hẹp.</p>}
+      {results.length === LIMIT && <p className="text-muted-foreground text-sm">{t.find.limit(LIMIT)}</p>}
     </div>
   )
 }
@@ -97,10 +98,10 @@ function SearchForm({ initial }: { initial: string }) {
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
-          <InputGroupInput type="search" size="lg" enterKeyHint="search" aria-label="Tìm trong lịch sử" placeholder="Ví dụ: vì sao chọn SQLite" value={text} onChange={(e) => setText(e.target.value)} />
+          <InputGroupInput type="search" size="lg" enterKeyHint="search" aria-label={t.find.label} placeholder={t.find.example} value={text} onChange={(e) => setText(e.target.value)} />
         </InputGroup>
         <Button type="submit" size="lg">
-          Tìm
+          {t.find.submit}
         </Button>
       </form>
     </search>
@@ -115,7 +116,7 @@ export function SearchPage() {
   const query = useApi('search', { q, project, limit: LIMIT }, { enabled: q !== '' })
   return (
     <>
-      <PageHeader title="Tìm kiếm" description={project && !name ? '…' : `Trong ${name || 'mọi dự án'}`} />
+      <PageHeader title={t.search} description={project && !name ? '…' : t.find.within(name)} />
       <SearchForm key={q} initial={q} />
       {q ? (
         <Loaded query={query}>
@@ -123,12 +124,12 @@ export function SearchPage() {
             results.length > 0 ? (
               <Results key={q} results={results} note={note} query={q} />
             ) : (
-              <Nothing title="Không có kết quả" hint="Thử cách diễn đạt khác, viết có dấu, hoặc chọn mọi dự án." />
+              <Nothing title={t.find.none} hint={t.find.noneHint} />
             )
           }
         </Loaded>
       ) : (
-        <Nothing title="Tìm lại điều đã nói" hint='Viết có dấu để tìm theo nghĩa. Tên riêng đặt trong ngoặc kép, ví dụ "tailscale".' />
+        <Nothing title={t.find.start} hint={t.find.startHint} />
       )}
     </>
   )

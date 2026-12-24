@@ -5,9 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/textx"
 )
 
@@ -111,11 +111,11 @@ func (s *Store) Session(ctx context.Context, ref string) (Session, error) {
 	}
 	switch len(l) {
 	case 0:
-		return Session{}, fmt.Errorf("phiên %q: %w", ref, ErrNotFound)
+		return Session{}, i18n.Errorf("phiên %q: %w", "session %q: %w", ref, ErrNotFound)
 	case 1:
 		return l[0], nil
 	}
-	return Session{}, fmt.Errorf("%q khớp nhiều phiên, ví dụ %s và %s", ref, l[0].UID, l[1].UID)
+	return Session{}, i18n.Errorf("%q khớp nhiều phiên, ví dụ %s và %s", "%q matches several sessions, such as %s and %s", ref, l[0].UID, l[1].UID)
 }
 
 func (s *Store) Children(ctx context.Context, uid string) ([]Session, error) {

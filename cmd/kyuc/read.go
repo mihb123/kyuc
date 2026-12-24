@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 
 	"github.com/mihb123/kyuc/internal/app"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/textx"
 )
 
@@ -32,17 +33,17 @@ func printJSON(v any) error {
 
 func projectFlags(fs *flagSet) *app.Scope {
 	s := &app.Scope{}
-	fs.StringVar(&s.Project, "project", "", "Trong `dự án` này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại")
+	fs.StringVar(&s.Project, "project", "", i18n.T("Trong `dự án` này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại", "In this `project` (name or path); defaults to the project of the current folder"))
 	fs.alias("p", "project")
-	fs.BoolVar(&s.All, "all", false, "Ở mọi dự án")
+	fs.BoolVar(&s.All, "all", false, i18n.T("Ở mọi dự án", "In every project"))
 	return s
 }
 
 func scopeFlags(fs *flagSet) *app.Scope {
 	s := projectFlags(fs)
-	fs.StringVar(&s.Agent, "agent", "", "Chỉ `agent` này: claude, codex hoặc agy")
-	fs.StringVar(&s.From, "from", "", "Từ `lúc` này: 2026-11-01, 7d, yesterday")
-	fs.StringVar(&s.To, "to", "", "Đến hết `lúc` này")
+	fs.StringVar(&s.Agent, "agent", "", i18n.T("Chỉ `agent` này: claude, codex hoặc agy", "Only this `agent`: claude, codex or agy"))
+	fs.StringVar(&s.From, "from", "", i18n.T("Từ `lúc` này: 2026-11-01, 7d, yesterday", "From this `time`: 2026-11-01, 7d, yesterday"))
+	fs.StringVar(&s.To, "to", "", i18n.T("Đến hết `lúc` này", "Up to the end of this `time`"))
 	return s
 }
 
@@ -52,17 +53,19 @@ func limitFlag(fs *flagSet, def int, usage string) *int {
 	return n
 }
 
-func jsonFlag(fs *flagSet) *bool { return fs.Bool("json", false, "In kết quả dạng JSON") }
+func jsonFlag(fs *flagSet) *bool {
+	return fs.Bool("json", false, i18n.T("In kết quả dạng JSON", "Print the result as JSON"))
+}
 
 func queryFlags(fs *flagSet) (*app.Scope, *string) {
 	s := scopeFlags(fs)
-	fs.StringVar(&s.File, "file", "", "Chỉ phiên từng sửa `file` này")
-	fs.StringVar(&s.Session, "session", "", "Chỉ trong `phiên` này")
-	return s, roleFlag(fs, ", tool; bỏ trống là mọi loại trừ tool")
+	fs.StringVar(&s.File, "file", "", i18n.T("Chỉ phiên từng sửa `file` này", "Only sessions that edited this `file`"))
+	fs.StringVar(&s.Session, "session", "", i18n.T("Chỉ trong `phiên` này", "Only in this `session`"))
+	return s, roleFlag(fs, i18n.T(", tool; bỏ trống là mọi loại trừ tool", ", tool; defaults to everything except tool"))
 }
 
 func roleFlag(fs *flagSet, more string) *string {
-	return fs.String("role", "", "Chỉ lời của `ai`, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision"+more)
+	return fs.String("role", "", i18n.T("Chỉ lời của `ai`, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision", "Only what `who` said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision")+more)
 }
 
 func splitRoles(fs *flagSet, role string, can []string) ([]string, error) {
@@ -71,7 +74,7 @@ func splitRoles(fs *flagSet, role string, can []string) ([]string, error) {
 	}
 	out, err := app.ExpandRoles(strings.Split(role, ","), can)
 	if err != nil {
-		return nil, badUsage(fs.name, "%s", err)
+		return nil, usageError{msg: err.Error(), command: fs.name}
 	}
 	return out, nil
 }
@@ -86,14 +89,14 @@ func withRoles(s *app.Scope, roles string) app.Scope {
 func cmdSearch(ctx context.Context, args []string) error {
 	fs := flags("search")
 	s, roles := queryFlags(fs)
-	n := limitFlag(fs, 10, "Tối đa `n` kết quả, nhiều nhất 100")
-	central := centralFlag(fs, "; tìm ở mọi dự án nếu không có --project")
+	n := limitFlag(fs, 10, i18n.T("Tối đa `n` kết quả, nhiều nhất 100", "At most `n` results, up to 100"))
+	central := centralFlag(fs, i18n.T("; tìm ở mọi dự án nếu không có --project", "; searches every project unless --project is given"))
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	q, err := one(fs, pos, "câu hỏi")
+	q, err := one(fs, pos, i18n.T("câu hỏi", "question"))
 	if err != nil {
 		return err
 	}
@@ -105,8 +108,8 @@ func cmdSearch(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		if note != "" {
-			fmt.Fprintln(os.Stderr, note)
+		if s := note.String(); s != "" {
+			fmt.Fprintln(os.Stderr, s)
 		}
 		if *asJSON {
 			return printJSON(rs)
@@ -119,12 +122,12 @@ func cmdSearch(ctx context.Context, args []string) error {
 func cmdAsk(ctx context.Context, args []string) error {
 	fs := flags("ask")
 	s, roles := queryFlags(fs)
-	n := limitFlag(fs, 12, "Trả lời từ tối đa `n` đoạn chat")
+	n := limitFlag(fs, 12, i18n.T("Trả lời từ tối đa `n` đoạn chat", "Answer from at most `n` chat excerpts"))
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	q, err := one(fs, pos, "câu hỏi")
+	q, err := one(fs, pos, i18n.T("câu hỏi", "question"))
 	if err != nil {
 		return err
 	}
@@ -139,24 +142,24 @@ func cmdAsk(ctx context.Context, args []string) error {
 
 func refOrCurrent(fs *flagSet, pos []string, current bool) (string, error) {
 	if current && len(pos) > 0 {
-		return "", badUsage(fs.name, "chỉ dùng một trong hai: ref hoặc --current")
+		return "", badUsage(fs.name, "chỉ dùng một trong hai: ref hoặc --current", "use either a ref or --current, not both")
 	}
 	if current {
 		return app.CurrentSession()
 	}
-	return one(fs, pos, "ref, ví dụ claude:75ad04d0#112")
+	return one(fs, pos, i18n.T("ref, ví dụ claude:75ad04d0#112", "ref, for example claude:75ad04d0#112"))
 }
 
 func cmdShow(ctx context.Context, args []string) error {
 	fs := flags("show")
-	format := fs.String("format", "prose", "`Kiểu` xem: prose, steps, full, raw hoặc outline")
-	span := fs.String("messages", "", "`Khoảng` tin, ví dụ 1-40")
+	format := fs.String("format", "prose", i18n.T("`Kiểu` xem: prose, steps, full, raw hoặc outline", "View `format`: prose, steps, full, raw or outline"))
+	span := fs.String("messages", "", i18n.T("`Khoảng` tin, ví dụ 1-40", "Message `range`, for example 1-40"))
 	fs.alias("m", "messages")
-	current := fs.Bool("current", false, "Phiên Claude Code đang chạy lệnh này")
+	current := fs.Bool("current", false, i18n.T("Phiên Claude Code đang chạy lệnh này", "The Claude Code session running this command"))
 	role := roleFlag(fs, ", tool")
-	width := fs.Int("width", 0, "Cắt mỗi tin ở số `ký tự` này")
+	width := fs.Int("width", 0, i18n.T("Cắt mỗi tin ở số `ký tự` này", "Cut each message at this many `characters`"))
 	fs.alias("w", "width")
-	limit := fs.Int("max", 0, "Dừng trước khi vượt số `ký tự` này và in lệnh xem trang tiếp theo")
+	limit := fs.Int("max", 0, i18n.T("Dừng trước khi vượt số `ký tự` này và in lệnh xem trang tiếp theo", "Stop before this many `characters` and print the command for the next page"))
 	central := centralFlag(fs, "")
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
@@ -168,10 +171,10 @@ func cmdShow(ctx context.Context, args []string) error {
 		return err
 	}
 	if !slices.Contains(app.ShowFormats, *format) && *format != "outline" {
-		return badUsage(fs.name, "không có kiểu xem %q, chỉ có %s, outline", *format, strings.Join(app.ShowFormats, ", "))
+		return badUsage(fs.name, "không có kiểu xem %q, chỉ có %s, outline", "no format %q, use one of: %s, outline", *format, strings.Join(app.ShowFormats, ", "))
 	}
 	if *limit > 0 && (*asJSON || *format == "outline") {
-		return badUsage(fs.name, "--max không dùng được với --json hoặc --format outline")
+		return badUsage(fs.name, "--max không dùng được với --json hoặc --format outline", "--max does not work with --json or --format outline")
 	}
 	roles, err := splitRoles(fs, *role, app.AllRoles)
 	if err != nil {
@@ -180,7 +183,7 @@ func cmdShow(ctx context.Context, args []string) error {
 	from, to := 0, 0
 	if *span != "" {
 		if from, to, err = pair(*span, "-"); err != nil {
-			return badUsage(fs.name, "khoảng tin %q phải có dạng 1-40", *span)
+			return badUsage(fs.name, "khoảng tin %q phải có dạng 1-40", "message range %q must look like 1-40", *span)
 		}
 	}
 	if *central {
@@ -215,7 +218,7 @@ func cmdShow(ctx context.Context, args []string) error {
 				if *width > 0 {
 					more += fmt.Sprintf(" -w %d", *width)
 				}
-				fmt.Fprintf(os.Stderr, "\nCòn tiếp, chạy: %s\n", more)
+				fmt.Fprintf(os.Stderr, i18n.T("\nCòn tiếp, chạy: %s\n", "\nMore to read, run: %s\n"), more)
 			}
 		}
 		return nil
@@ -265,9 +268,9 @@ func cmdTree(ctx context.Context, args []string) error {
 func cmdSessions(ctx context.Context, args []string) error {
 	fs := flags("sessions")
 	s := scopeFlags(fs)
-	children := fs.Bool("children", false, "Kèm phiên con do agent khác gọi")
-	fs.BoolVar(&s.Archived, "archived", false, "Chỉ phiên đã lưu trữ")
-	n := limitFlag(fs, 30, "Tối đa `n` phiên")
+	children := fs.Bool("children", false, i18n.T("Kèm phiên con do agent khác gọi", "Include child sessions started by other agents"))
+	fs.BoolVar(&s.Archived, "archived", false, i18n.T("Chỉ phiên đã lưu trữ", "Only archived sessions"))
+	n := limitFlag(fs, 30, i18n.T("Tối đa `n` phiên", "At most `n` sessions"))
 	asJSON := jsonFlag(fs)
 	if err := none(fs, args); err != nil {
 		return err
@@ -288,11 +291,11 @@ func cmdSessions(ctx context.Context, args []string) error {
 			return printJSON(l)
 		}
 		if len(l) == 0 {
-			fmt.Fprintln(os.Stderr, "không có phiên nào; --all để xem mọi dự án")
+			fmt.Fprintln(os.Stderr, i18n.T("không có phiên nào; --all để xem mọi dự án", "no sessions; use --all to see every project"))
 		}
 		w := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 		for _, v := range l {
-			fmt.Fprintf(w, "%s\t%s\t%s\t%d tin\t%s\n", app.Time(v.UpdatedAt), v.Project, v.UID, v.Messages, textx.Short(v.Title, 60))
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\n", app.Time(v.UpdatedAt), v.Project, v.UID, app.MessageCount(v.Messages), textx.Short(v.Title, 60))
 		}
 		return w.Flush()
 	})
@@ -301,25 +304,25 @@ func cmdSessions(ctx context.Context, args []string) error {
 func cmdDecide(ctx context.Context, args []string) error {
 	fs := flags("decide")
 	var in app.DecisionInput
-	fs.StringVar(&in.Choice, "choice", "", "Đã `chọn` gì (bắt buộc)")
-	fs.StringVar(&in.Why, "why", "", "`Lý do` chính")
-	fs.StringVar(&in.Rejected, "rejected", "", "Phương án đã `loại` và lý do loại")
-	fs.StringVar(&in.Replaces, "replaces", "", "`ID` quyết định cũ bị thay")
-	fs.StringVar(&in.Ref, "ref", "", "`Ref` đoạn chat gốc; bỏ trống thì tự tìm phiên hiện tại")
+	fs.StringVar(&in.Choice, "choice", "", i18n.T("Đã `chọn` gì (bắt buộc)", "The `choice` made (required)"))
+	fs.StringVar(&in.Why, "why", "", i18n.T("`Lý do` chính", "The main `reason`"))
+	fs.StringVar(&in.Rejected, "rejected", "", i18n.T("Phương án đã `loại` và lý do loại", "`Options` rejected and why"))
+	fs.StringVar(&in.Replaces, "replaces", "", i18n.T("`ID` quyết định cũ bị thay", "`ID` of the old decision this replaces"))
+	fs.StringVar(&in.Ref, "ref", "", i18n.T("`Ref` đoạn chat gốc; bỏ trống thì tự tìm phiên hiện tại", "`Ref` of the source chat; defaults to the current session"))
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
-	if in.Title, err = one(fs, pos, "vấn đề cần quyết"); err != nil {
+	if in.Title, err = one(fs, pos, i18n.T("vấn đề cần quyết", "the question being decided")); err != nil {
 		return err
 	}
 	if in.Choice == "" {
-		return badUsage(fs.name, "thiếu --choice")
+		return badUsage(fs.name, "thiếu --choice", "missing --choice")
 	}
 	return withApp(ctx, func(a *app.App) error {
 		d, err := a.Decide(ctx, in)
 		if err == nil {
-			fmt.Println("đã ghi", d.UID)
+			fmt.Println(i18n.T("đã ghi", "recorded"), d.UID)
 		}
 		return err
 	})
@@ -328,10 +331,10 @@ func cmdDecide(ctx context.Context, args []string) error {
 func cmdDecisions(ctx context.Context, args []string) error {
 	fs := flags("decisions")
 	s := projectFlags(fs)
-	old := fs.Bool("old", false, "Kèm quyết định đã bị thay")
-	n := limitFlag(fs, 50, "Tối đa `n` quyết định")
-	central := centralFlag(fs, "; ở mọi dự án nếu không có --project")
-	role := fs.String("role", "", "Kèm lời của `ai` đã dẫn tới quyết định, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời)")
+	old := fs.Bool("old", false, i18n.T("Kèm quyết định đã bị thay", "Include replaced decisions"))
+	n := limitFlag(fs, 50, i18n.T("Tối đa `n` quyết định", "At most `n` decisions"))
+	central := centralFlag(fs, i18n.T("; ở mọi dự án nếu không có --project", "; in every project unless --project is given"))
+	role := fs.String("role", "", i18n.T("Kèm lời của `ai` đã dẫn tới quyết định, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời)", "Include what `who` said that led to the decision, comma separated: user (you), agent (everything agents said), assistant (only agent replies)"))
 	asJSON := jsonFlag(fs)
 	if err := none(fs, args); err != nil {
 		return err
@@ -373,10 +376,10 @@ func cmdDecisions(ctx context.Context, args []string) error {
 
 func cmdBlame(ctx context.Context, args []string) error {
 	fs := flags("blame")
-	lines := fs.String("lines", "", "Các `dòng` cần xem như git blame -L: 40,60 hoặc 40,+20")
+	lines := fs.String("lines", "", i18n.T("Các `dòng` cần xem như git blame -L: 40,60 hoặc 40,+20", "The `lines` to look at, as in git blame -L: 40,60 or 40,+20"))
 	fs.alias("L", "lines")
-	format := fs.String("format", "", "`Kiểu` xem: outline, prose hoặc full; bỏ trống thì chỉ rõ dòng là prose, cả file là outline")
-	role := roleFlag(fs, "; có cờ này thì kiểu xem là prose")
+	format := fs.String("format", "", i18n.T("`Kiểu` xem: outline, prose hoặc full; bỏ trống thì chỉ rõ dòng là prose, cả file là outline", "View `format`: outline, prose or full; defaults to prose when lines are given, outline for a whole file"))
+	role := roleFlag(fs, i18n.T("; có cờ này thì kiểu xem là prose", "; with this flag the format is prose"))
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -389,7 +392,7 @@ func cmdBlame(ctx context.Context, args []string) error {
 	if *lines != "" {
 		from, to, err := pair(*lines, ",")
 		if err != nil {
-			return badUsage(fs.name, "khoảng dòng %q phải có dạng 40,60 hoặc 40,+20", *lines)
+			return badUsage(fs.name, "khoảng dòng %q phải có dạng 40,60 hoặc 40,+20", "line range %q must look like 40,60 or 40,+20", *lines)
 		}
 		target = fmt.Sprintf("%s:%d-%d", target, from, to)
 	}
@@ -405,7 +408,7 @@ func cmdBlame(ctx context.Context, args []string) error {
 			*format = "prose"
 		}
 	default:
-		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", *format)
+		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", "no format %q, use one of: outline, prose, full", *format)
 	}
 	return withApp(ctx, func(a *app.App) error {
 		os, err := a.Why(ctx, target, roles)
@@ -432,11 +435,11 @@ func cmdBlame(ctx context.Context, args []string) error {
 
 func cmdRange(ctx context.Context, args []string) error {
 	fs := flags("range")
-	repo := fs.String("repo", ".", "`Thư mục` của repo git")
+	repo := fs.String("repo", ".", i18n.T("`Thư mục` của repo git", "The git repo `folder`"))
 	fs.alias("C", "repo")
-	format := fs.String("format", "", "`Kiểu` xem: outline, prose hoặc full; bỏ trống là outline, có --role thì là prose")
+	format := fs.String("format", "", i18n.T("`Kiểu` xem: outline, prose hoặc full; bỏ trống là outline, có --role thì là prose", "View `format`: outline, prose or full; defaults to outline, or prose with --role"))
 	role := roleFlag(fs, ", tool")
-	width := fs.Int("width", 0, "Cắt mỗi tin ở số `ký tự` này, với prose và full")
+	width := fs.Int("width", 0, i18n.T("Cắt mỗi tin ở số `ký tự` này, với prose và full", "Cut each message at this many `characters`, with prose and full"))
 	fs.alias("w", "width")
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
@@ -444,7 +447,7 @@ func cmdRange(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) == 0 || len(pos) > 2 {
-		return badUsage(fs.name, "cần 2 commit, ví dụ v0.1.0..v0.2.0")
+		return badUsage(fs.name, "cần 2 commit, ví dụ v0.1.0..v0.2.0", "two commits are needed, for example v0.1.0..v0.2.0")
 	}
 	roles, err := splitRoles(fs, *role, app.AllRoles)
 	if err != nil {
@@ -458,7 +461,7 @@ func cmdRange(ctx context.Context, args []string) error {
 			*format = "prose"
 		}
 	default:
-		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", *format)
+		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", "no format %q, use one of: outline, prose, full", *format)
 	}
 	return withApp(ctx, func(a *app.App) error {
 		v, err := a.Range(ctx, *repo, strings.Join(pos, ".."), *format, roles)
@@ -480,7 +483,7 @@ func cmdSQL(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	q, err := one(fs, pos, "câu SQL")
+	q, err := one(fs, pos, i18n.T("câu SQL", "SQL query"))
 	if err != nil {
 		return err
 	}
@@ -506,7 +509,7 @@ func cmdSQL(ctx context.Context, args []string) error {
 			cells := make([]string, len(r))
 			for i, v := range r {
 				if b, ok := v.([]byte); ok {
-					v = fmt.Sprintf("<%d byte>", len(b))
+					v = fmt.Sprintf(i18n.T("<%d byte>", "<%d bytes>"), len(b))
 				}
 				cells[i] = textx.Short(fmt.Sprint(v), 120)
 			}

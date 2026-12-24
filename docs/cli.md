@@ -39,6 +39,7 @@ Cài đặt và vận hành:
   install     Kết nối với Claude, Codex, agy và chạy nền
   uninstall   Gỡ kết nối và tiến trình nền, giữ dữ liệu
   update      Kiểm tra hoặc cài bản mới từ GitHub
+  lang        Xem hoặc đổi ngôn ngữ của kyuc
   model       Tải model embedding
   serve       Chạy tiến trình nền ở cửa sổ này
   mcp         Chạy MCP server qua stdio cho agent
@@ -593,6 +594,26 @@ Cờ:
   -h, --help   In hướng dẫn này
 
 Tải bản mới nhất, kiểm sha256, thay binary, cài lại hướng dẫn cho các agent đã kết nối rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.
+```
+
+### kyuc lang
+
+```text
+Xem hoặc đổi ngôn ngữ của kyuc
+
+Cách dùng: kyuc lang [CỜ] [vi|en]
+
+Tham số:
+  [vi|en]  Bỏ trống thì in ngôn ngữ đang dùng
+
+Cờ:
+  -h, --help  In hướng dẫn này
+
+Chưa chọn thì theo ngôn ngữ của máy (LANG): tiếng Việt hoặc tiếng Anh. KYUC_LANG=en đổi cho riêng một lệnh. Trang web có nút đổi riêng ở thanh bên. Đổi xong chạy kyuc install để hướng dẫn cho agent cũng đổi theo.
+
+Ví dụ:
+  kyuc lang vi
+  KYUC_LANG=en kyuc --help
 ```
 
 ### kyuc model

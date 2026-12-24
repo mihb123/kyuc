@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mihb123/kyuc/internal/config"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/redact"
 	"github.com/mihb123/kyuc/internal/source"
 	"github.com/mihb123/kyuc/internal/store"
@@ -66,7 +67,7 @@ func (g *Ingester) Run(ctx context.Context) (Stats, error) {
 				return total, ctx.Err()
 			}
 			if err != nil {
-				slog.Warn("nạp log lỗi", "file", f.Path, "err", err)
+				slog.Warn(i18n.T("nạp log lỗi", "reading log failed"), "file", f.Path, "err", err)
 				errs = append(errs, err)
 				continue
 			}

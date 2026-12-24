@@ -2,7 +2,6 @@ package mcpsrv
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -12,6 +11,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/mihb123/kyuc/internal/app"
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 type Central struct {
@@ -35,12 +35,12 @@ func (c *Central) call(ctx context.Context, tool string, in any) (*mcp.CallToolR
 	if err != nil {
 		_ = r.SetReadDeadline(time.Now().Add(time.Second))
 		why, _ := io.ReadAll(r)
-		return nil, nil, fmt.Errorf("server trung tâm: %w: %s", err, strings.TrimSpace(string(why)))
+		return nil, nil, i18n.Errorf("server trung tâm: %w: %s", "central server: %w: %s", err, strings.TrimSpace(string(why)))
 	}
 	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: in})
 	_ = cs.Close()
 	if err != nil {
-		return nil, nil, fmt.Errorf("server trung tâm: %w", err)
+		return nil, nil, i18n.Errorf("server trung tâm: %w", "central server: %w", err)
 	}
 	return res, nil, nil
 }

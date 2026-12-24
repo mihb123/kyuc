@@ -18,6 +18,7 @@ import (
 
 	"github.com/mihb123/kyuc/internal/config"
 	"github.com/mihb123/kyuc/internal/embed"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/ingest"
 	"github.com/mihb123/kyuc/internal/store"
 )
@@ -40,7 +41,7 @@ func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ing
 	}
 	defer lock.Close()
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return errors.New("kyuc serve đang chạy rồi")
+		return i18n.Errorf("kyuc serve đang chạy rồi", "kyuc serve is already running")
 	}
 	if err := os.MkdirAll(filepath.Join(config.DataDir(), "log"), 0o700); err != nil {
 		return err
@@ -80,7 +81,7 @@ func (s *server) sync(ctx context.Context) (ingest.Stats, error) {
 	defer s.mu.Unlock()
 	st, err := s.in.Run(ctx)
 	if st.Messages > 0 {
-		slog.Info("nạp", "file", st.Files, "tin", st.Messages, "phiên con", st.Linked)
+		slog.Info(i18n.T("nạp", "loaded"), "files", st.Files, "messages", st.Messages, "children", st.Linked)
 		select {
 		case s.wake <- struct{}{}:
 		default:
@@ -95,12 +96,12 @@ func (s *server) scanLoop(ctx context.Context) {
 	var pruned time.Time
 	for {
 		if _, err := s.sync(ctx); err != nil && ctx.Err() == nil {
-			slog.Error("nạp log", "err", err)
+			slog.Error(i18n.T("nạp log", "reading logs failed"), "err", err)
 		}
 		if s.cfg.KeepDays > 0 && time.Since(pruned) > 24*time.Hour {
 			pruned = time.Now()
 			if err := s.st.Prune(ctx, pruned.AddDate(0, 0, -s.cfg.KeepDays).UnixMilli()); err != nil {
-				slog.Error("xoá phiên quá hạn", "err", err)
+				slog.Error(i18n.T("xoá phiên quá hạn", "deleting expired sessions failed"), "err", err)
 			}
 		}
 		select {
@@ -115,17 +116,17 @@ func (s *server) embedLoop(ctx context.Context) {
 	retry := time.NewTicker(time.Minute)
 	defer retry.Stop()
 	if err := s.st.UseModel(ctx, embed.Model); err != nil {
-		slog.Error("đổi model", "err", err)
+		slog.Error(i18n.T("đổi model", "switching model failed"), "err", err)
 		return
 	}
 	for {
 		if done, err := s.st.LearnAccents(ctx); err != nil && ctx.Err() == nil {
-			slog.Warn("học dấu", "err", err)
+			slog.Warn(i18n.T("học dấu", "learning accents failed"), "err", err)
 		} else if done {
-			slog.Info("đã học lại thống kê dấu")
+			slog.Info(i18n.T("đã học lại thống kê dấu", "relearned accent statistics"))
 		}
 		if err := s.embedPending(ctx); err != nil && ctx.Err() == nil {
-			slog.Warn("tạo vector", "err", err)
+			slog.Warn(i18n.T("tạo vector", "creating vectors failed"), "err", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -168,7 +169,7 @@ func (s *server) handleSync(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) handleEmbed(w http.ResponseWriter, r *http.Request) {
 	if !s.cfg.EmbeddingOn() {
-		http.Error(w, "embedding đang tắt trong config", http.StatusServiceUnavailable)
+		http.Error(w, i18n.T("embedding đang tắt trong config", "embedding is off in the config"), http.StatusServiceUnavailable)
 		return
 	}
 	q, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
@@ -217,7 +218,7 @@ func (c *Client) post(ctx context.Context, path string, body []byte) ([]byte, er
 	return b, nil
 }
 
-var ErrDown = errors.New("kyuc serve chưa chạy (systemctl --user start kyuc)")
+var ErrDown = i18n.Errorf("kyuc serve chưa chạy (systemctl --user start kyuc)", "kyuc serve is not running (systemctl --user start kyuc)")
 
 func (c *Client) Sync(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

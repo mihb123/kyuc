@@ -1,13 +1,15 @@
 package config
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 type Config struct {
@@ -19,6 +21,7 @@ type Config struct {
 	Threads     int      `json:"threads,omitempty"`
 	AskCommand  []string `json:"ask_command,omitempty"`
 	Central     string   `json:"central,omitempty"`
+	Lang        string   `json:"lang,omitempty"`
 }
 
 func DataDir() string {
@@ -55,7 +58,7 @@ func Load() (Config, error) {
 	}
 	if len(b) > 0 {
 		if err := json.Unmarshal(b, &c); err != nil {
-			return c, fmt.Errorf("đọc %s: %w", File(), err)
+			return c, i18n.Errorf("đọc %s: %w", "read %s: %w", File(), err)
 		}
 	}
 	if c.Host == "" {
@@ -70,7 +73,24 @@ func Load() (Config, error) {
 	return c, os.MkdirAll(filepath.Join(DataDir(), "run"), 0o700)
 }
 
-func SetCentral(host string) error {
+func Lang() i18n.Lang {
+	if l, ok := i18n.Parse(os.Getenv("KYUC_LANG")); ok {
+		return l
+	}
+	var c Config
+	if b, err := os.ReadFile(File()); err == nil && json.Unmarshal(b, &c) == nil {
+		if l, ok := i18n.Parse(c.Lang); ok {
+			return l
+		}
+	}
+	return i18n.FromLocale(cmp.Or(os.Getenv("LC_ALL"), os.Getenv("LC_MESSAGES"), os.Getenv("LANG")))
+}
+
+func SetCentral(host string) error { return set("central", host) }
+
+func SetLang(l i18n.Lang) error { return set("lang", string(l)) }
+
+func set(key, value string) error {
 	raw := map[string]json.RawMessage{}
 	b, err := os.ReadFile(File())
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -78,12 +98,12 @@ func SetCentral(host string) error {
 	}
 	if len(b) > 0 {
 		if err := json.Unmarshal(b, &raw); err != nil {
-			return fmt.Errorf("đọc %s: %w", File(), err)
+			return i18n.Errorf("đọc %s: %w", "read %s: %w", File(), err)
 		}
 	}
-	delete(raw, "central")
-	if host != "" {
-		if raw["central"], err = json.Marshal(host); err != nil {
+	delete(raw, key)
+	if value != "" {
+		if raw[key], err = json.Marshal(value); err != nil {
 			return err
 		}
 	}

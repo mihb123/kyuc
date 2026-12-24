@@ -6,10 +6,11 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 type ProjectPath struct {
@@ -45,7 +46,7 @@ func ensurePath(ctx context.Context, tx *sql.Tx, host, path, remote string) erro
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	name := "(không rõ thư mục)"
+	name := i18n.T("(không rõ thư mục)", "(unknown folder)")
 	if path != "" {
 		name = filepath.Base(path)
 	}
@@ -114,9 +115,9 @@ func (s *Store) Project(ctx context.Context, host, ref string) (Project, error) 
 				}
 			}
 		}
-		return Project{}, fmt.Errorf("dự án %q: %w", ref, ErrNotFound)
+		return Project{}, i18n.Errorf("dự án %q: %w", "project %q: %w", ref, ErrNotFound)
 	}
-	return Project{}, fmt.Errorf("có %d dự án tên %q, hãy dùng host:/đường/dẫn hoặc uid (xem kyuc project)", len(named), ref)
+	return Project{}, i18n.Errorf("có %d dự án tên %q, hãy dùng host:/đường/dẫn hoặc uid (xem kyuc project)", "%d projects are named %q, use host:/path or the uid (see kyuc project)", len(named), ref)
 }
 
 func (s *Store) MergeProjects(ctx context.Context, target Project, sources []Project) error {
@@ -204,7 +205,7 @@ func (s *Store) SplitPath(ctx context.Context, host, path string) error {
 			return err
 		}
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
-			return errors.Join(err, fmt.Errorf("%s:%s không nằm trong dự án gộp nào", host, path))
+			return errors.Join(err, i18n.Errorf("%s:%s không nằm trong dự án gộp nào", "%s:%s is not part of a merged project", host, path))
 		}
 		return nil
 	})

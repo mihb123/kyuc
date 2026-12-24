@@ -1,6 +1,7 @@
 import { ChevronRightIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Outlet, useNavigationType, useSearchParams } from 'react-router'
+import { LangPicker } from '@/app/lang-picker'
 import { PAGES } from '@/app/nav'
 import { Palette } from '@/app/palette'
 import { ProjectPicker } from '@/app/project-picker'
@@ -11,6 +12,7 @@ import {
 } from '@/components/ui/sidebar'
 import { useApi } from '@/hooks/use-api'
 import { useProjectName } from '@/hooks/use-project-name'
+import { t } from '@/lib/i18n'
 import { useLinks, usePath } from '@/lib/links'
 import { read, write } from '@/lib/storage'
 import { cn } from '@/lib/utils'
@@ -50,7 +52,7 @@ function Recent({ close }: { close: () => void }) {
   if (!data?.items.length) return null
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-      <SidebarGroupLabel className="h-7 text-muted-foreground">Phiên gần đây</SidebarGroupLabel>
+      <SidebarGroupLabel className="h-7 text-muted-foreground">{t.recentSessions}</SidebarGroupLabel>
       <SidebarMenu className="gap-px">
         {data.items.map((s) => (
           <SidebarMenuItem key={s.UID}>
@@ -86,6 +88,7 @@ function Side() {
         <Recent close={close} />
       </SidebarContent>
       <SidebarFooter>
+        <LangPicker compact={compact} />
         <ThemePicker compact={compact} />
       </SidebarFooter>
     </Sidebar>
@@ -98,9 +101,9 @@ function Crumbs() {
   const name = useProjectName()
   const page = PAGES.find((p) => p.path === path || p.also === path)
   return (
-    <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1 text-[0.8125rem] max-sm:text-sm">
+    <nav aria-label={t.shell.location} className="flex min-w-0 items-center gap-1 text-[0.8125rem] max-sm:text-sm">
       <Link to={links.to('/')} className="truncate py-2 text-muted-foreground hover:text-foreground">
-        {name || (links.project ? '…' : 'Mọi dự án')}
+        {name || (links.project ? '…' : t.allProjects)}
       </Link>
       {page && page.path !== '/' && (
         <>
@@ -137,7 +140,7 @@ export function Shell() {
       <Side />
       <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:h-12 sm:px-4">
-          <SidebarTrigger aria-label="Đóng mở thanh bên" className="shrink-0 pointer-coarse:size-10" />
+          <SidebarTrigger aria-label={t.shell.toggleSidebar} className="shrink-0 pointer-coarse:size-10" />
           <Crumbs />
           <div className="ml-auto">
             <Palette />

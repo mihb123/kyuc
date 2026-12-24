@@ -39,7 +39,7 @@ func TestMeaning(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return rs, note
+		return rs, note.String()
 	}
 	if _, note := ask("khach doi dia chi"); note == "" {
 		t.Error("chưa đủ vector mà không báo")

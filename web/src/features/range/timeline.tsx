@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipPopup, TooltipTrigger } from '@/components/ui/tooltip'
 import { buildScale, moments, type Scale } from '@/features/range/scale'
 import type { RangeSession, RangeView } from '@/lib/api-types'
-import { clock, count, day, duration, short, time } from '@/lib/format'
+import { clock, count, day, dayShort, duration, short, time } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { useLinks } from '@/lib/links'
 import { cn } from '@/lib/utils'
 
@@ -53,7 +54,7 @@ function SessionLane({ entry, scale }: { entry: RangeSession; scale: Scale }) {
         trigger={
           <Link
             to={open}
-            aria-label={`Mở phiên ${title}`}
+            aria-label={t.range.openSession(title)}
             className={cn('absolute top-2 h-4 min-w-2 rounded-sm border outline-none focus-visible:ring-2 focus-visible:ring-ring', agentBar(s.Agent))}
             style={{ left: `min(${left}%, calc(100% - 0.5rem))`, width: `${width}%` }}
           />
@@ -64,7 +65,7 @@ function SessionLane({ entry, scale }: { entry: RangeSession; scale: Scale }) {
           {agentName(s.Agent)}, {s.Project}
         </span>
         <span>
-          {time(entry.first_at)} đến {time(entry.last_at)} ({duration(entry.last_at - entry.first_at)})
+          {time(entry.first_at)} {t.to} {time(entry.last_at)} ({duration(entry.last_at - entry.first_at)})
         </span>
       </Hint>
       {entry.messages
@@ -75,13 +76,13 @@ function SessionLane({ entry, scale }: { entry: RangeSession; scale: Scale }) {
             trigger={
               <Link
                 to={links.session(s.UID, m.N)}
-                aria-label={`Yêu cầu lúc ${time(m.TS)}`}
+                aria-label={t.range.askedAt(time(m.TS))}
                 className={cn('absolute top-1 h-6 w-1.5 -translate-x-1/2 rounded-full ring-2 ring-card outline-none focus-visible:ring-ring', agentFill(s.Agent))}
                 style={{ left: `${scale.at(m.TS)}%` }}
               />
             }
           >
-            <strong className="font-medium">Yêu cầu lúc {time(m.TS)}</strong>
+            <strong className="font-medium">{t.range.askedAt(time(m.TS))}</strong>
             <span>{short(m.Text, 240)}</span>
           </Hint>
         ))}
@@ -103,13 +104,13 @@ export function Timeline({ view }: { view: RangeView }) {
   const decisions = view.decisions ?? []
   return (
     <Panel
-      title="Trục thời gian"
+      title={t.range.timeline}
       flush
-      description="Thanh ngang là phiên chat, vạch đậm là yêu cầu. Phiên lấy theo thời gian nên có thể có phiên không liên quan."
-      action={canFold && <Toggle label="Thu gọn lúc nghỉ" checked={fold} onChange={setFold} />}
+      description={t.range.timelineAbout}
+      action={canFold && <Toggle label={t.range.fold} checked={fold} onChange={setFold} />}
     >
       <ol className="flex flex-col">
-        <Lane label={<span className="text-muted-foreground text-xs">{canFold && fold ? 'Khoảng nghỉ đã thu gọn' : 'Đúng tỉ lệ thời gian'}</span>}>
+        <Lane label={<span className="text-muted-foreground text-xs">{canFold && fold ? t.range.folded : t.range.exact}</span>}>
           {scale.ticks.map((tick, i) => (
             <span
               key={tick.left}
@@ -120,11 +121,11 @@ export function Timeline({ view }: { view: RangeView }) {
               )}
               style={{ left: `${tick.left}%` }}
             >
-              {sameDay ? clock(tick.ms) : `${day(tick.ms).slice(0, 5)} ${clock(tick.ms)}`}
+              {sameDay ? clock(tick.ms) : `${dayShort(tick.ms)} ${clock(tick.ms)}`}
             </span>
           ))}
         </Lane>
-        <Lane label={<span className="font-medium text-sm">Commit</span>}>
+        <Lane label={<span className="font-medium text-sm">{t.commits}</span>}>
           {view.commits.map((c) => (
             <Hint
               key={c.hash}
@@ -145,14 +146,14 @@ export function Timeline({ view }: { view: RangeView }) {
           ))}
         </Lane>
         {decisions.length > 0 && (
-          <Lane label={<span className="font-medium text-sm">Quyết định</span>}>
+          <Lane label={<span className="font-medium text-sm">{t.decisions}</span>}>
             {decisions.map((d) => (
               <Hint
                 key={d.UID}
                 trigger={
                   <button
                     type="button"
-                    aria-label={`Quyết định ${d.Title}`}
+                    aria-label={t.range.decision(d.Title)}
                     className="absolute top-2.5 size-3 -translate-x-1/2 rotate-45 rounded-[2px] bg-warning ring-2 ring-card outline-none focus-visible:ring-ring"
                     style={{ left: `${scale.at(d.CreatedAt)}%` }}
                   />
@@ -172,7 +173,7 @@ export function Timeline({ view }: { view: RangeView }) {
       {lanes.length < view.sessions.length && (
         <div className="border-t p-2 text-center">
           <Button variant="ghost" size="sm" onClick={() => setAll(true)}>
-            Hiện thêm {count(view.sessions.length - lanes.length)} phiên
+            {t.range.moreSessions(count(view.sessions.length - lanes.length))}
           </Button>
         </div>
       )}

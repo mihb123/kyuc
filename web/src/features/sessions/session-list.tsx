@@ -3,7 +3,8 @@ import { Link } from 'react-router'
 import { AgentMark } from '@/components/shared/agent'
 import { DayRule } from '@/components/shared/page'
 import type { Session } from '@/lib/api-types'
-import { clock, count, groupByDay, when } from '@/lib/format'
+import { clock, count, counted, groupByDay, when } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { useLinks } from '@/lib/links'
 import { cn } from '@/lib/utils'
 
@@ -23,7 +24,7 @@ const SessionRow = memo(function SessionRow({ session: s, grouped }: { session: 
         </Link>
         <span className="flex shrink-0 gap-3 text-[0.8125rem] text-muted-foreground tabular-nums">
           {showProject && <span className="max-w-40 truncate">{s.Project}</span>}
-          <span className="sm:w-16 sm:text-right">{count(s.Messages)} tin</span>
+          <span className="sm:w-24 sm:text-right">{counted(t.messageCount, s.Messages)}</span>
         </span>
       </div>
       <time dateTime={new Date(s.UpdatedAt).toISOString()} className={cn('min-w-10 shrink-0 text-right text-muted-foreground text-xs leading-6 tabular-nums', !grouped && 'sm:w-24')}>

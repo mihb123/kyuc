@@ -1,6 +1,7 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"embed"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mihb123/kyuc/internal/app"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
@@ -129,11 +131,11 @@ func pages(files fs.FS) http.Handler {
 		} else if _, err := fs.Stat(files, path); err != nil || path == "" {
 			index, err := fs.ReadFile(files, "index.html")
 			if err != nil {
-				http.Error(w, "bản này chưa có giao diện, chạy make web rồi build lại", http.StatusNotImplemented)
+				http.Error(w, i18n.T("bản này chưa có giao diện, chạy make web rồi build lại", "this build has no web page, run make web and build again"), http.StatusNotImplemented)
 				return
 			}
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			_, _ = w.Write(index)
+			_, _ = w.Write(bytes.Replace(index, []byte(`<html lang="vi">`), []byte(`<html lang="`+string(i18n.Current())+`">`), 1))
 			return
 		}
 		server.ServeHTTP(w, r)
@@ -149,7 +151,7 @@ func guard(next http.Handler, host, token string) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
 		if !trusted(r.Host, host) {
-			http.Error(w, "tên miền không được phép", http.StatusForbidden)
+			http.Error(w, i18n.T("tên miền không được phép", "host name not allowed"), http.StatusForbidden)
 			return
 		}
 		if t := r.URL.Query().Get("t"); r.URL.Path == "/" && same(t) {
@@ -158,7 +160,7 @@ func guard(next http.Handler, host, token string) http.Handler {
 			return
 		}
 		if c, err := r.Cookie("kyuc"); err != nil || !same(c.Value) {
-			http.Error(w, "Hãy mở bằng link có khoá mà lệnh kyuc web in ra.", http.StatusUnauthorized)
+			http.Error(w, i18n.T("Hãy mở bằng link có khoá mà lệnh kyuc web in ra.", "Open the link with the key that kyuc web printed."), http.StatusUnauthorized)
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -185,9 +187,9 @@ func reply(w http.ResponseWriter, r *http.Request, v any, err error) {
 			code = http.StatusNotFound
 		}
 		w.WriteHeader(code)
-		v = map[string]string{"error": err.Error()}
+		v = map[string]string{"error": i18n.ErrorIn(err, language(r.URL.Query()))}
 	}
 	if err := json.NewEncoder(w).Encode(v); err != nil {
-		slog.Warn("trả lời web lỗi", "err", err)
+		slog.Warn(i18n.T("trả lời web lỗi", "web reply failed"), "err", err)
 	}
 }

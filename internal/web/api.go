@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mihb123/kyuc/internal/app"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
@@ -113,7 +114,7 @@ func routes(a *app.App) map[string]endpoint {
 					rs[i].Title = titles[uid]
 				}
 			}
-			return searchPage{Results: rs, Note: note}, err
+			return searchPage{Results: rs, Note: note.In(language(q))}, err
 		}),
 		"decisions": get(func(ctx context.Context, q url.Values) ([]store.Decision, error) {
 			return a.Store.Decisions(ctx, q.Get("project"), true, -1)
@@ -205,6 +206,13 @@ func name(ctx context.Context, a *app.App, sessions []store.Session) error {
 		}
 	}
 	return err
+}
+
+func language(q url.Values) i18n.Lang {
+	if l, ok := i18n.Parse(q.Get("lang")); ok {
+		return l
+	}
+	return i18n.Current()
 }
 
 func scope(q url.Values) app.Scope {

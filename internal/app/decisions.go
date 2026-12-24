@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"regexp"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
@@ -57,7 +57,7 @@ func DecisionSourcesText(ds []DecisionSource, width int) string {
 		before := b.Len()
 		d.Source.words(&b, width)
 		if b.Len() == before {
-			fmt.Fprintf(&b, "  Không tìm thấy lời nào khớp bộ lọc trong đoạn chat gốc.\n")
+			b.WriteString(i18n.T("  Không tìm thấy lời nào khớp bộ lọc trong đoạn chat gốc.\n", "  Nothing in the source chat matches the filter.\n"))
 		}
 	}
 	return b.String()

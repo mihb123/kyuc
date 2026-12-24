@@ -8,6 +8,7 @@ import { RefLink } from '@/components/shared/ref-link'
 import { Subject } from '@/components/shared/subject'
 import type { Decision, Message, RangeCommit, RangeView, Session } from '@/lib/api-types'
 import { clock, count, dayLabel, groupByDay, short } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { useLinks } from '@/lib/links'
 
 type Event =
@@ -34,7 +35,7 @@ function Ask({ message: m, session: s }: { message: Message; session: Session })
         {short(m.Text, 400)}
       </Link>
       <span className="text-[0.8125rem] text-muted-foreground">
-        {m.Role === 'user' ? 'Bạn nói với' : 'Agent khác giao cho'} {agentName(s.Agent)}, phiên “{short(s.Title || s.UID, 60)}”
+        {(m.Role === 'user' ? t.range.youAsked : t.range.agentAsked)(agentName(s.Agent), short(s.Title || s.UID, 60))}
       </span>
     </>
   )
@@ -50,7 +51,7 @@ function Made({ commit: c }: { commit: RangeCommit }) {
       <span className="flex flex-wrap items-baseline gap-x-3 text-[0.8125rem] text-muted-foreground">
         <code className="text-xs">{c.hash}</code>
         <span>{c.author}</span>
-        {c.ref ? <RefLink to={c.ref}>{c.guess ? 'Đoạn chat đã commit (đoán theo giờ)' : 'Đoạn chat đã commit'}</RefLink> : <span>Không có agent nào chạy lệnh commit này</span>}
+        {c.ref ? <RefLink to={c.ref}>{c.guess ? t.range.chatGuess : t.range.chat}</RefLink> : <span>{t.range.noAgent}</span>}
       </span>
     </>
   )
@@ -71,9 +72,9 @@ function look(event: Event): { mark: ReactNode; body: ReactNode } {
     case 'decision':
       return {
         mark: (
-          <span title="Quyết định" className={`${node} bg-warning/20 text-warning-foreground`}>
+          <span title={t.oneDecision} className={`${node} bg-warning/20 text-warning-foreground`}>
             <GavelIcon aria-hidden />
-            <span className="sr-only">Quyết định</span>
+            <span className="sr-only">{t.oneDecision}</span>
           </span>
         ),
         body: <DecisionItem decision={event.decision} inFeed />,
@@ -87,8 +88,8 @@ export function Feed({ view }: { view: RangeView }) {
   const days = useMemo(() => groupByDay(events(view), (e) => e.at), [view])
   const total = days.reduce((sum, d) => sum + d.items.length, 0)
   return (
-    <Panel title="Diễn biến" count={count(total)} flush>
-      {total === 0 && <p className="p-4 text-muted-foreground text-sm">Không có commit, yêu cầu hay quyết định nào trong khoảng này.</p>}
+    <Panel title={t.range.story} count={count(total)} flush>
+      {total === 0 && <p className="p-4 text-muted-foreground text-sm">{t.range.noEvents}</p>}
       {days.map((d) => (
         <section key={d.key} className="not-first:mt-1.5 not-first:border-t">
           <h3 className="px-2.5 pt-3 font-medium text-muted-foreground text-xs">{dayLabel(d.items[0]?.at ?? 0)}</h3>
