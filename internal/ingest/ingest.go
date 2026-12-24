@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +43,16 @@ func New(st *store.Store, cfg config.Config, home string) (*Ingester, error) {
 	return &Ingester{st: st, cfg: cfg, red: red, parsers: source.All(home), roots: NewRoots()}, nil
 }
 
+func (g *Ingester) repos(ctx context.Context) source.Git {
+	return source.Git{Host: g.cfg.Host, Roots: func() []string {
+		l, err := g.st.Roots(ctx, g.cfg.Host)
+		if err != nil {
+			slog.Warn(i18n.T("đọc danh sách dự án", "listing projects failed"), "err", err)
+		}
+		return slices.DeleteFunc(l, g.cfg.Ignored)
+	}}
+}
+
 func (g *Ingester) Run(ctx context.Context) (Stats, error) {
 	var total Stats
 	known, err := g.st.Files(ctx)
@@ -53,7 +64,7 @@ func (g *Ingester) Run(ctx context.Context) (Stats, error) {
 		return total, err
 	}
 	var errs []error
-	for _, p := range g.parsers {
+	for _, p := range append(slices.Clone(g.parsers), g.repos(ctx)) {
 		for _, f := range p.Files() {
 			old, seen := known[f.Path]
 			if seen && old.Size == f.Size && old.MTime == f.MTime {

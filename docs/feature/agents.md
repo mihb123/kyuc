@@ -8,7 +8,7 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 
 `kyuc install` (chạy lại được nhiều lần):
 
-1. Tải model embedding, kiểm sha256. Bỏ qua: `--no-model`.
+1. Tải model embedding và Meilisearch, kiểm sha256. Bỏ qua: `--no-model`.
 2. Đăng ký MCP `kyuc` cho Claude, Codex, agy và gỡ MCP `kyuc-central` của v0.10.0.
 3. Thêm mục giữa `KYUC_START` và `KYUC_END` vào `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`.
 4. Ghi hướng dẫn sử dụng [SKILL.md](../../internal/setup/SKILL.md) thành skill `kyuc` ở `~/.claude/skills`, `~/.codex/skills` (không có thì `~/.agents/skills`), `~/.gemini/config/skills`. Các thư mục cùng trỏ về một chỗ thì chỉ ghi một lần. Bước 3, 4 viết bằng [ngôn ngữ đang chọn](i18n.md).
@@ -18,13 +18,14 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 
 | Công cụ MCP | Việc |
 |---|---|
-| `kyuc_search` | Tìm, nhận mọi bộ lọc của CLI |
+| `kyuc_search` | Tìm theo ý và từ khoá, nhận mọi bộ lọc của CLI |
+| `kyuc_find` | [Tìm nhanh theo từ khoá](search.md#tìm-nhanh-bằng-meilisearch), cùng tham số với `kyuc_search` |
 | `kyuc_show` | Mở đoạn chat, hoặc đọc trọn một phiên theo trang 25.000 ký tự |
 | `kyuc_decide`, `kyuc_decisions` | Ghi, liệt kê quyết định |
 | `kyuc_blame` | Dòng code do yêu cầu và quyết định nào sinh ra |
 | `kyuc_range` | Mọi thứ giữa 2 commit |
 | `kyuc_push` | Đẩy lên server trung tâm; chỉ có khi đã đăng nhập |
-| `local: true` ở `kyuc_search`, `kyuc_show`, `kyuc_decisions` | Chỉ đọc máy này, bỏ qua [server trung tâm](server.md) |
+| `local: true` ở `kyuc_search`, `kyuc_find`, `kyuc_show`, `kyuc_decisions` | Chỉ đọc máy này, bỏ qua [server trung tâm](server.md) |
 
 ## Tiếp tục một phiên
 

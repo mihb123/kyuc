@@ -15,7 +15,7 @@ Hỗ trợ Linux amd64, arm64. Cập nhật bằng `kyuc update`. Đổi ngôn n
 ## Tính năng
 
 - **Tự lưu** chat của mọi agent, kể cả lịch sử cũ, che secret trước khi ghi. [ingest](docs/feature/ingest.md)
-- **Tìm kiếm** theo từ khoá và ngữ nghĩa, hợp với tiếng Việt, có bộ lọc trong câu tìm. [search](docs/feature/search.md)
+- **Tìm kiếm** chat, commit và quyết định theo từ khoá và ngữ nghĩa, ưu tiên lời bạn; `kyuc find` tìm nhanh bằng Meilisearch; hợp với tiếng Việt, có bộ lọc trong câu tìm. [search](docs/feature/search.md)
 - **Quyết định và blame:** ghi điều đã chốt; từ một dòng code xem lại bạn đã yêu cầu gì, agent đã quyết định gì. [decisions-blame](docs/feature/decisions-blame.md)
 - **Giữa 2 commit:** một lệnh ra commit, file, quyết định, yêu cầu và phiên chat trong khoảng đó. [range](docs/feature/range.md)
 - **Tiếp tục phiên cũ:** nói "tiếp tục session <id>", agent tự đọc trọn phiên đó, của agent nào cũng được. [agents](docs/feature/agents.md#tiếp-tục-một-phiên)

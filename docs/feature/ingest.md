@@ -10,6 +10,7 @@ Lưu mọi phiên chat, kể cả phiên cũ, không cần agent làm gì thêm.
 |---|---|
 | Claude Code | `~/.claude/projects/**/*.jsonl` |
 | Codex | `~/.codex/sessions`, `~/.codex/archived_sessions` |
+| Commit | `git log` của mọi repo có trong kyuc trên máy này: mọi nhánh local, trừ merge commit, tối đa 5.000 commit mới nhất |
 | agy | `~/.gemini/{antigravity-cli,antigravity,antigravity-ide}/brain/*/.system_generated/logs/` |
 
 ## Code map
@@ -29,6 +30,8 @@ Lưu mọi phiên chat, kể cả phiên cũ, không cần agent làm gì thêm.
 5. Có tin mới thì nối phiên con trong 6 giờ gần nhất.
 
 `search`, `show`, `sessions`, `tree`, `blame` tự nạp tin mới trước khi trả lời.
+
+Commit của mỗi repo nằm trong một phiên riêng `git:<tên>-<mã>`, tin có `role=commit`, hash ở `output`; chỉ chạy `git log` khi nhánh thay đổi. Phiên này được đẩy, đồng bộ như phiên chat, nhưng không hiện trong `sessions`, `range`, số liệu, và `prune` không xoá. Commit rebase giữ một bản, theo hash mới nhất.
 
 ## Che secret
 

@@ -65,7 +65,7 @@ func queryFlags(fs *flagSet) (*app.Scope, *string) {
 	s := scopeFlags(fs)
 	fs.StringVar(&s.File, "file", "", i18n.T("Chỉ phiên từng sửa `file` này", "Only sessions that edited this `file`"))
 	fs.StringVar(&s.Session, "session", "", i18n.T("Chỉ trong `phiên` này", "Only in this `session`"))
-	return s, roleFlag(fs, i18n.T(", tool; bỏ trống là mọi loại trừ tool", ", tool; defaults to everything except tool"))
+	return s, roleFlag(fs, i18n.T(", commit, tool; bỏ trống là mọi loại trừ tool", ", commit, tool; defaults to everything except tool"))
 }
 
 func roleFlag(fs *flagSet, more string) *string {
@@ -91,7 +91,17 @@ func withRoles(s *app.Scope, roles string) app.Scope {
 }
 
 func cmdSearch(ctx context.Context, args []string) error {
-	fs := flags("search")
+	return lookup(ctx, "search", args, (*app.App).Search)
+}
+
+func cmdFind(ctx context.Context, args []string) error {
+	return lookup(ctx, "find", args, (*app.App).Find)
+}
+
+type searcher func(a *app.App, ctx context.Context, q string, s app.Scope, limit int) ([]app.SearchResult, i18n.Text, error)
+
+func lookup(ctx context.Context, name string, args []string, run searcher) error {
+	fs := flags(name)
 	s, roles := queryFlags(fs)
 	n := limitFlag(fs, 10, i18n.T("Tối đa `n` kết quả, nhiều nhất 100", "At most `n` results, up to 100"))
 	local := localFlag(fs)
@@ -105,7 +115,7 @@ func cmdSearch(ctx context.Context, args []string) error {
 		return err
 	}
 	return withData(ctx, *local, func(a *app.App) error {
-		rs, note, err := a.Search(ctx, q, withRoles(s, *roles), *n)
+		rs, note, err := run(a, ctx, q, withRoles(s, *roles), *n)
 		if err != nil {
 			return err
 		}

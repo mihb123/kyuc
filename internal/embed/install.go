@@ -4,16 +4,14 @@ import (
 	"archive/tar"
 	"compress/gzip"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"io"
-	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/fetch"
 	"github.com/mihb123/kyuc/internal/i18n"
 )
 
@@ -65,7 +63,7 @@ func Install(ctx context.Context, dir string, progress func(string)) error {
 	if _, err := os.Stat(serverPath(dir)); err != nil {
 		progress(i18n.T("tải llama.cpp ", "downloading llama.cpp ") + llamaTag + " (" + build.size + ")")
 		tgz := filepath.Join(dir, "llama.tar.gz")
-		if err := download(ctx, llamaURL+build.arch+".tar.gz", build.sum, tgz); err != nil {
+		if err := fetch.File(ctx, llamaURL+build.arch+".tar.gz", build.sum, tgz); err != nil {
 			return err
 		}
 		defer os.Remove(tgz)
@@ -75,7 +73,7 @@ func Install(ctx context.Context, dir string, progress func(string)) error {
 	}
 	if _, err := os.Stat(modelPath(dir)); err != nil {
 		progress(i18n.T("tải model Bekko a25m (137 MB)", "downloading the Bekko a25m model (137 MB)"))
-		if err := download(ctx, modelURL, modelSum, modelPath(dir)); err != nil {
+		if err := fetch.File(ctx, modelURL, modelSum, modelPath(dir)); err != nil {
 			return err
 		}
 	}
@@ -93,36 +91,6 @@ func removeOld(dir string) error {
 		}
 	}
 	return err
-}
-
-func download(ctx context.Context, url, sum, dst string) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return err
-	}
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return i18n.Errorf("tải %s: HTTP %d", "download %s: HTTP %d", url, res.StatusCode)
-	}
-	tmp := dst + ".part"
-	defer os.Remove(tmp)
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
-	if err != nil {
-		return err
-	}
-	h := sha256.New()
-	_, err = io.Copy(io.MultiWriter(f, h), res.Body)
-	if err := errors.Join(err, f.Close()); err != nil {
-		return err
-	}
-	if got := hex.EncodeToString(h.Sum(nil)); got != sum {
-		return i18n.Errorf("%s sai sha256: %s", "%s has the wrong sha256: %s", filepath.Base(dst), got)
-	}
-	return os.Rename(tmp, dst)
 }
 
 func unpack(tgz, dir string) error {

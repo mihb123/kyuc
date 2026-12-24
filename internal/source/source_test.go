@@ -3,6 +3,7 @@ package source
 import (
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 )
@@ -45,6 +46,34 @@ func TestClaude(t *testing.T) {
 	}
 	if int(b.Offset) != len(body)-len(`{"type":"user","uuid":"dở`) {
 		t.Errorf("offset %d không dừng trước dòng ghi dở", b.Offset)
+	}
+}
+
+func TestGitCommits(t *testing.T) {
+	root := t.TempDir()
+	run := func(args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", root, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	run("init", "-q", "-b", "main")
+	run("commit", "-q", "--allow-empty", "-m", "feat: hoá đơn", "-m", "vì khách cần\n\nCo-Authored-By: x <x@example.com>")
+	run("commit", "-q", "--allow-empty", "-m", "develop_20261010")
+	g := Git{Host: "h", Roots: func() []string { return []string{root, "/khong/co"} }}
+	fs := g.Files()
+	if len(fs) != 1 {
+		t.Fatalf("%+v", fs)
+	}
+	b, err := g.Parse(fs[0], 0, nil)
+	if err != nil || len(b.Messages) != 1 || b.Messages[0].Text != "feat: hoá đơn\n\nvì khách cần" || b.Results[0].Output == "" {
+		t.Fatalf("%+v %v", b, err)
+	}
+	run("commit", "-q", "--allow-empty", "-m", "fix: in hoá đơn")
+	next, err := g.Parse(fs[0], 0, b.State)
+	if err != nil || len(next.Messages) != 1 || next.Messages[0].Text != "fix: in hoá đơn" {
+		t.Fatalf("chỉ được đọc commit mới: %+v %v", next, err)
 	}
 }
 

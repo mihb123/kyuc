@@ -5,7 +5,10 @@ flowchart LR
   A["Claude, Codex, agy logs"] -->|"read what is new, every 15 s"| P["source: parse"]
   P --> R["redact: hide secrets"]
   R --> D[("kyuc.db: SQLite + FTS5")]
+  G["git log of each repo"] --> P
   D --> E["embed: llama-server, Bekko a25m"]
+  D --> Q["meili: Meilisearch"]
+  Q --> S
   E -->|"int8 vectors"| D
   C["CLI"] --> S["search, show, blame, decide"]
   M["MCP for agents"] --> S
@@ -41,6 +44,8 @@ internal/redact     hides secrets
 internal/store      SQLite, migrations, every SQL statement
 internal/search     parses queries, ranks results
 internal/embed      the embedding model
+internal/meili      runs Meilisearch for kyuc find
+internal/fetch      downloads files, checks sha256
 internal/accent     restores Vietnamese diacritics
 internal/i18n       Vietnamese and English text, language choice
 internal/blame      line of code → the agent edit that wrote it
@@ -52,7 +57,7 @@ internal/setup      agent connections, systemd
 internal/update     downloads new versions from GitHub
 ```
 
-Who may import whom: `test/arch/layout_test.go`. SQL lives only in `internal/store`; `internal/embed`, `internal/source` and `internal/setup` depend on no other package of the project except `internal/i18n`, which every package may use.
+Who may import whom: `test/arch/layout_test.go`. SQL lives only in `internal/store`; `internal/source` and `internal/setup` depend on no other package of the project except `internal/i18n`, which every package may use.
 
 ## Background service
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -16,7 +17,6 @@ import (
 const (
 	pool          = 200
 	rrfK          = 20
-	decisionBoost = 1.3
 	minSimilarity = 0.3
 	minCoverage   = 0.8
 	snippetWidth  = 320
@@ -62,7 +62,12 @@ type Result struct {
 	Snippet  string `json:"snippet"`
 	Decision string `json:"decision,omitempty"`
 	Replaced string `json:"replaced_by,omitempty"`
+	Commit   string `json:"commit,omitempty"`
 }
+
+var weights = map[string]float64{"decision": 2, "user": 1.6, "commit": 1.3, "agent": 0.8}
+
+var spoken = []string{"user", "agent", "assistant", "decision", "commit"}
 
 var questions = map[string]bool{"tai sao": true, "vi sao": true, "nhu the nao": true, "the nao": true, "la gi": true, "o dau": true, "khi nao": true, "bao gio": true}
 
@@ -74,67 +79,77 @@ func Run(ctx context.Context, st *store.Store, mean *Meaning, query Query, f sto
 		return latest(ctx, st, query, f, limit)
 	}
 	if len(f.Roles) == 0 {
-		f.Roles = []string{"user", "agent", "assistant", "decision"}
+		f.Roles = spoken
 	}
-	match := matchQuery(q)
-	text, err := st.MatchText(ctx, match, f, pool)
+	text, err := st.MatchText(ctx, matchQuery(q), f, pool)
 	if err != nil {
 		return nil, i18n.Text{}, err
 	}
-	score := map[int64]float64{}
-	for i, id := range text {
-		score[id] = 1 / float64(rrfK+i+1)
-	}
 	var note i18n.Text
+	var near []int64
+	blend := false
 	if mean != nil {
-		near, covered, err := nearest(ctx, st, mean, f)
+		var covered float64
+		near, covered, err = nearest(ctx, st, mean, f)
 		if err != nil {
 			note = i18n.Textf("chỉ tìm theo từ khoá: %v", "keyword search only: %v", err)
 		} else if covered < minCoverage {
 			note = i18n.Textf("đang tạo vector (%.0f%%), tạm ưu tiên từ khoá", "creating vectors (%.0f%%), keywords rank first for now", covered*100)
 		}
-		for i, id := range near {
-			if !mean.only && covered >= minCoverage {
-				score[id] += 1 / float64(rrfK+i+1)
-			} else if score[id] == 0 {
-				score[id] = 1 / float64(1000+i)
-			}
-		}
+		blend = !mean.only && covered >= minCoverage
 	}
-	ids := make([]int64, 0, len(score))
-	for id := range score {
-		ids = append(ids, id)
+	ids := slices.Concat(text, near)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	hits, err := st.Hits(ctx, ids)
+	if err != nil {
+		return nil, note, err
 	}
+	score := rank(hits, text, near, blend)
 	sort.Slice(ids, func(i, j int) bool {
 		if score[ids[i]] != score[ids[j]] {
 			return score[ids[i]] > score[ids[j]]
 		}
 		return ids[i] > ids[j]
 	})
-	hits, err := st.Hits(ctx, ids[:min(len(ids), 2*pool)])
-	if err != nil {
-		return nil, note, err
-	}
-	for id, h := range hits {
-		if h.Decision != "" && h.Replaced == "" {
-			score[id] *= decisionBoost
+	out, err := results(ctx, st, hits, ids, textx.Words(textx.Fold(q)), query.Exclude, limit)
+	return out, note, err
+}
+
+func rank(hits map[int64]store.Hit, text, near []int64, blend bool) map[int64]float64 {
+	score := map[int64]float64{}
+	add := func(list []int64, base int) {
+		for i, id := range list {
+			w := weights[hits[id].Role]
+			if w == 0 || hits[id].Replaced != "" {
+				w = 1
+			}
+			score[id] += w / float64(base+i+1)
 		}
 	}
-	sort.SliceStable(ids, func(i, j int) bool { return score[ids[i]] > score[ids[j]] })
-	terms := textx.Words(textx.Fold(q))
-	return results(hits, ids, terms, query.Exclude, limit), note, nil
+	add(text, rrfK)
+	if blend {
+		add(near, rrfK)
+	} else {
+		add(near, 1000)
+	}
+	return score
 }
 
 func latest(ctx context.Context, st *store.Store, query Query, f store.Filter, limit int) ([]Result, i18n.Text, error) {
 	if len(f.Roles) == 0 {
-		f.Roles = []string{"user", "agent", "decision"}
+		f.Roles = []string{"user", "agent", "decision", "commit"}
 	}
 	ids, err := st.Latest(ctx, f, pool)
 	if err != nil {
 		return nil, i18n.Text{}, err
 	}
 	hits, err := st.Hits(ctx, ids)
-	return results(hits, ids, nil, query.Exclude, limit), i18n.Text{}, err
+	if err != nil {
+		return nil, i18n.Text{}, err
+	}
+	out, err := results(ctx, st, hits, ids, nil, query.Exclude, limit)
+	return out, i18n.Text{}, err
 }
 
 func excluded(part string, phrases []string) bool {
@@ -150,7 +165,7 @@ func excluded(part string, phrases []string) bool {
 	return false
 }
 
-func results(hits map[int64]store.Hit, ids []int64, terms, exclude []string, limit int) []Result {
+func results(ctx context.Context, st *store.Store, hits map[int64]store.Hit, ids []int64, terms, exclude []string, limit int) ([]Result, error) {
 	seen := map[string]bool{}
 	var out []Result
 	for _, id := range ids {
@@ -164,13 +179,26 @@ func results(hits map[int64]store.Hit, ids []int64, terms, exclude []string, lim
 			continue
 		}
 		seen[ref], seen[part] = true, true
-		out = append(out, Result{Ref: ref, Project: h.Project, Agent: h.Agent, Role: h.Role, Title: h.Title, At: h.TS,
-			Snippet: textx.Snippet(part, terms, snippetWidth), Decision: h.Decision, Replaced: h.Replaced})
+		r := Result{Ref: ref, Project: h.Project, Agent: h.Agent, Role: h.Role, Title: h.Title, At: h.TS,
+			Snippet: textx.Snippet(part, terms, snippetWidth), Decision: h.Decision, Replaced: h.Replaced, Commit: h.Commit}
+		if h.Commit != "" {
+			r.Title = ""
+			subject, _, _ := strings.Cut(h.Text, "\n")
+			uid, n, err := st.CommitChat(ctx, h.Host, subject, h.TS)
+			if err != nil {
+				return nil, err
+			}
+			if uid != "" {
+				r.Ref = Ref(uid, n)
+				r.Agent, _, _ = strings.Cut(uid, ":")
+			}
+		}
+		out = append(out, r)
 		if len(out) == limit {
 			break
 		}
 	}
-	return out
+	return out, nil
 }
 
 func Ref(session string, n int) string {

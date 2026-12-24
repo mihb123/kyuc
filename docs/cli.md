@@ -8,7 +8,8 @@ Lưu và tìm lại lịch sử chat, quyết định của mọi agent trên m�
 Cách dùng: kyuc <LỆNH> [CỜ]
 
 Tìm và đọc lại:
-  search      Tìm trong lịch sử chat và quyết định
+  search      Tìm trong lịch sử chat, commit và quyết định
+  find        Tìm nhanh theo từ khoá bằng Meilisearch
   ask         Trả lời câu hỏi từ lịch sử, kèm ref đoạn chat gốc
   show        Mở đoạn chat quanh một ref, hoặc cả phiên
   sessions    Liệt kê phiên chat, mới nhất trước
@@ -44,7 +45,7 @@ Cài đặt và vận hành:
   uninstall   Gỡ kết nối và tiến trình nền, giữ dữ liệu
   update      Kiểm tra hoặc cài bản mới từ GitHub
   lang        Xem hoặc đổi ngôn ngữ của kyuc
-  model       Tải model embedding
+  model       Tải model embedding và Meilisearch
   serve       Chạy tiến trình nền ở cửa sổ này
   mcp         Chạy MCP server qua stdio cho agent
 
@@ -61,7 +62,7 @@ Mã thoát: 0 thành công, 1 lỗi khi chạy, 2 gọi sai cú pháp.
 ### kyuc search
 
 ```text
-Tìm trong lịch sử chat và quyết định
+Tìm trong lịch sử chat, commit và quyết định
 
 Cách dùng: kyuc search [CỜ] <CÂU HỎI>...
 
@@ -77,18 +78,18 @@ Cờ:
   -n, --limit <N>        Tối đa n kết quả, nhiều nhất 100 [mặc định: 10]
       --local            Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
-      --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool; bỏ trống là mọi loại trừ tool
+      --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, commit, tool; bỏ trống là mọi loại trừ tool
       --session <PHIÊN>  Chỉ trong phiên này
       --to <LÚC>         Đến hết lúc này
   -h, --help             In hướng dẫn này
 
-Mặc định tìm trong dự án của thư mục hiện tại, đoạn khớp nhiều từ và gần nghĩa hơn đứng trước. Viết có dấu thì mới tìm theo ngữ nghĩa; không phân biệt hoa thường.
+Mặc định tìm trong dự án của thư mục hiện tại, đoạn khớp nhiều từ và gần nghĩa hơn đứng trước; quyết định, lời bạn và commit message được ưu tiên hơn lời agent. Viết có dấu thì mới tìm theo ngữ nghĩa; không phân biệt hoa thường.
 
   "nguyên cụm"          phải có đúng cụm này, theo thứ tự
   -"cụm"                bỏ đoạn có cụm này
   project:TÊN           trong dự án này
   agent:claude          claude, codex hoặc agy
-  role:user             user (bạn), agent (mọi lời agent), assistant, decision, tool; nhiều loại cách nhau dấu phẩy
+  role:user             user (bạn), agent (mọi lời agent), assistant, decision, commit, tool; nhiều loại cách nhau dấu phẩy
   title:TỪ              tiêu đề phiên hoặc quyết định có từ này
   file:ĐƯỜNG_DẪN        phiên từng sửa file này
   wrote:FILE#L10-L20    phiên đã viết ra các dòng hiện có của file
@@ -104,6 +105,41 @@ Ví dụ:
   kyuc search "vì sao bỏ squash merge"
   kyuc search --all '"tailscale" after:3mo'
   kyuc search 'wrote:scripts/ship.sh#L20-L40'
+```
+
+### kyuc find
+
+```text
+Tìm nhanh theo từ khoá bằng Meilisearch
+
+Cách dùng: kyuc find [CỜ] <TỪ KHOÁ>...
+
+Tham số:
+  <TỪ KHOÁ>...  Từ cần tìm, "cụm", và mọi bộ lọc của kyuc search
+
+Cờ:
+      --agent <AGENT>    Chỉ agent này: claude, codex hoặc agy
+      --all              Ở mọi dự án
+      --file <FILE>      Chỉ phiên từng sửa file này
+      --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
+      --json             In kết quả dạng JSON
+  -n, --limit <N>        Tối đa n kết quả, nhiều nhất 100 [mặc định: 10]
+      --local            Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
+  -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
+      --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, commit, tool; bỏ trống là mọi loại trừ tool
+      --session <PHIÊN>  Chỉ trong phiên này
+      --to <LÚC>         Đến hết lúc này
+  -h, --help             In hướng dẫn này
+
+Dùng khi biết từ cần tìm: tên riêng, mã, tên file, thông báo lỗi. Chấp nhận gõ sai, thiếu dấu, gõ dở từ cuối. Không tìm theo nghĩa; hỏi theo ý thì dùng kyuc search.
+
+Mặc định tìm trong dự án của thư mục hiện tại. Đoạn khớp nhiều từ hơn đứng trước; khớp ngang nhau thì quyết định, rồi lời bạn và commit message, rồi lời agent. Tin mới có mặt sau khoảng 15 giây. Meilisearch chưa cài, đang tắt hoặc tiến trình nền không chạy thì tìm bằng SQLite và báo rõ.
+
+Ví dụ:
+  kyuc find tailscale serve
+  kyuc find "deploi oracel"
+  kyuc find --all '"không tìm thấy" role:user after:1mo'
+  kyuc find role:commit hoá đơn
 ```
 
 ### kyuc ask
@@ -124,7 +160,7 @@ Cờ:
   -n, --limit <N>        Trả lời từ tối đa n đoạn chat [mặc định: 12]
       --local            Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
-      --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool; bỏ trống là mọi loại trừ tool
+      --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, commit, tool; bỏ trống là mọi loại trừ tool
       --session <PHIÊN>  Chỉ trong phiên này
       --to <LÚC>         Đến hết lúc này
   -h, --help             In hướng dẫn này
@@ -568,7 +604,7 @@ Cách dùng: kyuc install [CỜ]
 
 Cờ:
       --agents <AGENT>  Chỉ các agent này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy
-      --no-model        Không tải model embedding
+      --no-model        Không tải model embedding và Meilisearch
       --no-service      Không cài tiến trình nền systemd
   -h, --help            In hướng dẫn này
 
@@ -704,7 +740,7 @@ Ví dụ:
 ### kyuc model
 
 ```text
-Tải model embedding
+Tải model embedding và Meilisearch
 
 Cách dùng: kyuc model [CỜ] pull
 

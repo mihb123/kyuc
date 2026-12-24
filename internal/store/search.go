@@ -3,11 +3,14 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"slices"
 	"strings"
 
 	"github.com/mihb123/kyuc/internal/textx"
 )
+
+const commitWindow = 30 * 60_000
 
 type Filter struct {
 	ProjectUID string
@@ -32,6 +35,7 @@ type Hit struct {
 	TS                 int64
 	Decision, Replaced string
 	Child              bool
+	Commit, Host       string
 }
 
 const hitFrom = `
@@ -170,7 +174,8 @@ func (s *Store) Hits(ctx context.Context, chunks []int64) (map[int64]Hit, error)
 	rows, err := s.ro.QueryContext(ctx, `SELECT c.id, coalesce(s.uid, d.session_uid), coalesce(s.agent, ''), coalesce(p.name, ''), coalesce(s.title, ''),
 		coalesce(m.n, d.message_n), coalesce(m.role, 'decision'),
 		CASE WHEN d.id IS NOT NULL THEN `+decisionText+` WHEN m.tool <> '' THEN m.tool || ' ' || m.input ELSE m.text END,
-		c.start, c.stop, coalesce(m.ts, d.created_at), coalesce(d.uid, ''), coalesce(d.replaced_by, ''), coalesce(s.child, 0)`+hitFrom+
+		c.start, c.stop, coalesce(m.ts, d.created_at), coalesce(d.uid, ''), coalesce(d.replaced_by, ''), coalesce(s.child, 0),
+		CASE m.role WHEN 'commit' THEN m.output ELSE '' END, coalesce(s.host, d.host)`+hitFrom+
 		`WHERE c.id IN (`+marks(len(chunks))+`)`, args...)
 	if err != nil {
 		return nil, err
@@ -178,12 +183,24 @@ func (s *Store) Hits(ctx context.Context, chunks []int64) (map[int64]Hit, error)
 	defer rows.Close()
 	for rows.Next() {
 		var h Hit
-		if err := rows.Scan(&h.Chunk, &h.Session, &h.Agent, &h.Project, &h.Title, &h.N, &h.Role, &h.Text, &h.Start, &h.Stop, &h.TS, &h.Decision, &h.Replaced, &h.Child); err != nil {
+		if err := rows.Scan(&h.Chunk, &h.Session, &h.Agent, &h.Project, &h.Title, &h.N, &h.Role, &h.Text, &h.Start, &h.Stop, &h.TS, &h.Decision, &h.Replaced, &h.Child, &h.Commit, &h.Host); err != nil {
 			return nil, err
 		}
 		out[h.Chunk] = h
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) CommitChat(ctx context.Context, host, subject string, at int64) (string, int, error) {
+	var uid string
+	var n int
+	err := s.ro.QueryRowContext(ctx, `SELECT s.uid, m.n FROM messages m CROSS JOIN sessions s ON s.id = m.session_id
+		WHERE m.ts BETWEEN ? AND ? AND m.role = 'tool' AND s.host = ? AND instr(m.input, ?) > 0 ORDER BY m.ts DESC LIMIT 1`,
+		at-commitWindow, at+1000, host, subject).Scan(&uid, &n)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", 0, nil
+	}
+	return uid, n, err
 }
 
 type Todo struct {
@@ -233,12 +250,16 @@ func (s *Store) SaveVectors(ctx context.Context, ids []int64, vecs [][]byte) err
 	})
 }
 
-type Counts struct{ Sessions, Messages, Decisions, Chunks, Vectors, Pending, Edits int }
+type Counts struct {
+	Sessions, Messages, Commits, Decisions, Chunks, Vectors, Pending, Edits, FindPending int
+}
 
 func (s *Store) Counts(ctx context.Context) (Counts, error) {
 	var c Counts
-	err := s.ro.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM sessions), (SELECT count(*) FROM messages), (SELECT count(*) FROM decisions),
-		(SELECT count(*) FROM chunks), (SELECT count(*) FROM chunks WHERE vec IS NOT NULL), (SELECT count(*) FROM chunks WHERE embed = 1 AND vec IS NULL), (SELECT count(*) FROM edits)`).
-		Scan(&c.Sessions, &c.Messages, &c.Decisions, &c.Chunks, &c.Vectors, &c.Pending, &c.Edits)
+	err := s.ro.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM sessions WHERE agent <> 'git'), (SELECT count(*) FROM messages WHERE role <> 'commit'),
+		(SELECT count(*) FROM messages WHERE role = 'commit'), (SELECT count(*) FROM decisions),
+		(SELECT count(*) FROM chunks), (SELECT count(*) FROM chunks WHERE vec IS NOT NULL), (SELECT count(*) FROM chunks WHERE embed = 1 AND vec IS NULL), (SELECT count(*) FROM edits),
+		(SELECT count(DISTINCT chunk_id) FROM find_queue)`).
+		Scan(&c.Sessions, &c.Messages, &c.Commits, &c.Decisions, &c.Chunks, &c.Vectors, &c.Pending, &c.Edits, &c.FindPending)
 	return c, err
 }

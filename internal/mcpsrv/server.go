@@ -27,6 +27,10 @@ type searchIn struct {
 	Local   bool     `json:"local,omitempty"`
 }
 
+func (in searchIn) scope() app.Scope {
+	return app.Scope{Project: in.Project, All: in.All, Agent: in.Agent, Roles: in.Roles, File: in.File, From: in.From, To: in.To}
+}
+
 type showIn struct {
 	Ref    string   `json:"ref"`
 	From   int      `json:"from,omitempty"`
@@ -106,10 +110,16 @@ func Run(ctx context.Context, a *app.App, version string, push Push) error {
 }
 
 func (s server) addRead() {
-	mcp.AddTool(s.Server, &mcp.Tool{Name: "kyuc_search", Annotations: read, Description: i18n.T("Tìm trong lịch sử chat với mọi agent (Claude, Codex, agy) và các quyết định đã chốt. Trả về đoạn trích kèm ref để mở bằng kyuc_show.",
-		"Search the chats with every agent (Claude, Codex, agy) and past decisions. Returns excerpts with refs to open with kyuc_show."), InputSchema: schema[searchIn](searchFields())},
+	mcp.AddTool(s.Server, &mcp.Tool{Name: "kyuc_search", Annotations: read, Description: i18n.T("Tìm trong lịch sử chat với mọi agent (Claude, Codex, agy), commit message và các quyết định đã chốt, theo từ khoá lẫn ý nghĩa. Mặc định chỉ trong dự án đang chạy; quyết định, lời người dùng và commit đứng trước lời agent. Trả về đoạn trích kèm ref để mở bằng kyuc_show.",
+		"Search the chats with every agent (Claude, Codex, agy), commit messages and past decisions, by keyword and meaning. Only the current project by default; decisions, the user's words and commits rank above what agents said. Returns excerpts with refs to open with kyuc_show."), InputSchema: schema[searchIn](searchFields())},
 		func(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
-			rs, note, err := s.at(in.Local).Search(ctx, in.Query, app.Scope{Project: in.Project, All: in.All, Agent: in.Agent, Roles: in.Roles, File: in.File, From: in.From, To: in.To}, in.Limit)
+			rs, note, err := s.at(in.Local).Search(ctx, in.Query, in.scope(), in.Limit)
+			return s.text(app.SearchText(rs, note.String()), err)
+		})
+	mcp.AddTool(s.Server, &mcp.Tool{Name: "kyuc_find", Annotations: read, Description: i18n.T("Tìm nhanh theo từ khoá bằng Meilisearch: chấp nhận gõ sai, thiếu dấu, gõ dở từ cuối. Dùng khi biết tên riêng, mã, tên file, thông báo lỗi hoặc từ chắc chắn có trong chat, commit. Hỏi theo ý hoặc không nhớ từ thì dùng kyuc_search. Trả về ref để mở bằng kyuc_show.",
+		"Fast keyword search with Meilisearch: tolerates typos, missing diacritics and an unfinished last word. Use it for names, codes, file names, error messages or words you know are in the chat or commit. For a question, or when unsure of the words, use kyuc_search. Returns refs to open with kyuc_show."), InputSchema: schema[searchIn](findFields())},
+		func(ctx context.Context, _ *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
+			rs, note, err := s.at(in.Local).Find(ctx, in.Query, in.scope(), in.Limit)
 			return s.text(app.SearchText(rs, note.String()), err)
 		})
 	mcp.AddTool(s.Server, &mcp.Tool{Name: "kyuc_show", Annotations: read, Description: i18n.T("Mở đoạn chat quanh một ref, hoặc đọc trọn một phiên (ref là id phiên). Dài thì chia trang, cuối trang ghi from của trang sau.",

@@ -75,7 +75,7 @@ func (s *Store) SessionPage(ctx context.Context, f Filter, limit, offset int) ([
 }
 
 func sessionWhere(f Filter, children bool) (string, []any) {
-	w, args := "WHERE s.archived = ?", []any{f.Archived}
+	w, args := "WHERE s.agent <> 'git' AND s.archived = ?", []any{f.Archived}
 	if f.ProjectUID != "" {
 		w, args = w+" AND pp.project_uid = ?", append(args, f.ProjectUID)
 	}
@@ -177,12 +177,12 @@ func (s *Store) SetArchived(ctx context.Context, uid string, archived bool) erro
 
 func (s *Store) OlderThan(ctx context.Context, before int64) (int, error) {
 	var n int
-	err := s.ro.QueryRowContext(ctx, `SELECT count(*) FROM sessions WHERE updated_at < ? AND updated_at > 0`, before).Scan(&n)
+	err := s.ro.QueryRowContext(ctx, `SELECT count(*) FROM sessions WHERE updated_at < ? AND updated_at > 0 AND agent <> 'git'`, before).Scan(&n)
 	return n, err
 }
 
 func (s *Store) Prune(ctx context.Context, before int64) error {
-	return s.deleteWhere(ctx, "updated_at < ?1 AND updated_at > 0", before)
+	return s.deleteWhere(ctx, "updated_at < ?1 AND updated_at > 0 AND agent <> 'git'", before)
 }
 
 func (s *Store) deleteWhere(ctx context.Context, cond string, arg any) error {

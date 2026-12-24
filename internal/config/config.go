@@ -18,6 +18,7 @@ type Config struct {
 	Ignore      []string `json:"ignore,omitempty"`
 	RedactExtra []string `json:"redact_extra,omitempty"`
 	Embedding   *bool    `json:"embedding,omitempty"`
+	Meilisearch *bool    `json:"meilisearch,omitempty"`
 	Threads     int      `json:"threads,omitempty"`
 	AskCommand  []string `json:"ask_command,omitempty"`
 	Central     string   `json:"central,omitempty"`
@@ -157,6 +158,8 @@ func write(path string, b []byte) error {
 	}
 	return os.Rename(tmp, path)
 }
+
+func (c Config) FindOn() bool { return c.Meilisearch == nil || *c.Meilisearch }
 
 func (c Config) EmbeddingOn() bool { return c.Embedding == nil || *c.Embedding }
 

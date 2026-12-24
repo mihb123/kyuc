@@ -52,6 +52,8 @@ Khi trả lời, nói đã đổi gì, vì sao, ai yêu cầu, kèm hash và ref
 | Cần | Lệnh | MCP |
 |---|---|---|
 | Đã chốt gì, vì sao | `kyuc search "vì sao bỏ squash merge"` | `kyuc_search` |
+| Biết đúng từ cần tìm (tên, mã, file, thông báo lỗi) | `kyuc find tailscale serve` | `kyuc_find` |
+| Commit nào làm việc này | `kyuc search --role commit "in hoá đơn"` | `kyuc_search` với `roles: ["commit"]` |
 | Tìm tên riêng, mọi dự án | `kyuc search --all '"tailscale" after:3mo'` | `kyuc_search` |
 | Mở đoạn chat | `kyuc show <ref>` | `kyuc_show` |
 | Dòng code do đâu mà có: người dùng yêu cầu gì, agent quyết định gì | `kyuc blame file:40-60` (chỉ lời người dùng: `--role user`; chỉ phía agent: `--role agent,decision`) | `kyuc_blame` |
@@ -63,5 +65,7 @@ Khi trả lời, nói đã đổi gì, vì sao, ai yêu cầu, kèm hash và ref
 
 - Lọc theo người nói: `--role user` (người dùng), `--role agent` (mọi lời agent), thêm `,decision` để kèm quyết định đã ghi. Dùng được với `search`, `ask`, `show`, `range`, `blame`, `decisions`; MCP là `roles`.
 - Đã `kyuc login` thì mọi lệnh đọc lấy từ server trung tâm, gồm việc của mọi máy, và phần mới của máy này được tự đẩy lên. Chỉ cần dữ liệu máy này thì thêm `--local` (MCP: `local: true`). Có dòng `lưu ý: không kết nối được server trung tâm` nghĩa là kết quả chỉ của máy này. Người dùng muốn máy này dùng server: `kyuc login`.
+- `search` và `find` mặc định chỉ tìm trong dự án của thư mục hiện tại; quyết định, lời người dùng và commit đứng trước lời agent. Dự án khác: `--project <tên hoặc đường dẫn repo>`; mọi dự án: `--all`.
+- `find` tìm nhanh theo từ khoá, chịu được gõ sai và thiếu dấu, không hiểu nghĩa. Hỏi theo ý thì dùng `search`.
 - Viết câu tìm tiếng Việt có dấu; tên riêng, mã đặt trong ngoặc kép. Không ra thì đổi cách diễn đạt hoặc thêm `--all`.
 - Không tự chạy `forget`, `prune`, `redact`, `sync`, `login`, `logout`, `token`, `server`, `uninstall` khi người dùng chưa yêu cầu.

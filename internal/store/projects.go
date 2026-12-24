@@ -62,7 +62,7 @@ func (s *Store) Projects(ctx context.Context) ([]Project, error) {
 	rows, err := s.ro.QueryContext(ctx, `
 		SELECT p.uid, p.name, pp.host, pp.path, pp.remote, count(s.id), coalesce(max(s.updated_at), 0)
 		FROM projects p JOIN project_paths pp ON pp.project_uid = p.uid
-		LEFT JOIN sessions s ON s.host = pp.host AND s.root = pp.path
+		LEFT JOIN sessions s ON s.host = pp.host AND s.root = pp.path AND s.agent <> 'git'
 		GROUP BY pp.host, pp.path
 		ORDER BY max(max(coalesce(s.updated_at, 0))) OVER (PARTITION BY p.uid) DESC, p.uid, pp.host, pp.path`)
 	if err != nil {
@@ -97,6 +97,23 @@ func (s *Store) ProjectUIDs(ctx context.Context) (map[string]bool, error) {
 			return nil, err
 		}
 		out[uid] = true
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) Roots(ctx context.Context, host string) ([]string, error) {
+	rows, err := s.ro.QueryContext(ctx, `SELECT path FROM project_paths WHERE host = ? AND path <> '' ORDER BY path`, host)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
 	}
 	return out, rows.Err()
 }

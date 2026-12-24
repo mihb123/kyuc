@@ -10,6 +10,7 @@ import (
 
 var (
 	AllRoles  = []string{"user", "agent", "assistant", "decision", "tool"}
+	FindRoles = []string{"user", "agent", "assistant", "decision", "commit", "tool"}
 	SaidRoles = []string{"user", "agent", "assistant", "decision"}
 )
 

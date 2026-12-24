@@ -2,6 +2,23 @@
 
 Đo trên lịch sử chat thật, máy i5-9500T chỉ dùng CPU. Mỗi câu hỏi diễn đạt khác câu gốc và có một đoạn đích. Mẫu nhỏ: chênh một câu là khoảng 0,03 ở từng nhóm. MRR càng cao càng tốt, 1 là luôn đứng đầu.
 
+## Lần 3: ưu tiên lời người dùng, thêm commit (25/12/2026)
+
+68 câu viết trước khi xem kết quả, tìm trong từng dự án, trên khoảng 23.000 đoạn có vector gồm 11.000 commit. Đích là 26 lời người dùng, 14 lời agent, 8 quyết định, 20 commit.
+
+| MRR (R@5) | Lời người dùng | Quyết định | Commit | Lời agent | Tất cả |
+|---|---|---|---|---|---|
+| Trước | 0,614 (0,85) | 0,893 (0,88) | 0 (0) | 0,712 (0,71) | 0,486 (0,57) |
+| **`kyuc search`** | **0,781 (0,88)** | 0,875 (1,00) | **0,817 (0,95)** | 0,350 (0,64) | **0,714 (0,87)** |
+| `kyuc find` | 0,445 (0,50) | 0,656 (0,75) | 0,654 (0,85) | 0,330 (0,57) | 0,508 (0,65) |
+
+Với 81 câu agent từng tìm thật, tỉ lệ lời agent trong 5 kết quả đầu giảm từ 74% xuống 32% (`find`: 53%).
+
+- **Đánh đổi:** câu mà đáp án nằm trong lời agent tụt từ hạng 1 xuống khoảng hạng 3, vẫn thường nằm trong 5 kết quả đầu. Cần đúng loại đó thì lọc `role:assistant`.
+- Hai nửa bộ câu cho cùng xu hướng. Nhóm quyết định chỉ 8 câu nên chênh 0,02 là nhiễu.
+- **Đã loại:** xếp hạng riêng từng nhóm rồi trộn: lời agent tụt mạnh hơn (MRR 0,16–0,33) mà lời người dùng không hơn. Trọng số commit 1,6: lấn cả quyết định (0,677).
+- `kyuc find` kém ở câu diễn đạt khác từ gốc là đúng thiết kế: nó chỉ khớp từ. Bù lại giữa 22–29 ms, p95 45–56 ms, so với khoảng 200 ms của `search` trước khi sửa.
+
 ## Lần 2: nhẹ hơn, nhanh hơn, hiểu câu không dấu
 
 62 câu (30 có dấu, 32 không dấu), 1.263 đoạn, trộn với từ khoá:

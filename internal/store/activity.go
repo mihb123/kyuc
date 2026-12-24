@@ -19,7 +19,7 @@ type Summary struct {
 	Since     int64 `json:"since"`
 }
 
-const inProject = ` LEFT JOIN project_paths pp ON pp.host = s.host AND pp.path = s.root WHERE s.archived = 0 AND (?1 = '' OR pp.project_uid = ?1)`
+const inProject = ` LEFT JOIN project_paths pp ON pp.host = s.host AND pp.path = s.root WHERE s.archived = 0 AND s.agent <> 'git' AND (?1 = '' OR pp.project_uid = ?1)`
 
 func (s *Store) Activity(ctx context.Context, project string, since int64) ([]Activity, error) {
 	rows, err := s.ro.QueryContext(ctx, `SELECT date(m.ts / 1000, 'unixepoch', 'localtime') AS day, s.agent, count(*), count(DISTINCT s.id)

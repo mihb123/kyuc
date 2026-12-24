@@ -137,6 +137,7 @@ export interface Result {
   snippet: string
   decision?: string
   replaced_by?: string
+  commit?: string
 }
 
 export interface SearchPage {

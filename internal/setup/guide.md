@@ -2,7 +2,7 @@
 
 `kyuc` lưu mọi phiên chat của Claude, Codex, agy (người dùng với agent, agent với agent).
 
-- Trước khi hỏi lại người dùng hoặc đổi hướng một thứ đã có, tìm xem đã chốt gì: MCP `kyuc_search` hoặc `kyuc search "<câu hỏi, có dấu>"` (tên riêng, mã thì đặt trong ngoặc kép; ngoài dự án hiện tại thì `--all`); mở đoạn gốc bằng `kyuc_show` / `kyuc show <ref>`.
+- Trước khi hỏi lại người dùng hoặc đổi hướng một thứ đã có, tìm xem đã chốt gì: MCP `kyuc_search` hoặc `kyuc search "<câu hỏi, có dấu>"` (tên riêng, mã thì đặt trong ngoặc kép; ngoài dự án hiện tại thì `--all`); biết đúng từ cần tìm thì `kyuc_find` / `kyuc find` nhanh hơn; mở đoạn gốc bằng `kyuc_show` / `kyuc show <ref>`.
 - Khi người dùng chốt một lựa chọn mà có phương án khác bị loại (kiến trúc, thư viện, luồng nghiệp vụ, phạm vi), ghi một lần: `kyuc_decide` hoặc `kyuc decide "<vấn đề>" --choice "…" --why "…" --rejected "…"`. Không ghi việc vặt, không ghi điều chưa được chốt.
 - Muốn biết vì sao một dòng code có mặt: `kyuc_blame` / `kyuc blame file:dòng`.
 - Muốn xem mọi thứ giữa 2 commit (commit, file, yêu cầu, quyết định, phiên chat): `kyuc_range` / `kyuc range A..B`. Hướng dẫn đầy đủ: skill `kyuc`.

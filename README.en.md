@@ -15,7 +15,7 @@ Supports Linux amd64 and arm64. Update with `kyuc update`. Change the language w
 ## Features
 
 - **Automatic saving** of every agent's chats, old history included, with secrets redacted before they are stored. [ingest](docs/en/feature/ingest.md)
-- **Search** by keyword and meaning, tuned for Vietnamese, with filters inside the query. [search](docs/en/feature/search.md)
+- **Search** chats, commits and decisions by keyword and meaning, your own words first; `kyuc find` is a fast Meilisearch lookup; tuned for Vietnamese, with filters inside the query. [search](docs/en/feature/search.md)
 - **Decisions and blame:** record what was settled; go from a line of code back to what you asked for and what the agent decided. [decisions-blame](docs/en/feature/decisions-blame.md)
 - **Between 2 commits:** one command lists the commits, files, decisions, requests and sessions of that period. [range](docs/en/feature/range.md)
 - **Continue an old session:** say "continue session <id>" and the agent reads the whole session, whichever agent it came from. [agents](docs/en/feature/agents.md#continue-a-session)
