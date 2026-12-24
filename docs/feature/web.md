@@ -10,7 +10,7 @@ Nhìn toàn bộ lịch sử bằng mắt: ngày nào làm gì, giữa 2 commit 
 
 | Trang | Có gì |
 |---|---|
-| Mọi trang | Thanh bên: chọn dự án, phiên gần đây, giao diện sáng/tối. `Ctrl K`: tới phiên, trang, dự án hoặc tìm cả lịch sử |
+| Mọi trang | Thanh bên: chọn dự án, phiên gần đây, ngôn ngữ, giao diện sáng/tối. `Ctrl K`: tới phiên, trang, dự án hoặc tìm cả lịch sử |
 | Tổng quan | Số liệu, biểu đồ tin mỗi ngày theo agent, phiên, dự án và quyết định gần đây |
 | Commit | Chọn 2 commit để mở khoảng; bấm tên để xem riêng một commit |
 | Giữa 2 commit | Tab Diễn biến (trục thời gian; yêu cầu, commit, quyết định xếp theo giờ), File đổi kèm diff, Phiên chat; [luật chọn phiên](range.md#quy-tắc--lưu-ý) |
@@ -28,6 +28,7 @@ Nhìn toàn bộ lịch sử bằng mắt: ngày nào làm gì, giữa 2 commit 
 - `web/src/index.css` — màu, font, thanh cuộn
 - `web/src/app/` — khung trang, chọn dự án, điều hướng, `Ctrl K` (`palette.tsx`); `web/src/features/<trang>/` — từng trang
 - `web/src/components/ui/` — component [coss ui](https://coss.com/ui) (shadcn trên Base UI); `components/shared/` — phần dùng chung của kyuc
+- `web/src/locales/` — chữ trên trang, [hai thứ tiếng](i18n.md)
 - `internal/app/repo.go`, `internal/store/activity.go` — danh sách commit, diff, số liệu theo ngày
 
 ## Sửa giao diện

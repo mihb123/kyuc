@@ -36,6 +36,7 @@ Bản mới có thêm migration thì bản cũ không mở được database: sa
 | `embedding` | `true` | Tắt thì chỉ tìm theo từ khoá |
 | `threads` | `2` | Số luồng CPU cho embedding |
 | `central` | trống | Host ssh của server trung tâm; đặt bằng `kyuc install --central <host>` |
+| `lang` | ghi khi `kyuc install` | `vi` hoặc `en`; đổi bằng `kyuc lang`, xem [i18n](feature/i18n.md) |
 | `ask_command` | `claude -p …` | Lệnh nhận prompt qua stdin cho `kyuc ask` |
 
 Đổi xong: `systemctl --user restart kyuc`.
@@ -43,6 +44,7 @@ Bản mới có thêm migration thì bản cũ không mở được database: sa
 | Biến môi trường | Ý nghĩa |
 |---|---|
 | `KYUC_HOME` | Đổi chỗ để database, cấu hình, model; dùng khi thử nghiệm |
+| `KYUC_LANG` | `vi` hoặc `en`, thắng cấu hình |
 | `KYUC_SSH` | Lệnh thay cho `ssh` khi đồng bộ |
 
 ## Phát triển

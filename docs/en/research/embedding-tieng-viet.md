@@ -1,0 +1,49 @@
+# Choosing an embedding model for Vietnamese (2026-12-23)
+
+Measured on real chat history, on an i5-9500T using only the CPU. Each question is worded differently from the original text and has one target chunk. The sample is small: one question is worth about 0.03 within each group. Higher MRR is better, 1 means always first.
+
+## Round 2: lighter, faster, understands queries without diacritics
+
+62 questions (30 with diacritics, 32 without), 1,263 chunks, mixed with keywords:
+
+| | MRR | R@1 | R@5 | MRR with diacritics | MRR without |
+|---|---|---|---|---|---|
+| Keywords only | 0.498 | 0.37 | 0.61 | 0.466 | 0.527 |
+| Before: EmbeddingGemma 2, skipping queries without diacritics | 0.561 | 0.42 | 0.71 | 0.598 | 0.527 |
+| Bekko a8m + restored diacritics | 0.572 | 0.50 | 0.68 | 0.528 | 0.612 |
+| **Bekko a25m + restored diacritics** | **0.604** | **0.50** | **0.74** | **0.575** | **0.631** |
+| EmbeddingGemma 2 + restored diacritics | 0.640 | 0.53 | 0.77 | 0.598 | 0.679 |
+
+| Model (Q8, llama.cpp b13630) | File | Private RAM | RAM with mapped file | Creating vectors, 3 threads | Query | Start |
+|---|---|---|---|---|---|---|
+| EmbeddingGemma 2 | 310 MB | 147–260 MB | 446–560 MB | ~1,500 characters/s | 58–62 ms | 1.3–1.7 s |
+| **Bekko a25m** | 137 MB | 52–101 MB | 196–245 MB | ~5,000 characters/s | 11 ms | 0.8 s |
+| Bekko a8m | 119 MB | 51–109 MB | 178–236 MB | ~16,000 characters/s | 4–5 ms | 0.8 s |
+
+**On the whole history** (15,800 chunks, running the real `kyuc search --all`; harder because many chunks are nearly the same):
+
+| | MRR | R@1 | R@5 | R@10 | Median time | p95 |
+|---|---|---|---|---|---|---|
+| Keywords only | 0.271 | 0.19 | 0.35 | 0.42 | 150 ms | 190 ms |
+| **Current version** | **0.346** | **0.26** | **0.42** | **0.56** | 222 ms | 262 ms |
+
+When the model is not running, the first search takes 0.85–0.87 seconds. While vectors are being created in the background: median 211 ms, slowest 0.96 seconds.
+
+- **Chose a25m:** a higher overall score than the old version at about a third of the cost. Queries with diacritics score slightly lower (0.575 against 0.598), queries without them much higher. EmbeddingGemma + restored diacritics is the most accurate, but creates vectors 3 times slower and uses 2–3 times the private RAM.
+- **Restoring diacritics** gets 336 of 357 syllables right and adds the most to the score. Without it, every model is close to 0 on queries without diacritics.
+- **Rejected:** Bekko static (a plain lookup table, very light, but it drops diacritics and loses even to keywords); Granite 97M (worse than a8m, 3 times slower); EmbeddingGemma Q4 (no gain in RAM or speed); the PhoBERT models (need word segmentation first, heavy at ~540 MB).
+- Changing the RRF k (5–40) or the vector weight (0.7–2) on the whole history stays within noise, so k = 20 and weight 1 were kept.
+- Similarity floor: 0.30 does not change the score, from 0.35 it starts to drop.
+
+## Round 1
+
+40 questions, 1,540 chunks, EmbeddingGemma 2:
+
+| | R@1 | R@5 | MRR |
+|---|---|---|---|
+| Keywords only | 0.30 | 0.68 | 0.466 |
+| Vectors only | 0.17 | 0.33 | 0.245 |
+| RRF mix, k = 20 | 0.42 | 0.72 | 0.561 |
+| RRF mix, k = 60 | 0.28 | 0.50 | 0.407 |
+
+No improvement: two-syllable phrases, dropping filler words, a separate search for rare words. Qwen3-Embedding 0.6B is on par with EmbeddingGemma 2 but uses twice the RAM.
