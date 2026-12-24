@@ -22,9 +22,13 @@ const (
 	modelGGUF = "bekko-embedding-v1-a25m-Q8_0.gguf"
 	modelURL  = "https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m-GGUF/resolve/" + modelTag + "/" + modelGGUF
 	modelSum  = "f905325002c0ac60729f0abefaf5ea515a8e233f74fe07445ec2a613b5694795"
-	llamaURL  = "https://github.com/ggml-org/llama.cpp/releases/download/" + llamaTag + "/llama-" + llamaTag + "-bin-ubuntu-x64.tar.gz"
-	llamaSum  = "8884e61a2b1a3b380390a6aefbc641bd11bd7fc8f7bf9f50793ef6d61bb9fcf7"
+	llamaURL  = "https://github.com/ggml-org/llama.cpp/releases/download/" + llamaTag + "/llama-" + llamaTag + "-bin-ubuntu-"
 )
+
+var llamaBuilds = map[string]struct{ arch, sum, size string }{
+	"amd64": {"x64", "8884e61a2b1a3b380390a6aefbc641bd11bd7fc8f7bf9f50793ef6d61bb9fcf7", "24 MB"},
+	"arm64": {"arm64", "887fc554a809d5bb16d7a358471c393aa5d4a7cba5e3926f084bc6ac4edeebb8", "20 MB"},
+}
 
 func modelPath(dir string) string {
 	return filepath.Join(dir, "models", modelGGUF)
@@ -48,7 +52,8 @@ func HasDir(dir string) bool {
 }
 
 func Install(ctx context.Context, dir string, progress func(string)) error {
-	if runtime.GOOS != "linux" || runtime.GOARCH != "amd64" {
+	build, ok := llamaBuilds[runtime.GOARCH]
+	if runtime.GOOS != "linux" || !ok {
 		return fmt.Errorf("embedding chưa hỗ trợ %s/%s, kyuc vẫn tìm bằng từ khoá", runtime.GOOS, runtime.GOARCH)
 	}
 	for _, d := range []string{"models", "log", "run"} {
@@ -57,9 +62,9 @@ func Install(ctx context.Context, dir string, progress func(string)) error {
 		}
 	}
 	if _, err := os.Stat(serverPath(dir)); err != nil {
-		progress("tải llama.cpp " + llamaTag + " (24 MB)")
+		progress("tải llama.cpp " + llamaTag + " (" + build.size + ")")
 		tgz := filepath.Join(dir, "llama.tar.gz")
-		if err := download(ctx, llamaURL, llamaSum, tgz); err != nil {
+		if err := download(ctx, llamaURL+build.arch+".tar.gz", build.sum, tgz); err != nil {
 			return err
 		}
 		defer os.Remove(tgz)

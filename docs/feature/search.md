@@ -30,7 +30,7 @@ Hỏi bằng tiếng Việt tự nhiên, ra đúng đoạn chat hoặc quyết �
 
 ## Ngữ nghĩa
 
-Model [Bekko a25m](https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m-GGUF) (giấy phép MIT, bản Q8, 137 MB) qua `llama-server`, tiến trình con của `kyuc serve`, tự tắt sau 30 phút rảnh. Cả hai file tải về được ghim phiên bản và sha256; model chỉ là dữ liệu, không kèm code. Mỗi đoạn từ 40 ký tự có một vector int8 384 chiều.
+Model [Bekko a25m](https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m-GGUF) (giấy phép MIT, bản Q8, 137 MB) qua `llama-server`, tiến trình con của `kyuc serve`, tự tắt sau 30 phút rảnh. Chạy trên Linux amd64 và arm64, vector hai bên khớp nhau (cosine 0,9999). Cả hai file tải về được ghim phiên bản và sha256; model chỉ là dữ liệu, không kèm code. Mỗi đoạn từ 40 ký tự có một vector int8 384 chiều.
 
 - Vector tạo ở nền bằng 2 luồng CPU (`threads`), nhường khi có câu hỏi.
 - Dưới 80% số đoạn có vector thì xếp theo từ khoá, đoạn gần nghĩa chỉ nối vào cuối.
