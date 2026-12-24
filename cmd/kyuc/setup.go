@@ -12,6 +12,7 @@ import (
 	"github.com/mihb123/kyuc/internal/config"
 	"github.com/mihb123/kyuc/internal/daemon"
 	"github.com/mihb123/kyuc/internal/embed"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/mcpsrv"
 	"github.com/mihb123/kyuc/internal/setup"
 	"github.com/mihb123/kyuc/internal/transfer"
@@ -45,7 +46,7 @@ func cmdStatus(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		st := status{Version: version, Daemon: "đang chạy", Sessions: c.Sessions, Messages: c.Messages, Decisions: c.Decisions, Edits: c.Edits,
+		st := status{Version: version, Daemon: i18n.T("đang chạy", "running"), Sessions: c.Sessions, Messages: c.Messages, Decisions: c.Decisions, Edits: c.Edits,
 			Vectors: c.Vectors, Pending: c.Pending, Model: embed.Installed(config.DataDir()), KeepDays: a.Cfg.KeepDays, Database: config.DB(), Config: config.File()}
 		for _, s := range []string{"", "-wal"} {
 			if f, err := os.Stat(config.DB() + s); err == nil {
@@ -55,22 +56,22 @@ func cmdStatus(ctx context.Context, args []string) error {
 		if err := a.Client.Sync(ctx); errors.Is(err, daemon.ErrDown) {
 			st.Daemon = err.Error()
 		} else if err != nil {
-			st.Daemon += ", lần nạp gần nhất: " + err.Error()
+			st.Daemon += i18n.T(", lần nạp gần nhất: ", ", last load: ") + err.Error()
 		}
 		if *asJSON {
 			return printJSON(st)
 		}
-		keep := "mãi mãi"
+		keep := i18n.T("mãi mãi", "forever")
 		if st.KeepDays > 0 {
-			keep = fmt.Sprintf("%d ngày", st.KeepDays)
+			keep = fmt.Sprintf(i18n.T("%d ngày", "%d days"), st.KeepDays)
 		}
-		vec := fmt.Sprintf("%d/%d đoạn", st.Vectors, st.Vectors+st.Pending)
+		vec := fmt.Sprintf(i18n.T("%d/%d đoạn", "%d/%d chunks"), st.Vectors, st.Vectors+st.Pending)
 		if !a.Cfg.EmbeddingOn() {
-			vec += " (đang tắt trong cấu hình)"
+			vec += i18n.T(" (đang tắt trong cấu hình)", " (off in the config)")
 		} else if !st.Model {
-			vec += " (chưa cài model: kyuc model pull)"
+			vec += i18n.T(" (chưa cài model: kyuc model pull)", " (model not installed: kyuc model pull)")
 		}
-		fmt.Printf("phiên bản  %s\nnền        %s\nphiên      %d\ntin        %d\nquyết định %d\nlần sửa    %d\nembedding  %s\ngiữ        %s\ndatabase   %s (%.1f MB)\ncấu hình   %s\n",
+		fmt.Printf(i18n.T("phiên bản  %s\nnền        %s\nphiên      %d\ntin        %d\nquyết định %d\nlần sửa    %d\nembedding  %s\ngiữ        %s\ndatabase   %s (%.1f MB)\ncấu hình   %s\n", "version    %s\nservice    %s\nsessions   %d\nmessages   %d\ndecisions  %d\nedits      %d\nembedding  %s\nkeep       %s\ndatabase   %s (%.1f MB)\nconfig     %s\n"),
 			st.Version, st.Daemon, st.Sessions, st.Messages, st.Decisions, st.Edits, vec, keep, st.Database, float64(st.Bytes)/1e6, st.Config)
 		return nil
 	})
@@ -116,7 +117,7 @@ func cmdModel(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) != 1 || pos[0] != "pull" {
-		return badUsage(fs.name, "chỉ có: kyuc model pull")
+		return badUsage(fs.name, "chỉ có: kyuc model pull", "the only form is: kyuc model pull")
 	}
 	return embed.Install(ctx, config.DataDir(), logf)
 }
@@ -136,12 +137,45 @@ func installer() (setup.Installer, error) {
 	return setup.Installer{Home: home, Bin: bin, Log: func(f string, a ...any) { logf(fmt.Sprintf(f, a...)) }}, nil
 }
 
+func cmdLang(_ context.Context, args []string) error {
+	fs := flags("lang")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) == 0 {
+		fmt.Println(i18n.Current())
+		return nil
+	}
+	l, ok := i18n.Parse(pos[0])
+	if !ok || len(pos) > 1 {
+		return badUsage(fs.name, "chỉ có hai ngôn ngữ: vi, en", "there are two languages: vi, en")
+	}
+	if err := config.SetLang(l); err != nil {
+		return err
+	}
+	i18n.Set(l)
+	fmt.Fprintln(os.Stderr, i18n.T("đã chuyển sang tiếng Việt; chạy kyuc install để đổi cả hướng dẫn cho agent", "switched to English; run kyuc install to change the agent guidance too"))
+	return nil
+}
+
+func keepLang(in setup.Installer) error {
+	cfg, err := config.Load()
+	if err != nil || cfg.Lang != "" {
+		return err
+	}
+	if os.Getenv("KYUC_LANG") == "" && in.InVietnamese() {
+		i18n.Set(i18n.VI)
+	}
+	return config.SetLang(i18n.Current())
+}
+
 func cmdInstall(ctx context.Context, args []string) error {
 	fs := flags("install")
-	agents := fs.String("agents", "", "Chỉ các `agent` này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy")
-	noService := fs.Bool("no-service", false, "Không cài tiến trình nền systemd")
-	noModel := fs.Bool("no-model", false, "Không tải model embedding")
-	central := fs.String("central", "", "Dùng kyuc ở `ssh host` này làm server trung tâm; none là bỏ")
+	agents := fs.String("agents", "", i18n.T("Chỉ các `agent` này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy", "Only these `agents`, comma separated; defaults to every agent on this machine"))
+	noService := fs.Bool("no-service", false, i18n.T("Không cài tiến trình nền systemd", "Do not install the systemd service"))
+	noModel := fs.Bool("no-model", false, i18n.T("Không tải model embedding", "Do not download the embedding model"))
+	central := fs.String("central", "", i18n.T("Dùng kyuc ở `ssh host` này làm server trung tâm; none là bỏ", "Use kyuc on this `ssh host` as the central server; none removes it"))
 	if err := none(fs, args); err != nil {
 		return err
 	}
@@ -158,6 +192,9 @@ func cmdInstall(ctx context.Context, args []string) error {
 	}
 	in, err := installer()
 	if err != nil {
+		return err
+	}
+	if err := keepLang(in); err != nil {
 		return err
 	}
 	list := in.Agents()
@@ -191,7 +228,7 @@ func cmdUninstall(ctx context.Context, args []string) error {
 
 func cmdUpdate(ctx context.Context, args []string) error {
 	fs := flags("update")
-	check := fs.Bool("check", false, "Chỉ xem có bản mới không, không tải")
+	check := fs.Bool("check", false, i18n.T("Chỉ xem có bản mới không, không tải", "Only check for a new version, do not download"))
 	if err := none(fs, args); err != nil {
 		return err
 	}
@@ -200,7 +237,7 @@ func cmdUpdate(ctx context.Context, args []string) error {
 		return err
 	}
 	if r.Tag == version {
-		fmt.Println("đang dùng bản mới nhất", version)
+		fmt.Println(i18n.T("đang dùng bản mới nhất", "already on the latest version"), version)
 		return nil
 	}
 	fmt.Printf("%s → %s\n", version, r.Tag)
@@ -218,14 +255,14 @@ func cmdUpdate(ctx context.Context, args []string) error {
 		pull := exec.CommandContext(ctx, in.Bin, "model", "pull")
 		pull.Stderr = os.Stderr
 		if err := pull.Run(); err != nil {
-			fmt.Fprintln(os.Stderr, "tải model:", err)
+			fmt.Fprintln(os.Stderr, i18n.T("tải model:", "downloading the model:"), err)
 		}
 	}
 	if l := in.Connected(); len(l) > 0 {
 		guide := exec.CommandContext(ctx, in.Bin, "install", "--no-model", "--no-service", "--agents", strings.Join(l, ","))
 		guide.Stderr = os.Stderr
 		if err := guide.Run(); err != nil {
-			fmt.Fprintln(os.Stderr, "cài lại hướng dẫn cho agent:", err)
+			fmt.Fprintln(os.Stderr, i18n.T("cài lại hướng dẫn cho agent:", "reinstalling the agent guidance:"), err)
 		}
 	}
 	if exec.CommandContext(ctx, "systemctl", "--user", "is-active", "-q", "kyuc").Run() != nil {

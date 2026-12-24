@@ -6,6 +6,8 @@ import (
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 const ChunkSize = 1200
@@ -35,7 +37,7 @@ func Truncate(s string, head, tail int) string {
 	if len(r) <= head+tail+20 {
 		return s
 	}
-	out := string(r[:head]) + "\n…[cắt " + strconv.Itoa(len(r)-head-tail) + " ký tự]…"
+	out := string(r[:head]) + i18n.T("\n…[cắt ", "\n…[cut ") + strconv.Itoa(len(r)-head-tail) + i18n.T(" ký tự]…", " characters]…")
 	if tail > 0 {
 		out += "\n" + string(r[len(r)-tail:])
 	}

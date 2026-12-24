@@ -12,10 +12,11 @@ import { SessionDays } from '@/features/sessions/session-list'
 import { useApi } from '@/hooks/use-api'
 import { useDebounced } from '@/hooks/use-debounced'
 import { useProjectName } from '@/hooks/use-project-name'
-import { count } from '@/lib/format'
+import { counted } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { useLinks, useParamSetter } from '@/lib/links'
 
-const agents = [{ value: '', label: 'Tất cả' }, ...AGENTS.map((a) => ({ value: a as string, label: agentName(a) }))]
+const agents = [{ value: '', label: t.all }, ...AGENTS.map((a) => ({ value: a as string, label: agentName(a) }))]
 
 export function SessionsPage() {
   const { project } = useLinks()
@@ -36,23 +37,23 @@ export function SessionsPage() {
   }
   return (
     <>
-      <PageHeader title="Phiên chat" description={[query.data && `${count(query.data.total)} phiên`, project ? name : 'mọi dự án'].filter(Boolean).join(', ')} />
+      <PageHeader title={t.sessions} description={[query.data && counted(t.sessionCount, query.data.total), project ? name : t.anyProject].filter(Boolean).join(', ')} />
       <div className="flex flex-wrap items-center gap-3">
-        <Choice label="Lọc theo agent" items={agents} value={agent} onChange={(next) => set({ agent: next, page: undefined })} />
+        <Choice label={t.session.byAgent} items={agents} value={agent} onChange={(next) => set({ agent: next, page: undefined })} />
         <InputGroup className="w-full sm:ml-auto sm:w-72">
           <InputGroupAddon>
             <SearchIcon />
           </InputGroupAddon>
-          <InputGroupInput type="search" aria-label="Lọc theo tên phiên" placeholder="Lọc theo tên phiên" value={text} onChange={(e) => setText(e.target.value)} />
+          <InputGroupInput type="search" aria-label={t.session.byTitle} placeholder={t.session.byTitle} value={text} onChange={(e) => setText(e.target.value)} />
         </InputGroup>
       </div>
       <Loaded query={query}>
         {({ items, total }) =>
           items.length === 0 ? (
-            <Nothing title="Không có phiên nào" hint={filtered ? 'Thử bỏ bớt bộ lọc.' : undefined}>
+            <Nothing title={t.session.none} hint={filtered ? t.session.noneHint : undefined}>
               {filtered && (
                 <Button variant="outline" onClick={reset}>
-                  Xoá bộ lọc
+                  {t.session.clear}
                 </Button>
               )}
             </Nothing>

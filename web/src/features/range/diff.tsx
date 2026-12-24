@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useApi } from '@/hooks/use-api'
 import { count } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 type Kind = 'add' | 'del' | 'hunk' | 'same'
@@ -34,7 +35,7 @@ export function parseDiff(patch: string): Row[] {
     } else if (line.startsWith('diff --git ')) {
       body = false
     } else if (line.startsWith('Binary files ')) {
-      rows.push({ id, kind: 'hunk', old: undefined, next: undefined, text: 'File nhị phân, không có diff dạng chữ' })
+      rows.push({ id, kind: 'hunk', old: undefined, next: undefined, text: t.range.binaryDiff })
     } else if (body && line.startsWith('+')) {
       rows.push({ id, kind: 'add', old: undefined, next: next++, text: line.slice(1) })
     } else if (body && line.startsWith('-')) {
@@ -65,7 +66,7 @@ export function Diff({ project, range, path }: { project: string; range: string;
   const [shown, setShown] = useState(STEP)
   if (query.isError) return <Failed error={query.error} retry={() => void query.refetch()} />
   if (!query.data) return <Skeleton className="h-32 w-full" />
-  if (rows.length === 0) return <p className="p-3 text-muted-foreground text-sm">Chỉ đổi tên hoặc quyền file, không đổi nội dung.</p>
+  if (rows.length === 0) return <p className="p-3 text-muted-foreground text-sm">{t.range.noDiff}</p>
   return (
     <div className="flex flex-col">
       <div className="max-h-[75dvh] overflow-auto">
@@ -79,7 +80,7 @@ export function Diff({ project, range, path }: { project: string; range: string;
       </div>
       {rows.length > shown && (
         <Button variant="outline" className="my-3 self-center" onClick={() => setShown(shown + STEP * 4)}>
-          Xem tiếp, còn {count(rows.length - shown)} dòng
+          {t.range.moreLines(count(rows.length - shown))}
         </Button>
       )}
     </div>

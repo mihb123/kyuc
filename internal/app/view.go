@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/mihb123/kyuc/internal/blame"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/search"
 	"github.com/mihb123/kyuc/internal/store"
 )
@@ -27,7 +27,7 @@ func CurrentSession() (string, error) {
 	if id := os.Getenv("CLAUDE_CODE_SESSION_ID"); id != "" {
 		return "claude:" + id, nil
 	}
-	return "", errors.New("--current chỉ dùng được khi chạy bên trong Claude Code")
+	return "", i18n.Errorf("--current chỉ dùng được khi chạy bên trong Claude Code", "--current only works inside Claude Code")
 }
 
 type View struct {
@@ -207,7 +207,7 @@ func (a *App) Blame(ctx context.Context, target string) ([]blame.Range, error) {
 			path, from, to = target[:i], n, n
 			if dash {
 				if to, err = strconv.Atoi(y); err != nil {
-					return nil, fmt.Errorf("khoảng dòng %q không hợp lệ", target[i+1:])
+					return nil, i18n.Errorf("khoảng dòng %q không hợp lệ", "invalid line range %q", target[i+1:])
 				}
 			}
 		}

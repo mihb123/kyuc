@@ -4,8 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"strings"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 const decisionText = `(d.title || char(10) || d.choice || char(10) || d.why || char(10) || d.rejected)`
@@ -47,7 +48,7 @@ func (s *Store) AddDecision(ctx context.Context, d Decision, replaces string) (D
 			return err
 		}
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
-			return errors.Join(err, fmt.Errorf("quyết định %q: %w", replaces, ErrNotFound))
+			return errors.Join(err, i18n.Errorf("quyết định %q: %w", "decision %q: %w", replaces, ErrNotFound))
 		}
 		return nil
 	})
@@ -102,7 +103,7 @@ func (s *Store) DeleteDecision(ctx context.Context, uid string) error {
 			return err
 		}
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
-			return errors.Join(err, fmt.Errorf("quyết định %q: %w", uid, ErrNotFound))
+			return errors.Join(err, i18n.Errorf("quyết định %q: %w", "decision %q: %w", uid, ErrNotFound))
 		}
 		return nil
 	})

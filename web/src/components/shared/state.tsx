@@ -5,6 +5,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/u
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 export function Nothing({ title, hint, children }: { title: string; hint?: string; children?: ReactNode }) {
@@ -26,7 +27,7 @@ const ROWS = ['a', 'b', 'c', 'd', 'e', 'f']
 
 export function Loading() {
   return (
-    <output aria-label="Đang tải" className="flex flex-col gap-2">
+    <output aria-label={t.loading} className="flex flex-col gap-2">
       {ROWS.map((row) => (
         <Skeleton key={row} className="h-10 w-full rounded-lg" />
       ))}
@@ -38,11 +39,11 @@ export function Failed({ error, retry }: { error: Error; retry: () => void }) {
   return (
     <Alert variant="error">
       <CircleAlertIcon />
-      <AlertTitle>Không tải được</AlertTitle>
+      <AlertTitle>{t.problem.title}</AlertTitle>
       <AlertDescription>{error.message}</AlertDescription>
       <AlertAction>
         <Button size="xs" variant="outline" onClick={retry}>
-          Thử lại
+          {t.problem.retry}
         </Button>
       </AlertAction>
     </Alert>

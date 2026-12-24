@@ -1,10 +1,11 @@
 package app
 
 import (
-	"fmt"
 	"regexp"
 	"strconv"
 	"time"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 var age = regexp.MustCompile(`^(\d+)(h|d|w|mo)$`)
@@ -39,7 +40,7 @@ func period(s string) (time.Time, time.Time, error) {
 	if t, err := time.ParseInLocation("2006-01", s, time.Local); err == nil {
 		return t, t.AddDate(0, 1, 0), nil
 	}
-	return now, now, fmt.Errorf("thời gian %q phải là 2026-11-01, 2026-11, 12h, 7d, 2w, 3mo, today hoặc yesterday", s)
+	return now, now, i18n.Errorf("thời gian %q phải là 2026-11-01, 2026-11, 12h, 7d, 2w, 3mo, today hoặc yesterday", "time %q must look like 2026-11-01, 2026-11, 12h, 7d, 2w, 3mo, today or yesterday", s)
 }
 
 func since(s string) (int64, error) {

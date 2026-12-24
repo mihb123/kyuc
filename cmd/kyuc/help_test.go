@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 func TestParse(t *testing.T) {
@@ -37,8 +39,7 @@ func flagsWithAll() *flagSet {
 }
 
 func TestEveryCommandHasHelp(t *testing.T) {
-	var root bytes.Buffer
-	rootHelp(&root)
+	defer i18n.Set(i18n.Current())
 	null, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -47,12 +48,20 @@ func TestEveryCommandHasHelp(t *testing.T) {
 	stdout := os.Stdout
 	os.Stdout = null
 	defer func() { os.Stdout = stdout }()
-	for _, c := range commands() {
-		if c.group != "" && !strings.Contains(root.String(), "  "+c.name+" ") {
-			t.Errorf("%s không có trong kyuc --help", c.name)
-		}
-		if err := c.run(context.Background(), []string{"--help"}); !errors.Is(err, flag.ErrHelp) {
-			t.Errorf("kyuc %s --help: %v", c.name, err)
+	for _, l := range []i18n.Lang{i18n.VI, i18n.EN} {
+		i18n.Set(l)
+		var root bytes.Buffer
+		rootHelp(&root)
+		for _, c := range commands() {
+			if c.short == "" {
+				t.Errorf("%s thiếu hướng dẫn tiếng %s", c.name, l)
+			}
+			if c.group != "" && !strings.Contains(root.String(), "  "+c.name+" ") {
+				t.Errorf("%s không có trong kyuc --help", c.name)
+			}
+			if err := c.run(context.Background(), []string{"--help"}); !errors.Is(err, flag.ErrHelp) {
+				t.Errorf("kyuc %s --help: %v", c.name, err)
+			}
 		}
 	}
 }
@@ -60,6 +69,24 @@ func TestEveryCommandHasHelp(t *testing.T) {
 var writeDoc = flag.Bool("update", false, "ghi lại docs/cli.md")
 
 func TestCLIDoc(t *testing.T) {
+	defer i18n.Set(i18n.Current())
+	for path, l := range map[string]i18n.Lang{"../../docs/cli.md": i18n.VI, "../../docs/en/cli.md": i18n.EN} {
+		i18n.Set(l)
+		got := cliDoc(t)
+		if *writeDoc {
+			if err := os.WriteFile(path, got, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if want, err := os.ReadFile(path); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("%s lệch với --help, chạy: make docs-cli (%v)", path, err)
+		}
+	}
+}
+
+func cliDoc(t *testing.T) []byte {
+	t.Helper()
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -72,11 +99,12 @@ func TestCLIDoc(t *testing.T) {
 		b, _ := io.ReadAll(r)
 		done <- b
 	}()
-	fmt.Print("# Lệnh kyuc\n\nFile này sinh từ `kyuc <lệnh> --help` bằng `make docs-cli`, không sửa tay.\n\n```text\n")
+	fmt.Print(i18n.T("# Lệnh kyuc\n\nFile này sinh từ `kyuc <lệnh> --help` bằng `make docs-cli`, không sửa tay.\n\n```text\n",
+		"# kyuc commands\n\nGenerated from `kyuc <command> --help` by `make docs-cli`, do not edit by hand.\n\n```text\n"))
 	rootHelp(os.Stdout)
 	fmt.Print("```\n")
 	for _, g := range groups {
-		fmt.Printf("\n## %s\n", g)
+		fmt.Printf("\n## %s\n", g.title())
 		for _, c := range commands() {
 			if c.group == g {
 				fmt.Printf("\n### kyuc %s\n\n```text\n", c.name)
@@ -86,15 +114,5 @@ func TestCLIDoc(t *testing.T) {
 		}
 	}
 	_ = w.Close()
-	got := <-done
-	const path = "../../docs/cli.md"
-	if *writeDoc {
-		if err := os.WriteFile(path, got, 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return
-	}
-	if want, err := os.ReadFile(path); err != nil || !bytes.Equal(got, want) {
-		t.Errorf("docs/cli.md lệch với --help, chạy: make docs-cli (%v)", err)
-	}
+	return <-done
 }

@@ -1,6 +1,7 @@
 import { memo } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 const components: Components = {
@@ -9,7 +10,7 @@ const components: Components = {
       {children}
     </a>
   ),
-  img: ({ alt, src }) => <span className="text-muted-foreground">[ảnh: {alt || String(src ?? '')}]</span>,
+  img: ({ alt, src }) => <span className="text-muted-foreground">{t.image(alt || String(src ?? ''))}</span>,
   h1: ({ children }) => <h3 className="font-semibold text-lg leading-snug">{children}</h3>,
   h2: ({ children }) => <h3 className="font-semibold text-base">{children}</h3>,
   h3: ({ children }) => <h4 className="font-semibold">{children}</h4>,

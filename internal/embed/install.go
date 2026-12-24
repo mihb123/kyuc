@@ -7,13 +7,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/mihb123/kyuc/internal/i18n"
 )
 
 const (
@@ -54,7 +55,7 @@ func HasDir(dir string) bool {
 func Install(ctx context.Context, dir string, progress func(string)) error {
 	build, ok := llamaBuilds[runtime.GOARCH]
 	if runtime.GOOS != "linux" || !ok {
-		return fmt.Errorf("embedding chưa hỗ trợ %s/%s, kyuc vẫn tìm bằng từ khoá", runtime.GOOS, runtime.GOARCH)
+		return i18n.Errorf("embedding chưa hỗ trợ %s/%s, kyuc vẫn tìm bằng từ khoá", "embedding does not support %s/%s yet, kyuc still searches by keyword", runtime.GOOS, runtime.GOARCH)
 	}
 	for _, d := range []string{"models", "log", "run"} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o700); err != nil {
@@ -62,7 +63,7 @@ func Install(ctx context.Context, dir string, progress func(string)) error {
 		}
 	}
 	if _, err := os.Stat(serverPath(dir)); err != nil {
-		progress("tải llama.cpp " + llamaTag + " (" + build.size + ")")
+		progress(i18n.T("tải llama.cpp ", "downloading llama.cpp ") + llamaTag + " (" + build.size + ")")
 		tgz := filepath.Join(dir, "llama.tar.gz")
 		if err := download(ctx, llamaURL+build.arch+".tar.gz", build.sum, tgz); err != nil {
 			return err
@@ -73,7 +74,7 @@ func Install(ctx context.Context, dir string, progress func(string)) error {
 		}
 	}
 	if _, err := os.Stat(modelPath(dir)); err != nil {
-		progress("tải model Bekko a25m (137 MB)")
+		progress(i18n.T("tải model Bekko a25m (137 MB)", "downloading the Bekko a25m model (137 MB)"))
 		if err := download(ctx, modelURL, modelSum, modelPath(dir)); err != nil {
 			return err
 		}
@@ -105,7 +106,7 @@ func download(ctx context.Context, url, sum, dst string) error {
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("tải %s: HTTP %d", url, res.StatusCode)
+		return i18n.Errorf("tải %s: HTTP %d", "download %s: HTTP %d", url, res.StatusCode)
 	}
 	tmp := dst + ".part"
 	defer os.Remove(tmp)
@@ -119,7 +120,7 @@ func download(ctx context.Context, url, sum, dst string) error {
 		return err
 	}
 	if got := hex.EncodeToString(h.Sum(nil)); got != sum {
-		return fmt.Errorf("%s sai sha256: %s", filepath.Base(dst), got)
+		return i18n.Errorf("%s sai sha256: %s", "%s has the wrong sha256: %s", filepath.Base(dst), got)
 	}
 	return os.Rename(tmp, dst)
 }
@@ -157,7 +158,7 @@ func unpack(tgz, dir string) error {
 			err = root.MkdirAll(name, 0o700)
 		case tar.TypeSymlink:
 			if filepath.Base(h.Linkname) != h.Linkname {
-				return fmt.Errorf("symlink lạ trong gói llama.cpp: %s", h.Linkname)
+				return i18n.Errorf("symlink lạ trong gói llama.cpp: %s", "unexpected symlink in the llama.cpp archive: %s", h.Linkname)
 			}
 			_ = root.Remove(name)
 			err = root.Symlink(h.Linkname, name)

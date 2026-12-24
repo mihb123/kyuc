@@ -2,11 +2,11 @@ package ingest
 
 import (
 	"encoding/json"
-	"fmt"
 	"path"
 	"path/filepath"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/source"
 )
 
@@ -28,7 +28,7 @@ func (g *Ingester) Original(uid, root string) (map[string]Call, error) {
 			}
 		}
 	}
-	return nil, fmt.Errorf("log gốc của %s không còn trên máy này, hãy dùng kiểu xem full", uid)
+	return nil, i18n.Errorf("log gốc của %s không còn trên máy này, hãy dùng kiểu xem full", "the original log of %s is no longer on this machine, use the full format", uid)
 }
 
 func mayHold(file, id string) bool {

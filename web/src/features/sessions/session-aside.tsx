@@ -5,6 +5,7 @@ import { AgentMark } from '@/components/shared/agent'
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/ui/collapsible'
 import type { Message, View } from '@/lib/api-types'
 import { clock, count, short } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { useLinks } from '@/lib/links'
 import { cn } from '@/lib/utils'
 
@@ -28,7 +29,7 @@ export function SessionAside({ view, asks, active, jump }: { view: View; asks: M
   const decisions = view.Decisions ?? []
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <Block title="Yêu cầu" total={asks.length}>
+      <Block title={t.session.requests} total={asks.length}>
         <ol className="flex flex-col">
           {asks.map((m) => (
             <li key={m.ID}>
@@ -40,7 +41,7 @@ export function SessionAside({ view, asks, active, jump }: { view: View; asks: M
           ))}
         </ol>
       </Block>
-      <Block title="Quyết định" total={decisions.length}>
+      <Block title={t.decisions} total={decisions.length}>
         <ul className="flex flex-col">
           {decisions.map((d) => (
             <li key={d.UID}>
@@ -52,7 +53,7 @@ export function SessionAside({ view, asks, active, jump }: { view: View; asks: M
           ))}
         </ul>
       </Block>
-      <Block title="Phiên con" total={view.Children.length}>
+      <Block title={t.childSessions} total={view.Children.length}>
         <ul className="flex flex-col">
           {view.Children.map((s) => (
             <li key={s.UID}>
@@ -64,7 +65,7 @@ export function SessionAside({ view, asks, active, jump }: { view: View; asks: M
           ))}
         </ul>
       </Block>
-      <Block title="File đã sửa" total={files.length}>
+      <Block title={t.editedFiles} total={files.length}>
         <ul className="flex max-h-72 flex-col overflow-y-auto px-2 text-sm">
           {files.map((path) => (
             <li key={path} title={path} className="truncate py-0.5 font-mono text-muted-foreground text-xs">
@@ -82,7 +83,7 @@ export function AsideFold({ children }: { children: ReactNode }) {
     <Collapsible className="rounded-xl border bg-card">
       <CollapsibleTrigger className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 text-left font-medium text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring data-panel-open:[&>svg]:rotate-90">
         <ChevronRightIcon className="size-4 text-muted-foreground transition-transform" />
-        Mục lục phiên
+        {t.session.contents}
       </CollapsibleTrigger>
       <CollapsiblePanel>
         <div className="border-t px-1.5 py-3">{children}</div>

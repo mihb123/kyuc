@@ -4,12 +4,14 @@ import { Panel } from '@/components/shared/page'
 import { Tooltip, TooltipPopup, TooltipTrigger } from '@/components/ui/tooltip'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import type { Activity } from '@/lib/api-types'
-import { count, day } from '@/lib/format'
+import { count, counted, day, dayKey, dayShort } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 interface Column {
   key: string
   label: string
+  short: string
   total: number
   parts: Activity[]
 }
@@ -21,9 +23,9 @@ function columns(rows: Activity[], days: number): Column[] {
     const at = new Date()
     at.setHours(12, 0, 0, 0)
     at.setDate(at.getDate() - days + 1 + i)
-    const [d, m, y] = day(at.getTime()).split('/')
-    const parts = byDay.get(`${y}-${m}-${d}`) ?? []
-    return { key: `${y}-${m}-${d}`, label: day(at.getTime()), parts, total: parts.reduce((sum, p) => sum + p.messages, 0) }
+    const key = dayKey(at)
+    const parts = byDay.get(key) ?? []
+    return { key, label: day(at.getTime()), short: dayShort(at.getTime()), parts, total: parts.reduce((sum, p) => sum + p.messages, 0) }
   })
 }
 
@@ -40,7 +42,7 @@ export function ActivityChart({ rows, days }: { rows: Activity[]; days: number }
   const step = Math.ceil(shown / (wide ? 6 : 3))
   return (
     <Panel
-      title={`Tin mỗi ngày, ${shown} ngày qua`}
+      title={t.home.chart(shown)}
       action={
         <div className="flex flex-wrap gap-x-4 text-[0.8125rem] text-muted-foreground">
           {AGENTS.map((name) => (
@@ -66,7 +68,7 @@ export function ActivityChart({ rows, days }: { rows: Activity[]; days: number }
               <Tooltip key={column.key}>
                 <TooltipTrigger
                   tabIndex={-1}
-                  aria-label={`${column.label}: ${count(column.total)} tin`}
+                  aria-label={`${column.label}: ${counted(t.messageCount, column.total)}`}
                   className="flex min-w-0 flex-1 flex-col justify-end px-px outline-none hover:bg-accent sm:px-0.5"
                 >
                   {column.parts.map((part) => (
@@ -76,10 +78,10 @@ export function ActivityChart({ rows, days }: { rows: Activity[]; days: number }
                 <TooltipPopup>
                   <div className="flex flex-col gap-0.5 tabular-nums">
                     <strong className="font-medium">{column.label}</strong>
-                    {column.parts.length === 0 && <span>Không có tin</span>}
+                    {column.parts.length === 0 && <span>{t.home.quiet}</span>}
                     {column.parts.map((part) => (
                       <span key={part.agent}>
-                        {agentName(part.agent)}: {count(part.messages)} tin, {count(part.sessions)} phiên
+                        {agentName(part.agent)}: {counted(t.messageCount, part.messages)}, {counted(t.sessionCount, part.sessions)}
                       </span>
                     ))}
                   </div>
@@ -93,7 +95,7 @@ export function ActivityChart({ rows, days }: { rows: Activity[]; days: number }
             .filter((_, i) => i % step === 0)
             .map((column) => (
               <span key={column.key} className="whitespace-nowrap" style={{ width: `${(step / shown) * 100}%` }}>
-                {column.label.slice(0, 5)}
+                {column.short}
               </span>
             ))}
         </div>

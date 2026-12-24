@@ -2,12 +2,12 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/search"
 )
 
@@ -40,7 +40,7 @@ func (a *App) Repo(ctx context.Context, project string) (string, error) {
 		}
 	}
 	if dir == "" {
-		return "", fmt.Errorf("dự án %s không có repo git trên máy này", p.Name)
+		return "", i18n.Errorf("dự án %s không có repo git trên máy này", "project %s has no git repo on this machine", p.Name)
 	}
 	return dir, nil
 }

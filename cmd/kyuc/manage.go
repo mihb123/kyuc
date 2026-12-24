@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mihb123/kyuc/internal/app"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/redact"
 	"github.com/mihb123/kyuc/internal/store"
 	"github.com/mihb123/kyuc/internal/textx"
@@ -22,7 +23,7 @@ import (
 func cmdProject(ctx context.Context, args []string) error {
 	fs := flags("project")
 	asJSON := jsonFlag(fs)
-	sameName := fs.Bool("same-name", false, "Dùng với merge: gộp mọi dự án trùng tên, trừ khi khác git remote")
+	sameName := fs.Bool("same-name", false, i18n.T("Dùng với merge: gộp mọi dự án trùng tên, trừ khi khác git remote", "With merge: merge every project that shares a name, unless the git remotes differ"))
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -30,7 +31,7 @@ func cmdProject(ctx context.Context, args []string) error {
 	return withApp(ctx, func(a *app.App) error {
 		if *sameName {
 			if len(pos) != 1 || pos[0] != "merge" {
-				return badUsage(fs.name, "--same-name chỉ dùng với: kyuc project merge --same-name")
+				return badUsage(fs.name, "--same-name chỉ dùng với: kyuc project merge --same-name", "--same-name only works as: kyuc project merge --same-name")
 			}
 			gs, err := a.Store.MergeSameName(ctx)
 			fmt.Print(app.SameNameText(gs))
@@ -82,7 +83,7 @@ func cmdProject(ctx context.Context, args []string) error {
 			}
 			return a.Store.RenameProject(ctx, p.UID, pos[2])
 		}
-		return badUsage(fs.name, "sai cách dùng: %s", strings.Join(pos, " "))
+		return badUsage(fs.name, "sai cách dùng: %s", "wrong usage: %s", strings.Join(pos, " "))
 	})
 }
 
@@ -93,10 +94,10 @@ func printProjects(ps []store.Project) {
 		for _, x := range p.Paths {
 			n += x.Sessions
 		}
-		fmt.Printf("%s  %s  %d phiên\n", p.Name, p.UID, n)
+		fmt.Printf("%s  %s  %s\n", p.Name, p.UID, app.SessionCount(n))
 		seen := map[string]bool{}
 		for _, x := range p.Paths {
-			fmt.Printf("    %s:%s  %d phiên, gần nhất %s\n", x.Host, x.Path, x.Sessions, app.Time(x.LastAt))
+			fmt.Printf(i18n.T("    %s:%s  %s, gần nhất %s\n", "    %s:%s  %s, latest %s\n"), x.Host, x.Path, app.SessionCount(x.Sessions), app.Time(x.LastAt))
 			if x.Remote != "" && !seen[x.Remote] {
 				seen[x.Remote] = true
 				remotes[x.Remote] = append(remotes[x.Remote], p.UID)
@@ -105,7 +106,7 @@ func printProjects(ps []store.Project) {
 	}
 	for r, uids := range remotes {
 		if len(uids) > 1 {
-			fmt.Printf("\nCùng repo %s, có thể gộp: kyuc project merge %s\n", r, strings.Join(uids, " "))
+			fmt.Printf(i18n.T("\nCùng repo %s, có thể gộp: kyuc project merge %s\n", "\nSame repo %s, you can merge: kyuc project merge %s\n"), r, strings.Join(uids, " "))
 		}
 	}
 }
@@ -126,7 +127,7 @@ func cmdSync(ctx context.Context, args []string) error {
 		}
 		r, err := transfer.Sync(ctx, a.Store, host)
 		if err == nil {
-			fmt.Printf("nhận %d phiên, gửi %d phiên\n", r.Pulled, r.Pushed)
+			fmt.Printf(i18n.T("nhận %d phiên, gửi %d phiên\n", "sessions received: %d, sent: %d\n"), r.Pulled, r.Pushed)
 		}
 		return err
 	})
@@ -146,7 +147,7 @@ func push(ctx context.Context, a *app.App, host string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return fmt.Sprintf("đã gửi %d phiên lên %s\n%s", r.Pushed, host, r.Merged), nil
+	return fmt.Sprintf(i18n.T("đã gửi %d phiên lên %s\n%s", "sessions sent: %d, to %s\n%s"), r.Pushed, host, r.Merged), nil
 }
 
 func cmdPush(ctx context.Context, args []string) error {
@@ -156,7 +157,7 @@ func cmdPush(ctx context.Context, args []string) error {
 		return err
 	}
 	if len(pos) > 1 {
-		return badUsage(fs.name, "thừa tham số %q", pos[1])
+		return badUsage(fs.name, "thừa tham số %q", "unexpected argument %q", pos[1])
 	}
 	return withApp(ctx, func(a *app.App) error {
 		out, err := push(ctx, a, strings.Join(pos, ""))
@@ -183,7 +184,7 @@ func cmdManifest(ctx context.Context, args []string) error {
 
 func cmdExport(ctx context.Context, args []string) error {
 	fs := flags("export")
-	stdin := fs.Bool("stdin", false, "Đọc danh sách phiên từ stdin, xuất ra stdout")
+	stdin := fs.Bool("stdin", false, i18n.T("Đọc danh sách phiên từ stdin, xuất ra stdout", "Read session ids from stdin, export to stdout"))
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -222,7 +223,7 @@ func cmdExport(ctx context.Context, args []string) error {
 		if err := errors.Join(transfer.Write(ctx, a.Store, f, uids), f.Close()); err != nil {
 			return err
 		}
-		fmt.Fprintf(os.Stderr, "đã xuất %d phiên\n", len(uids))
+		fmt.Fprintf(os.Stderr, i18n.T("đã xuất %d phiên\n", "sessions exported: %d\n"), len(uids))
 		fmt.Println(out)
 		return nil
 	})
@@ -234,7 +235,7 @@ func cmdImport(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	name, err := one(fs, pos, "file (hoặc - để đọc stdin)")
+	name, err := one(fs, pos, i18n.T("file (hoặc - để đọc stdin)", "file (or - to read stdin)"))
 	if err != nil {
 		return err
 	}
@@ -249,7 +250,7 @@ func cmdImport(ctx context.Context, args []string) error {
 			r = f
 		}
 		n, err := transfer.Read(ctx, a.Store, r)
-		fmt.Fprintf(os.Stderr, "đã nạp %d phiên\n", n)
+		fmt.Fprintf(os.Stderr, i18n.T("đã nạp %d phiên\n", "sessions imported: %d\n"), n)
 		return err
 	})
 }
@@ -266,7 +267,7 @@ func archive(ctx context.Context, name string, args []string, on bool) error {
 	if err != nil {
 		return err
 	}
-	ref, err := one(fs, pos, "phiên")
+	ref, err := one(fs, pos, i18n.T("phiên", "session"))
 	if err != nil {
 		return err
 	}
@@ -283,10 +284,10 @@ func archive(ctx context.Context, name string, args []string, on bool) error {
 	})
 }
 
-var errPreview = errors.New("chưa xoá gì; thêm --force để xoá hẳn")
+var errPreview = i18n.Errorf("chưa xoá gì; thêm --force để xoá hẳn", "nothing deleted; add --force to delete for good")
 
 func forceFlag(fs *flagSet) *bool {
-	return fs.Bool("force", false, "Xoá thật; không có cờ này thì chỉ xem trước")
+	return fs.Bool("force", false, i18n.T("Xoá thật; không có cờ này thì chỉ xem trước", "Really delete; without this flag it is only a preview"))
 }
 
 func cmdForget(ctx context.Context, args []string) error {
@@ -296,7 +297,7 @@ func cmdForget(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	ref, err := one(fs, pos, "phiên hoặc id quyết định")
+	ref, err := one(fs, pos, i18n.T("phiên hoặc id quyết định", "session or decision id"))
 	if err != nil {
 		return err
 	}
@@ -324,7 +325,7 @@ func cmdForget(ctx context.Context, args []string) error {
 			return err
 		}
 		for _, v := range append([]store.Session{s}, kids...) {
-			fmt.Printf("%s  %s  %d tin  %s\n", v.UID, app.Time(v.UpdatedAt), v.Messages, textx.Short(v.Title, 70))
+			fmt.Printf("%s  %s  %s  %s\n", v.UID, app.Time(v.UpdatedAt), app.MessageCount(v.Messages), textx.Short(v.Title, 70))
 		}
 		if !*force {
 			return errPreview
@@ -342,13 +343,13 @@ func cmdPrune(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	v, err := one(fs, pos, "số ngày, ví dụ 365d")
+	v, err := one(fs, pos, i18n.T("số ngày, ví dụ 365d", "number of days, for example 365d"))
 	if err != nil {
 		return err
 	}
 	m := days.FindStringSubmatch(v)
 	if m == nil {
-		return badUsage(fs.name, "số ngày %q phải có dạng 365d", v)
+		return badUsage(fs.name, "số ngày %q phải có dạng 365d", "number of days %q must look like 365d", v)
 	}
 	n, err := strconv.Atoi(m[1])
 	if err != nil {
@@ -360,7 +361,7 @@ func cmdPrune(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("%d phiên không có tin mới từ %s\n", count, app.Time(before))
+		fmt.Printf(i18n.T("%d phiên không có tin mới từ %s\n", "sessions without new messages since %[2]s: %[1]d\n"), count, app.Time(before))
 		if count == 0 {
 			return nil
 		}
@@ -381,7 +382,7 @@ func cmdRedact(ctx context.Context, args []string) error {
 			return err
 		}
 		n, err := a.Store.Rewrite(ctx, red.Clean)
-		fmt.Printf("đã che thêm ở %d chỗ\n", n)
+		fmt.Printf(i18n.T("đã che thêm ở %d chỗ\n", "places newly redacted: %d\n"), n)
 		return err
 	})
 }

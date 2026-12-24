@@ -1,12 +1,13 @@
 import { MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
 import { SegmentedControl, SegmentedControlItem } from '@/components/ui/segmented-control'
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
+import { t } from '@/lib/i18n'
 import { setTheme, THEMES, type Theme, useTheme } from '@/lib/theme'
 
 const LOOK = {
-  system: { label: 'Theo máy', icon: MonitorIcon },
-  light: { label: 'Sáng', icon: SunIcon },
-  dark: { label: 'Tối', icon: MoonIcon },
+  system: { label: t.shell.themes.system, icon: MonitorIcon },
+  light: { label: t.shell.themes.light, icon: SunIcon },
+  dark: { label: t.shell.themes.dark, icon: MoonIcon },
 } satisfies Record<Theme, { label: string; icon: typeof SunIcon }>
 
 export function ThemePicker({ compact }: { compact: boolean }) {
@@ -17,7 +18,7 @@ export function ThemePicker({ compact }: { compact: boolean }) {
     return (
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton tooltip={`Giao diện: ${label}`} aria-label={`Giao diện: ${label}. Bấm để đổi`} onClick={() => setTheme(next)}>
+          <SidebarMenuButton tooltip={`${t.shell.theme}: ${label}`} aria-label={t.shell.themeNow(label)} onClick={() => setTheme(next)}>
             <Icon />
           </SidebarMenuButton>
         </SidebarMenuItem>
@@ -26,8 +27,8 @@ export function ThemePicker({ compact }: { compact: boolean }) {
   }
   return (
     <div className="flex items-center justify-between gap-2 pl-2">
-      <span className="text-[0.8125rem]">Giao diện</span>
-      <SegmentedControl render={<fieldset aria-label="Giao diện" />} size="sm" className="bg-sidebar-accent">
+      <span className="text-[0.8125rem]">{t.shell.theme}</span>
+      <SegmentedControl render={<fieldset aria-label={t.shell.theme} />} size="sm" className="bg-sidebar-accent">
         {THEMES.map((name) => {
           const { label, icon: Icon } = LOOK[name]
           return (

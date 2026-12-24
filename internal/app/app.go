@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -11,13 +10,14 @@ import (
 
 	"github.com/mihb123/kyuc/internal/config"
 	"github.com/mihb123/kyuc/internal/daemon"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/ingest"
 	"github.com/mihb123/kyuc/internal/redact"
 	"github.com/mihb123/kyuc/internal/search"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
-var ErrNoCentral = errors.New("chưa có server trung tâm, chạy: kyuc install --central <ssh host>")
+var ErrNoCentral = i18n.Errorf("chưa có server trung tâm, chạy: kyuc install --central <ssh host>", "no central server set, run: kyuc install --central <ssh host>")
 
 type App struct {
 	Store  *store.Store
@@ -76,7 +76,7 @@ func (a *App) Here(ctx context.Context) (store.Project, bool, error) {
 	return p, err == nil, err
 }
 
-func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]search.Result, string, error) {
+func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]search.Result, i18n.Text, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var em search.Embedder
@@ -86,11 +86,11 @@ func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]searc
 	text, _ := search.Parse(q)
 	mean := search.Understand(ctx, a.Store, em, text)
 	if err := a.Refresh(ctx); err != nil {
-		return nil, "", err
+		return nil, i18n.Text{}, err
 	}
 	parsed, f, err := a.query(ctx, q, s)
 	if err != nil {
-		return nil, "", err
+		return nil, i18n.Text{}, err
 	}
 	if limit <= 0 {
 		limit = 10
@@ -105,7 +105,7 @@ func SplitRef(ref string) (string, int, error) {
 	}
 	v, err := strconv.Atoi(n)
 	if err != nil {
-		return "", 0, fmt.Errorf("ref %q phải có dạng agent:id#số", ref)
+		return "", 0, i18n.Errorf("ref %q phải có dạng agent:id#số", "ref %q must look like agent:id#number", ref)
 	}
 	return uid, v, nil
 }
@@ -116,7 +116,7 @@ type DecisionInput struct {
 
 func (a *App) Decide(ctx context.Context, in DecisionInput) (store.Decision, error) {
 	if strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Choice) == "" {
-		return store.Decision{}, errors.New("cần tiêu đề và lựa chọn đã chốt")
+		return store.Decision{}, i18n.Errorf("cần tiêu đề và lựa chọn đã chốt", "a title and the choice are required")
 	}
 	cwd, err := os.Getwd()
 	if err != nil {

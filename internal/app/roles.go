@@ -1,10 +1,10 @@
 package app
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
@@ -18,7 +18,7 @@ func ExpandRoles(in, can []string) ([]string, error) {
 	for _, r := range in {
 		r = strings.TrimSpace(r)
 		if !slices.Contains(can, r) {
-			return nil, fmt.Errorf("không có loại %q, chỉ có %s", r, strings.Join(can, ", "))
+			return nil, i18n.Errorf("không có loại %q, chỉ có %s", "no role %q, use one of: %s", r, strings.Join(can, ", "))
 		}
 		out = append(out, r)
 		if r == "agent" {

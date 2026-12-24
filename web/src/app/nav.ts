@@ -1,4 +1,5 @@
 import { GavelIcon, GitCommitHorizontalIcon, LayoutDashboardIcon, type LucideIcon, MessagesSquareIcon, SearchIcon } from 'lucide-react'
+import { t } from '@/lib/i18n'
 
 export interface Page {
   path: string
@@ -8,11 +9,11 @@ export interface Page {
 }
 
 export const PAGES: Page[] = [
-  { path: '/', label: 'Tổng quan', icon: LayoutDashboardIcon },
-  { path: '/sessions', label: 'Phiên chat', icon: MessagesSquareIcon, also: '/session' },
-  { path: '/commits', label: 'Commit', icon: GitCommitHorizontalIcon, also: '/range' },
-  { path: '/decisions', label: 'Quyết định', icon: GavelIcon },
-  { path: '/search', label: 'Tìm kiếm', icon: SearchIcon },
+  { path: '/', label: t.overview, icon: LayoutDashboardIcon },
+  { path: '/sessions', label: t.sessions, icon: MessagesSquareIcon, also: '/session' },
+  { path: '/commits', label: t.commits, icon: GitCommitHorizontalIcon, also: '/range' },
+  { path: '/decisions', label: t.decisions, icon: GavelIcon },
+  { path: '/search', label: t.search, icon: SearchIcon },
 ]
 
 const DETAIL: Record<string, string> = { '/range': '/commits', '/session': '/sessions' }

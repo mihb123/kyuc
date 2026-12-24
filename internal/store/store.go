@@ -15,13 +15,14 @@ import (
 
 	"modernc.org/sqlite"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/textx"
 )
 
 //go:embed migrations/*.sql
 var migrations embed.FS
 
-var ErrNotFound = errors.New("không tìm thấy")
+var ErrNotFound = i18n.Errorf("không tìm thấy", "not found")
 
 func init() {
 	sqlite.MustRegisterDeterministicScalarFunction("fold", 1, func(_ *sqlite.FunctionContext, args []driver.Value) (driver.Value, error) {
@@ -80,7 +81,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		return err
 	}
 	if cur > len(names) {
-		return fmt.Errorf("database ở phiên bản %d, mới hơn kyuc này (%d): cập nhật kyuc", cur, len(names))
+		return i18n.Errorf("database ở phiên bản %d, mới hơn kyuc này (%d): cập nhật kyuc", "the database is at version %d, newer than this kyuc (%d): update kyuc", cur, len(names))
 	}
 	for v := cur + 1; v <= len(names); v++ {
 		b, err := migrations.ReadFile(names[v-1])

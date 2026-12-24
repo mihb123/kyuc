@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/mihb123/kyuc/internal/blame"
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/textx"
 )
 
@@ -17,23 +18,23 @@ func WhyText(os []Origin, width int) string {
 			b.WriteString("\n")
 		}
 		first := o.Lines[0]
-		fmt.Fprintf(&b, "Dòng %s", spans(o.Lines))
+		fmt.Fprintf(&b, i18n.T("Dòng %s", "Lines %s"), spans(o.Lines))
 		if first.Source == blame.SourceNone {
 			fmt.Fprintf(&b, "  %s\n", unknown(first))
 			continue
 		}
 		fmt.Fprintf(&b, "  [%s] %s  %s\n", Time(first.At), first.Agent, first.Ref)
 		if g := guesses(o.Lines); len(g) > 0 {
-			fmt.Fprintf(&b, "  Đoán theo giờ commit: dòng %s\n", spans(g))
+			fmt.Fprintf(&b, i18n.T("  Đoán theo giờ commit: dòng %s\n", "  Guessed from the commit time: lines %s\n"), spans(g))
 		}
 		o.words(&b, width)
 		for _, d := range o.Decisions {
-			fmt.Fprintf(&b, "  Quyết định trong lượt chat này  %s · %s\n    Chọn: %s\n", d.UID, d.Title, d.Choice)
+			fmt.Fprintf(&b, i18n.T("  Quyết định trong lượt chat này  %s · %s\n    Chọn: %s\n", "  Decision in this turn  %s · %s\n    Chose: %s\n"), d.UID, d.Title, d.Choice)
 			if d.Why != "" {
-				fmt.Fprintf(&b, "    Vì: %s\n", d.Why)
+				fmt.Fprintf(&b, i18n.T("    Vì: %s\n", "    Why: %s\n"), d.Why)
 			}
 			if d.Rejected != "" {
-				fmt.Fprintf(&b, "    Đã loại: %s\n", d.Rejected)
+				fmt.Fprintf(&b, i18n.T("    Đã loại: %s\n", "    Rejected: %s\n"), d.Rejected)
 			}
 		}
 	}
@@ -42,23 +43,23 @@ func WhyText(os []Origin, width int) string {
 
 func (o Origin) words(b *strings.Builder, width int) {
 	for j, p := range o.Prompts {
-		label := "Bạn yêu cầu"
+		label := i18n.T("Bạn yêu cầu", "You asked")
 		if j < len(o.Prompts)-1 {
-			label = "Bạn nói trước đó"
+			label = i18n.T("Bạn nói trước đó", "You said before")
 		}
 		said(b, label, p, width)
 	}
 	if o.Proposal != nil {
-		said(b, "Agent đề xuất trước khi bạn trả lời", *o.Proposal, width)
+		said(b, i18n.T("Agent đề xuất trước khi bạn trả lời", "The agent proposed before your reply"), *o.Proposal, width)
 	}
 	for _, h := range o.Handoffs {
-		said(b, "Agent giao việc cho agent", h, width)
+		said(b, i18n.T("Agent giao việc cho agent", "One agent asked another"), h, width)
 	}
 	for _, n := range o.Notes {
 		if width > 0 {
 			n.Text = excerpt(n.Text, o.terms)
 		}
-		said(b, "Agent nói", n, width)
+		said(b, i18n.T("Agent nói", "The agent said"), n, width)
 	}
 }
 
@@ -97,7 +98,7 @@ func spans(rs []blame.Range) string {
 		out = append(out, span(r))
 	}
 	if len(merged) > maxSpans {
-		out = append(out, fmt.Sprintf("… (%d đoạn)", len(merged)))
+		out = append(out, fmt.Sprintf(i18n.T("… (%d đoạn)", "… (%d ranges)"), len(merged)))
 	}
 	return strings.Join(out, ", ")
 }
@@ -121,14 +122,14 @@ func span(r blame.Range) string {
 
 func unknown(r blame.Range) string {
 	if r.Commit != "" {
-		return "commit " + r.Commit + ", không thấy phiên chat nào"
+		return "commit " + r.Commit + i18n.T(", không thấy phiên chat nào", ", no session found")
 	}
-	return "chưa commit, không rõ ai sửa"
+	return i18n.T("chưa commit, không rõ ai sửa", "not committed, author unknown")
 }
 
 func guessed(r blame.Range) string {
 	if r.Source == blame.SourceCommit {
-		return " (đoán theo commit " + r.Commit + ")"
+		return i18n.T(" (đoán theo commit ", " (guessed from commit ") + r.Commit + ")"
 	}
 	return ""
 }
@@ -142,7 +143,7 @@ func BlameText(rs []blame.Range) string {
 		}
 		fmt.Fprintf(&b, "%s  [%s] %s%s  %s\n", span(r), Time(r.At), r.Agent, guessed(r), r.Ref)
 		if r.Ask != "" {
-			fmt.Fprintf(&b, "    yêu cầu %s: %s\n", r.AskRef, textx.Short(r.Ask, 200))
+			fmt.Fprintf(&b, i18n.T("    yêu cầu %s: %s\n", "    request %s: %s\n"), r.AskRef, textx.Short(r.Ask, 200))
 		}
 	}
 	return b.String()

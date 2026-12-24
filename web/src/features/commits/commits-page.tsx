@@ -11,7 +11,8 @@ import { RangeForm } from '@/features/range/range-form'
 import { useApi } from '@/hooks/use-api'
 import { useStable } from '@/hooks/use-stable'
 import type { Commit } from '@/lib/api-types'
-import { clock, count, groupByDay } from '@/lib/format'
+import { clock, count, counted, groupByDay } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { useLinks, useParamSetter } from '@/lib/links'
 import { cn } from '@/lib/utils'
 
@@ -79,7 +80,7 @@ const CommitRow = memo(function CommitRow({ commit: c, index, picked, inside, ab
           className="rounded-full bg-background dark:not-data-checked:bg-background before:rounded-full after:absolute after:-inset-3 **:data-[slot=checkbox-indicator]:rounded-full"
           checked={picked}
           onCheckedChange={() => onPick(c.hash, index)}
-          aria-label={`Chọn commit ${c.hash}`}
+          aria-label={t.commit.pick(c.hash)}
         />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 py-2.5">
@@ -105,7 +106,7 @@ const CommitRow = memo(function CommitRow({ commit: c, index, picked, inside, ab
         <div className="flex flex-wrap items-baseline gap-x-3 text-[0.8125rem] text-muted-foreground">
           <code className="text-xs">{c.hash}</code>
           <span>{c.author}</span>
-          <span className="tabular-nums">{count(c.files)} file</span>
+          <span className="tabular-nums">{counted(t.commit.files, c.files)}</span>
           <Lines added={count(c.added)} deleted={count(c.deleted)} />
         </div>
       </div>
@@ -125,19 +126,23 @@ function Selection({ picks, clear }: { picks: Pick[]; clear: () => void }) {
       <span className="text-sm">
         {newer ? (
           <>
-            <strong className="font-medium">{count(older.index - newer.index)} commit</strong>, sau <code>{older.hash}</code> đến <code>{newer.hash}</code>
+            <strong className="font-medium">{counted(t.commit.count, older.index - newer.index)}</strong>
+            {t.commit.after}
+            <code>{older.hash}</code> {t.to} <code>{newer.hash}</code>
           </>
         ) : (
           <>
-            Đã chọn <code>{older.hash}</code>. Chọn thêm một commit nữa.
+            {t.commit.pickedOne[0]}
+            <code>{older.hash}</code>
+            {t.commit.pickedOne[1]}
           </>
         )}
       </span>
       <div className="flex gap-2">
         <Button variant="ghost" onClick={clear}>
-          Bỏ chọn
+          {t.commit.clear}
         </Button>
-        {newer && <Button render={<Link to={links.range(older.hash, newer.hash)} />}>Xem khoảng này</Button>}
+        {newer && <Button render={<Link to={links.range(older.hash, newer.hash)} />}>{t.commit.view}</Button>}
       </div>
     </div>
   )
@@ -155,8 +160,8 @@ export function CommitsPage() {
   if (!project) {
     return (
       <>
-        <PageHeader title="Commit" />
-        <Nothing title="Chọn một dự án" hint="Mỗi repo có danh sách commit riêng. Chọn dự án ở thanh bên hoặc bấm Ctrl K." />
+        <PageHeader title={t.commits} />
+        <Nothing title={t.commit.pickProject} hint={t.commit.pickProjectHint} />
       </>
     )
   }
@@ -164,13 +169,13 @@ export function CommitsPage() {
   const within = (index: number) => older !== undefined && newer !== undefined && index >= newer.index && index <= older.index
   return (
     <>
-      <PageHeader title="Commit" description={`${query.data ? `${count(query.data.total)} commit. ` : ''}Chọn 2 commit để xem mọi thứ ở giữa.`}>
+      <PageHeader title={t.commits} description={`${query.data ? `${counted(t.commit.count, query.data.total)}. ` : ''}${t.commit.hint}`}>
         <RangeForm from="" to="" />
       </PageHeader>
       <Loaded query={query}>
         {({ items, total }) =>
           items.length === 0 ? (
-            <Nothing title="Repo chưa có commit nào" />
+            <Nothing title={t.commit.none} />
           ) : (
             <>
               <div className="flex flex-col gap-4">

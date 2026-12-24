@@ -12,7 +12,8 @@ import { AsideFold, SessionAside } from '@/features/sessions/session-aside'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { call } from '@/lib/api'
 import type { Message } from '@/lib/api-types'
-import { count, span } from '@/lib/format'
+import { counted, span } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { read, write } from '@/lib/storage'
 
 const PAGE = 150
@@ -91,15 +92,15 @@ function Chat({ uid, focus }: { uid: string; focus: number }) {
             <Agent name={s.Agent} />
             <span>{s.Project}</span>
             <span>{span(s.StartedAt, s.UpdatedAt)}</span>
-            <span>{count(s.Messages)} tin</span>
+            <span>{counted(t.messageCount, s.Messages)}</span>
             {s.Model && <span className="font-mono text-xs">{s.Model}</span>}
             {s.Branch && <span className="font-mono text-xs">{s.Branch}</span>}
-            {head.Parent && <RefLink to={head.Parent}>Phiên đã gọi phiên này</RefLink>}
+            {head.Parent && <RefLink to={head.Parent}>{t.callerSession}</RefLink>}
           </span>
         }
       >
         <Toggle
-          label="Hiện lệnh đã chạy"
+          label={t.session.showTools}
           checked={tools}
           onChange={(next) => {
             setTools(next)
@@ -113,7 +114,7 @@ function Chat({ uid, focus }: { uid: string; focus: number }) {
           {query.isError && <Failed error={query.error} retry={() => void query.refetch()} />}
           {query.hasPreviousPage && (
             <Button variant="outline" className="self-center" loading={query.isFetchingPreviousPage} onClick={() => void query.fetchPreviousPage()}>
-              Xem tin cũ hơn
+              {t.session.older}
             </Button>
           )}
           {blocks.map((block) =>
@@ -125,7 +126,7 @@ function Chat({ uid, focus }: { uid: string; focus: number }) {
           )}
           {query.hasNextPage && (
             <Button variant="outline" className="self-center" loading={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-              Xem tin tiếp theo
+              {t.session.newer}
             </Button>
           )}
         </div>
@@ -139,6 +140,6 @@ export function SessionPage() {
   const [params] = useSearchParams()
   const ref = params.get('ref') ?? ''
   const focus = Number(params.get('n')) || 0
-  if (!ref) return <Nothing title="Chưa chọn phiên" hint="Mở một phiên từ trang Phiên chat." />
+  if (!ref) return <Nothing title={t.session.notPicked} hint={t.session.notPickedHint} />
   return <Chat key={`${ref}#${focus}`} uid={ref} focus={focus} />
 }

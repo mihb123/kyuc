@@ -2,12 +2,11 @@ package app
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/search"
 	"github.com/mihb123/kyuc/internal/store"
 )
@@ -31,7 +30,7 @@ type Scope struct {
 func (a *App) Filter(ctx context.Context, s Scope) (store.Filter, error) {
 	f := store.Filter{Agent: s.Agent, File: s.File, Title: s.Title, Sessions: s.Sessions, Archived: s.Archived}
 	if s.Agent != "" && !slices.Contains(agents, s.Agent) {
-		return f, fmt.Errorf("agent %q phải là %s", s.Agent, strings.Join(agents, ", "))
+		return f, i18n.Errorf("agent %q phải là %s", "agent %q must be one of: %s", s.Agent, strings.Join(agents, ", "))
 	}
 	var err error
 	if f.Roles, err = ExpandRoles(s.Roles, AllRoles); err != nil {
@@ -82,14 +81,14 @@ func (a *App) Project(ctx context.Context, ref string) (store.Project, error) {
 func (a *App) query(ctx context.Context, q string, s Scope) (search.Query, store.Filter, error) {
 	parsed, terms := search.Parse(q)
 	if strings.TrimSpace(parsed.Text) == "" && len(terms) == 0 {
-		return parsed, store.Filter{}, errors.New("thiếu nội dung tìm")
+		return parsed, store.Filter{}, i18n.Errorf("thiếu nội dung tìm", "nothing to search for")
 	}
 	var from, to int64
 	var not []store.Filter
 	for _, t := range terms {
 		if isTime(t.Key) {
 			if t.Not {
-				return parsed, store.Filter{}, fmt.Errorf("không loại trừ được theo %s, hãy dùng after:… hoặc before:…", t.Key)
+				return parsed, store.Filter{}, i18n.Errorf("không loại trừ được theo %s, hãy dùng after:… hoặc before:…", "%s cannot be excluded, use after:… or before:…", t.Key)
 			}
 			x, y, err := period(t.Value)
 			if err != nil {
@@ -108,7 +107,7 @@ func (a *App) query(ctx context.Context, q string, s Scope) (search.Query, store
 		}
 		if t.Key == "is" {
 			if t.Value != "archived" {
-				return parsed, store.Filter{}, fmt.Errorf("is:%s không có, chỉ có is:archived", t.Value)
+				return parsed, store.Filter{}, i18n.Errorf("is:%s không có, chỉ có is:archived", "no filter is:%s, only is:archived", t.Value)
 			}
 			s.Archived = !t.Not
 			continue

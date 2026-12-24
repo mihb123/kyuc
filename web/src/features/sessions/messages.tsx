@@ -8,6 +8,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@/components/
 import { edited, summary, toolName } from '@/features/sessions/tools'
 import type { Message } from '@/lib/api-types'
 import { clock, day, dayLabel, short, time } from '@/lib/format'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 const LONG = 1800
@@ -55,7 +56,7 @@ function ToolCall({ message: m, open }: { message: Message; open: boolean }) {
       <CollapsibleTrigger className={trigger}>
         <ChevronRightIcon />
         <span className="shrink-0 font-medium">{toolName(m.Tool)}</span>
-        {m.Failed && <Badge variant="error">Lỗi</Badge>}
+        {m.Failed && <Badge variant="error">{t.session.failed}</Badge>}
         <code className="min-w-0 truncate text-muted-foreground text-xs">{short(m.Input, 200)}</code>
       </CollapsibleTrigger>
       <CollapsiblePanel>
@@ -81,7 +82,7 @@ export const ToolGroup = memo(function ToolGroup({ messages, focus }: { messages
             {summary(messages)}
             {files.length > 0 && <span className="font-mono text-foreground text-xs"> {files.join(', ')}</span>}
           </span>
-          {failed > 0 && <Badge variant="error">{failed} lỗi</Badge>}
+          {failed > 0 && <Badge variant="error">{t.session.failedCount(failed)}</Badge>}
         </CollapsibleTrigger>
         <CollapsiblePanel>
           <div className="ml-3.5 flex flex-col border-l pl-2">
@@ -109,7 +110,7 @@ export const TextMessage = memo(function TextMessage({ message: m, agent, day: l
   const [open, setOpen] = useState(focused)
   const mine = m.Role === 'user'
   const mark = mine ? <PersonMark /> : asked ? <AgentMark name="" /> : <AgentMark name={agent} />
-  const who = mine ? 'Bạn' : asked ? 'Agent khác' : agentName(agent)
+  const who = mine ? t.you : asked ? t.otherAgent : agentName(agent)
   return (
     <>
       {label && (
@@ -136,7 +137,7 @@ export const TextMessage = memo(function TextMessage({ message: m, agent, day: l
             {long && (
               <Button variant="ghost" size="sm" className="mt-1 -ml-2" aria-expanded={open} onClick={() => setOpen(!open)}>
                 <CornerDownRightIcon />
-                {open ? 'Thu gọn' : 'Xem cả tin'}
+                {open ? t.session.less : t.session.more}
               </Button>
             )}
           </div>

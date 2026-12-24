@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
@@ -42,7 +43,7 @@ func File(ctx context.Context, st *store.Store, project store.Project, root, pat
 		to = len(lines)
 	}
 	if from > to {
-		return nil, fmt.Errorf("file chỉ có %d dòng", len(lines))
+		return nil, i18n.Errorf("file chỉ có %d dòng", "the file only has %d lines", len(lines))
 	}
 	rel, err := filepath.Rel(root, path)
 	if err != nil {
