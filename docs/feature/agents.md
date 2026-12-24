@@ -9,7 +9,7 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 `kyuc install` (chạy lại được nhiều lần):
 
 1. Tải model embedding, kiểm sha256. Bỏ qua: `--no-model`.
-2. Đăng ký MCP `kyuc` cho Claude, Codex, agy; có `--central <host>` thì thêm `kyuc-central`.
+2. Đăng ký MCP `kyuc` cho Claude, Codex, agy và gỡ MCP `kyuc-central` của v0.10.0.
 3. Thêm mục giữa `KYUC_START` và `KYUC_END` vào `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`.
 4. Ghi hướng dẫn sử dụng [SKILL.md](../../internal/setup/SKILL.md) thành skill `kyuc` ở `~/.claude/skills`, `~/.codex/skills` (không có thì `~/.agents/skills`), `~/.gemini/config/skills`. Các thư mục cùng trỏ về một chỗ thì chỉ ghi một lần.
 5. Bật service `kyuc`, nhắc `loginctl enable-linger` nếu máy chưa bật. Bỏ qua: `--no-service`.
@@ -24,7 +24,7 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 | `kyuc_blame` | Dòng code do yêu cầu và quyết định nào sinh ra |
 | `kyuc_range` | Mọi thứ giữa 2 commit |
 | `kyuc_push` | Đẩy lên server trung tâm; chỉ có khi đã đặt `central` |
-| `kyuc_central_search`, `_show`, `_decisions` | MCP `kyuc-central`: đọc trên [server trung tâm](projects-sync.md#server-trung-tâm) |
+| `central: true` ở `kyuc_search`, `kyuc_show`, `kyuc_decisions` | Đọc trên [server trung tâm](projects-sync.md#server-trung-tâm) |
 
 ## Tiếp tục một phiên
 

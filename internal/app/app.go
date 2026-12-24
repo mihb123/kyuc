@@ -17,6 +17,8 @@ import (
 	"github.com/mihb123/kyuc/internal/store"
 )
 
+var ErrNoCentral = errors.New("chưa có server trung tâm, chạy: kyuc install --central <ssh host>")
+
 type App struct {
 	Store  *store.Store
 	Cfg    config.Config

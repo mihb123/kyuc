@@ -28,7 +28,7 @@ const (
 
 ` + "`kyuc`" + ` lưu mọi phiên chat của Claude, Codex, agy trên máy này (người dùng với agent, agent với agent).
 
-- Trước khi hỏi lại người dùng hoặc đổi hướng một thứ đã có, tìm xem đã chốt gì: MCP ` + "`kyuc_search`" + ` hoặc ` + "`kyuc search \"<câu hỏi, có dấu>\"`" + ` (tên riêng, mã thì đặt trong ngoặc kép; ngoài dự án hiện tại thì ` + "`--all`" + `); mở đoạn gốc bằng ` + "`kyuc_show`" + ` / ` + "`kyuc show <ref>`" + `.
+- Trước khi hỏi lại người dùng hoặc đổi hướng một thứ đã có, tìm xem đã chốt gì: MCP ` + "`kyuc_search`" + ` hoặc ` + "`kyuc search \"<câu hỏi, có dấu>\"`" + ` (tên riêng, mã thì đặt trong ngoặc kép; ngoài dự án hiện tại thì ` + "`--all`" + `, việc làm ở máy khác thì ` + "`--central`" + `, MCP là ` + "`central: true`" + `); mở đoạn gốc bằng ` + "`kyuc_show`" + ` / ` + "`kyuc show <ref>`" + `.
 - Khi người dùng chốt một lựa chọn mà có phương án khác bị loại (kiến trúc, thư viện, luồng nghiệp vụ, phạm vi), ghi một lần: ` + "`kyuc_decide`" + ` hoặc ` + "`kyuc decide \"<vấn đề>\" --choice \"…\" --why \"…\" --rejected \"…\"`" + `. Không ghi việc vặt, không ghi điều chưa được chốt.
 - Muốn biết vì sao một dòng code có mặt: ` + "`kyuc_blame`" + ` / ` + "`kyuc blame file:dòng`" + `.
 - Muốn xem mọi thứ giữa 2 commit (commit, file, yêu cầu, quyết định, phiên chat): ` + "`kyuc_range`" + ` / ` + "`kyuc range A..B`" + `. Hướng dẫn đầy đủ: skill ` + "`kyuc`" + `.
@@ -38,10 +38,9 @@ const (
 )
 
 type Installer struct {
-	Home    string
-	Bin     string
-	Central []string
-	Log     func(format string, args ...any)
+	Home string
+	Bin  string
+	Log  func(format string, args ...any)
 }
 
 func (i Installer) Agents() []string {
@@ -83,7 +82,7 @@ func (i Installer) mcp(ctx context.Context, agent string, add bool) error {
 	if err := i.server(ctx, agent, "kyuc", []string{i.Bin, "mcp"}, add); err != nil {
 		return err
 	}
-	return i.server(ctx, agent, "kyuc-central", i.Central, add && len(i.Central) > 0)
+	return i.server(ctx, agent, "kyuc-central", nil, false)
 }
 
 func (i Installer) server(ctx context.Context, agent, name string, argv []string, add bool) error {

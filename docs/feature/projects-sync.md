@@ -16,9 +16,12 @@ Giữ chat theo dự án, gộp được dự án nằm ở nhiều nơi, và t�
 Một máy giữ lịch sử của mọi máy. Mỗi máy cần kyuc và ssh được vào server:
 
 ```bash
-kyuc install --central myserver   # một lần; thêm MCP kyuc-central, chạy trên server qua ssh, chỉ đọc
+kyuc install --central myserver   # một lần
 kyuc push                         # đẩy phần server còn thiếu, giữ nguyên dữ liệu máy này
+kyuc search --central '"tailscale"' # đọc trên server qua ssh; có ở search, show, decisions
 ```
+
+Agent dùng cùng MCP `kyuc`, thêm `central: true`. Server chỉ có phần đã đẩy, nên mặc định vẫn đọc ở máy này.
 
 Đẩy xong, server gộp các dự án trùng tên (`kyuc project merge --same-name`). Trùng tên mà khác git remote thì không gộp, chỉ báo. Dự án đã tách (`split`) thì đổi tên để lần sau không bị gộp lại.
 
@@ -26,7 +29,8 @@ kyuc push                         # đẩy phần server còn thiếu, giữ ngu
 
 - `internal/store/projects.go` — gộp, tách, đổi tên; `MergeSameName`
 - `internal/store/transfer.go` — `Manifest`, `Export`, `Import`
-- `internal/transfer/ssh.go` — `Sync`, `Push`
+- `internal/transfer/ssh.go` — `Sync`, `Push`, `Run`
+- `cmd/kyuc/central.go` — `--central` của CLI; `internal/mcpsrv/central.go` — `central: true` của MCP
 - `internal/store/read.go` — `SetArchived`, `DeleteSession`, `Prune`
 
 ## Luồng đồng bộ
