@@ -19,13 +19,27 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 | Công cụ MCP | Việc |
 |---|---|
 | `kyuc_search` | Tìm, nhận mọi bộ lọc của CLI |
-| `kyuc_show` | Mở đoạn chat |
+| `kyuc_show` | Mở đoạn chat, hoặc đọc trọn một phiên theo trang 25.000 ký tự |
 | `kyuc_decide`, `kyuc_decisions` | Ghi, liệt kê quyết định |
 | `kyuc_blame` | Dòng code do yêu cầu và quyết định nào sinh ra |
 | `kyuc_range` | Mọi thứ giữa 2 commit |
 
+## Tiếp tục một phiên
+
+Người dùng nói "tiếp tục session <id>", agent nạp skill `kyuc`, đọc hết phiên bằng `kyuc show <id> --format steps --max 25000`, đối chiếu với hiện trạng repo rồi làm tiếp.
+
+| `--format` | Lời chat | Lệnh | Kết quả tool |
+|---|---|---|---|
+| `prose` | có | | |
+| `steps` | có | có, mỗi lệnh 400 ký tự | |
+| `full` | có | có | cắt ở khoảng 2.000 ký tự |
+| `raw` | có | có, kèm nội dung ghi vào file | đủ, đọc lại log gốc và che secret; log đã xoá thì báo lỗi |
+
+`--max` dừng trước khi quá số ký tự và in lệnh của trang sau ra stderr.
+
 ## Code map
 
+- `internal/app/view.go` — `ShowAs`; `internal/app/text.go` — `PageText`; `internal/ingest/original.go` — đọc lại log gốc
 - `internal/setup/setup.go` — `Install`, `Uninstall`, `Service`, `Connected`; `kyuc.service`, `SKILL.md`
 - `internal/mcpsrv/server.go` — công cụ MCP và lời dặn cho agent
 - `internal/update/update.go` — `kyuc update`

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mihb123/kyuc/internal/search"
 	"github.com/mihb123/kyuc/internal/store"
@@ -67,22 +68,37 @@ func head(b *strings.Builder, v View) {
 	b.WriteString("\n")
 }
 
+type Page struct {
+	Steps bool
+	Width int
+	Max   int
+}
+
+const stepWidth = 400
+
 func ViewText(v View, width int) string {
+	s, _ := PageText(v, Page{Width: width})
+	return s
+}
+
+func PageText(v View, p Page) (string, int) {
 	var b strings.Builder
 	head(&b, v)
-	for _, m := range v.Messages {
-		if m.Role == "tool" {
-			mark := ""
-			if m.Failed {
-				mark = " (lỗi)"
-			}
-			fmt.Fprintf(&b, "\n#%d %s%s: %s\n", m.N, m.Tool, mark, m.Input)
-			if m.Output != "" {
-				fmt.Fprintf(&b, "  → %s\n", strings.ReplaceAll(clip(m.Output, width), "\n", "\n    "))
-			}
-			continue
+	if p.Max > 0 && (p.Width <= 0 || p.Width > p.Max) {
+		p.Width = p.Max
+	}
+	size, tool := utf8.RuneCountInString(b.String()), false
+	for i, m := range v.Messages {
+		s := messageText(m, p)
+		if !p.Steps || !tool || m.Role != "tool" {
+			s = "\n" + s
 		}
-		fmt.Fprintf(&b, "\n#%d [%s] %s\n%s\n", m.N, Time(m.TS), roleNames[m.Role], clip(m.Text, width))
+		tool = m.Role == "tool"
+		size += utf8.RuneCountInString(s)
+		if p.Max > 0 && size > p.Max && i > 0 {
+			return b.String(), m.N
+		}
+		b.WriteString(s)
 	}
 	if len(v.Children) > 0 {
 		b.WriteString("\nPhiên con:\n")
@@ -90,7 +106,25 @@ func ViewText(v View, width int) string {
 			fmt.Fprintf(&b, "  %s  %s  %d tin  %s\n", Time(c.StartedAt), c.UID, c.Messages, textx.Short(c.Title, 70))
 		}
 	}
-	return b.String()
+	return b.String(), 0
+}
+
+func messageText(m store.Message, p Page) string {
+	if m.Role != "tool" {
+		return fmt.Sprintf("#%d [%s] %s\n%s\n", m.N, Time(m.TS), roleNames[m.Role], clip(m.Text, p.Width))
+	}
+	mark := ""
+	if m.Failed {
+		mark = " (lỗi)"
+	}
+	if p.Steps {
+		return fmt.Sprintf("#%d %s%s: %s\n", m.N, m.Tool, mark, textx.Short(m.Input, stepWidth))
+	}
+	s := fmt.Sprintf("#%d %s%s: %s\n", m.N, m.Tool, mark, m.Input)
+	if m.Output != "" {
+		s += fmt.Sprintf("  → %s\n", strings.ReplaceAll(clip(m.Output, p.Width), "\n", "\n    "))
+	}
+	return s
 }
 
 func OutlineText(v View) string {

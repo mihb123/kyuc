@@ -50,9 +50,11 @@ func commands() []command {
 		{groupFind, "show", "[REF]", "Mở đoạn chat quanh một ref, hoặc cả phiên", cmdShow, [][2]string{ref},
 			`Kiểu xem (--format):
   prose    lời người dùng và agent
-  full     thêm lệnh, input và output của tool
+  steps    thêm lệnh agent đã chạy, bỏ kết quả của tool
+  full     thêm input và output của tool, phần dài bị cắt
+  raw      như full nhưng không cắt, đọc lại từ log gốc của agent
   outline  chỉ các yêu cầu, quyết định và file đã sửa`,
-			[]string{"kyuc show claude:75ad04d0#112", "kyuc show claude:75ad04d0 --format outline", "kyuc show claude:75ad04d0 --role user", "kyuc show claude:75ad04d0 -m 1-40 --format full"}},
+			[]string{"kyuc show claude:75ad04d0#112", "kyuc show 75ad04d0 --format steps --max 25000", "kyuc show 75ad04d0 --format raw > phien.txt", "kyuc show claude:75ad04d0 --format outline", "kyuc show claude:75ad04d0 --role user", "kyuc show claude:75ad04d0 -m 1-40 --format full"}},
 		{groupFind, "sessions", "", "Liệt kê phiên chat, mới nhất trước", cmdSessions, nil, "",
 			[]string{"kyuc sessions --all --agent codex --from 7d"}},
 		{groupFind, "tree", "[REF]", "Xem cây phiên: agent nào gọi agent nào", cmdTree, [][2]string{ref},

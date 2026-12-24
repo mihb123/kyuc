@@ -76,6 +76,41 @@ func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool, ro
 	return v, err
 }
 
+var ShowFormats = []string{"prose", "steps", "full", "raw"}
+
+func (a *App) ShowAs(ctx context.Context, ref string, from, to int, format string, roles []string) (View, error) {
+	v, err := a.Show(ctx, ref, from, to, format != "prose", roles)
+	if err != nil {
+		return v, err
+	}
+	switch format {
+	case "steps":
+		for i := range v.Messages {
+			v.Messages[i].Output = ""
+		}
+	case "raw":
+		err = a.uncut(v)
+	}
+	return v, err
+}
+
+func (a *App) uncut(v View) error {
+	in, err := a.Ingester()
+	if err != nil {
+		return err
+	}
+	raw, err := in.Original(v.Session.UID, v.Session.Root)
+	if err != nil {
+		return err
+	}
+	for i, m := range v.Messages {
+		if o, ok := raw[m.Key]; ok && m.Role == "tool" {
+			v.Messages[i].Input, v.Messages[i].Output = o.Input, o.Output
+		}
+	}
+	return nil
+}
+
 func (a *App) Outline(ctx context.Context, ref string, roles []string) (View, error) {
 	s, err := a.Session(ctx, ref)
 	if err != nil {

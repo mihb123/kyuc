@@ -10,3 +10,4 @@
 | `kyuc range`: mọi thứ giữa 2 commit; skill `kyuc` tự cài cho mọi agent | xong 23/12/2026 |
 | Tìm theo nghĩa dưới 1 giây, model nhẹ hơn, khôi phục dấu | xong 23/12/2026 |
 | `kyuc blame`: từ dòng code về yêu cầu của bạn và quyết định của agent, tính cả code ghi bằng lệnh shell | xong 23/12/2026 |
+| Đọc trọn một phiên (`show --format steps`, `raw`, chia trang), skill `kyuc` tự tiếp tục phiên theo id | xong 24/12/2026 |

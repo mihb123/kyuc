@@ -139,8 +139,9 @@ Tham số:
 
 Cờ:
       --current            Phiên Claude Code đang chạy lệnh này
-      --format <KIỂU>      Kiểu xem: prose, full hoặc outline [mặc định: prose]
+      --format <KIỂU>      Kiểu xem: prose, steps, full, raw hoặc outline [mặc định: prose]
       --json               In kết quả dạng JSON
+      --max <KÝ TỰ>        Dừng trước khi vượt số ký tự này và in lệnh xem trang tiếp theo
   -m, --messages <KHOẢNG>  Khoảng tin, ví dụ 1-40
       --role <AI>          Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool
   -w, --width <KÝ TỰ>      Cắt mỗi tin ở số ký tự này
@@ -148,11 +149,15 @@ Cờ:
 
 Kiểu xem (--format):
   prose    lời người dùng và agent
-  full     thêm lệnh, input và output của tool
+  steps    thêm lệnh agent đã chạy, bỏ kết quả của tool
+  full     thêm input và output của tool, phần dài bị cắt
+  raw      như full nhưng không cắt, đọc lại từ log gốc của agent
   outline  chỉ các yêu cầu, quyết định và file đã sửa
 
 Ví dụ:
   kyuc show claude:75ad04d0#112
+  kyuc show 75ad04d0 --format steps --max 25000
+  kyuc show 75ad04d0 --format raw > phien.txt
   kyuc show claude:75ad04d0 --format outline
   kyuc show claude:75ad04d0 --role user
   kyuc show claude:75ad04d0 -m 1-40 --format full
