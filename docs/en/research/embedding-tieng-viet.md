@@ -2,6 +2,22 @@
 
 Measured on real chat history, on an i5-9500T using only the CPU. Each question is worded differently from the original text and has one target chunk. The sample is small: one question is worth about 0.03 within each group. Higher MRR is better, 1 means always first.
 
+## Round 4: GPU models and English queries (2026-12-25)
+
+2,043 sessions, 32,218 chunks with vectors. 70 target chunks, each asked in 3 ways: Vietnamese with diacritics, without, and English. A model running locally wrote the questions; they were searched across all projects with the real `kyuc search` command.
+
+| MRR (R@1 / R@5) | With diacritics | Without | English |
+|---|---|---|---|
+| Before (v0.15.0) | 0.631 (0.51 / 0.79) | 0.648 (0.56 / 0.77) | 0.429 (0.33 / 0.59) |
+| Light model, English ranking fixed | 0.631 (0.51 / 0.79) | 0.648 (0.56 / 0.77) | 0.496 (0.39 / 0.70) |
+| **With a GPU machine** | **0.775 (0.70 / 0.89)** | **0.735 (0.64 / 0.87)** | **0.757 (0.66 / 0.87)** |
+
+- **Speaker priority:** a weight of 3 keeps agent messages at 52% of the top 5 on 46 queries agents really ran (before: 58%). A weight of 1.2 gives 70%, with an MRR of 0.790 without diacritics. This weight was chosen on the same 70 targets; the other factors were tuned on a separate set.
+- **Time:** 1.2–1.3 seconds per query on a Quadro RTX 8000 while the GPU was also running another model; the light model takes 0.6 seconds.
+- **Models compared** on 8,146 chunks, vectors only, MRR with diacritics / English: Nemotron-3.5-Embed-8B 0.812 / 0.822; the 1B version 0.741 / 0.733. Cutting 8B to 1024 int8 dimensions: 0.795 / 0.799; 512 dimensions is clearly worse (0.749 with diacritics).
+- **Reranking**, 60 questions of each kind, MRR with diacritics / English: the 1B version 0.843 / 0.826; the 8B version 0.850 / 0.848 but about 3 seconds per query, so it was rejected.
+- **Rejected:** adding the session title and the previous request to the chunk when reranking: MRR with diacritics fell from 0.839 to 0.778.
+
 ## Round 3: the user's words first, commits added (2026-12-25)
 
 68 questions written before looking at any result, searched inside each project, over about 23,000 chunks with vectors including 11,000 commits. Targets: 26 user messages, 14 agent messages, 8 decisions, 20 commits.

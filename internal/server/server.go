@@ -83,6 +83,7 @@ func (s *Server) handler() (http.Handler, error) {
 	mux.Handle("GET /api/", s.signedIn(web.API(s.app).ServeHTTP))
 	mux.Handle("GET /rpc/manifest", s.signedIn(s.manifest))
 	mux.Handle("POST /rpc/push", s.signedIn(s.push))
+	mux.Handle("POST /rpc/gpu/{op}", s.signedIn(s.gpu))
 	mux.Handle("POST /rpc/{op}", s.signedIn(s.call))
 	same := http.NewCrossOriginProtection()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -117,6 +118,21 @@ func (s *Server) call(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": i18n.ErrorIn(err, web.Language(r.URL.Query())), "code": "no_op"})
 		return
 	}
+	web.Reply(w, r, v, err)
+}
+
+func (s *Server) gpu(w http.ResponseWriter, r *http.Request) {
+	op := r.PathValue("op")
+	if op != "next" && op != "done" {
+		http.NotFound(w, r)
+		return
+	}
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxCall))
+	if err != nil {
+		web.Reply(w, r, nil, err)
+		return
+	}
+	v, err := s.app.Client.GPU(r.Context(), op, b)
 	web.Reply(w, r, v, err)
 }
 

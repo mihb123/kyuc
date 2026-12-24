@@ -30,20 +30,34 @@ const (
 
 var ErrNotInstalled = i18n.Errorf("chưa cài model embedding, chạy: kyuc model pull", "the embedding model is not installed, run: kyuc model pull")
 
+type spec struct {
+	name, model, server string
+	dim                 int
+	args                []string
+	env                 func(context.Context) ([]string, error)
+	missing             error
+	wait                time.Duration
+}
+
 type Engine struct {
-	dir     string
-	threads int
-	mu      sync.Mutex
-	cmd     *exec.Cmd
-	exited  chan struct{}
-	client  *http.Client
-	idle    *time.Timer
-	busy    int
-	asking  atomic.Int32
+	spec
+	dir    string
+	mu     sync.Mutex
+	cmd    *exec.Cmd
+	exited chan struct{}
+	client *http.Client
+	idle   *time.Timer
+	busy   int
+	asking atomic.Int32
 }
 
 func New(dir string, threads int) *Engine {
-	e := &Engine{dir: dir, threads: threads}
+	return engine(dir, spec{name: "llama", model: modelPath(dir), server: serverPath(dir), dim: Dim, missing: ErrNotInstalled, wait: time.Minute,
+		args: []string{"--pooling", "mean", "-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1", "-t", strconv.Itoa(threads)}})
+}
+
+func engine(dir string, sp spec) *Engine {
+	e := &Engine{spec: sp, dir: dir}
 	d := net.Dialer{}
 	e.client = &http.Client{Timeout: 5 * time.Minute, Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return d.DialContext(ctx, "unix", e.socket())
@@ -51,7 +65,7 @@ func New(dir string, threads int) *Engine {
 	return e
 }
 
-func (e *Engine) socket() string { return filepath.Join(e.dir, "run", "llama.sock") }
+func (e *Engine) socket() string { return filepath.Join(e.dir, "run", e.name+".sock") }
 
 func (e *Engine) Query(ctx context.Context, q string) ([]byte, error) {
 	e.asking.Add(1)
@@ -92,11 +106,26 @@ func (e *Engine) giveWay(ctx context.Context) error {
 }
 
 func (e *Engine) embed(ctx context.Context, in []string) ([][]byte, error) {
+	raw, err := e.vectors(ctx, map[string]any{"input": in}, len(in))
+	if err != nil {
+		return nil, err
+	}
+	out := make([][]byte, len(raw))
+	for i, v := range raw {
+		if len(v) < e.dim {
+			return nil, i18n.Errorf("llama-server trả vector %d chiều ở vị trí %d", "llama-server returned a vector with %d dimensions at position %d", len(v), i)
+		}
+		out[i] = quantize(v[:e.dim])
+	}
+	return out, nil
+}
+
+func (e *Engine) vectors(ctx context.Context, ask map[string]any, n int) ([][]float32, error) {
 	if err := e.acquire(ctx); err != nil {
 		return nil, err
 	}
 	defer e.release()
-	body, err := json.Marshal(map[string]any{"input": in})
+	body, err := json.Marshal(ask)
 	if err != nil {
 		return nil, err
 	}
@@ -114,28 +143,27 @@ func (e *Engine) embed(ctx context.Context, in []string) ([][]byte, error) {
 		msg, _ := io.ReadAll(io.LimitReader(res.Body, 500))
 		return nil, fmt.Errorf("llama-server %d: %s", res.StatusCode, msg)
 	}
-	var out struct {
+	var got struct {
 		Data []struct {
 			Index     int       `json:"index"`
 			Embedding []float32 `json:"embedding"`
 		} `json:"data"`
 	}
-	if err := json.NewDecoder(res.Body).Decode(&out); err != nil {
+	if err := json.NewDecoder(res.Body).Decode(&got); err != nil {
 		return nil, err
 	}
-	vecs := make([][]byte, len(in))
-	for _, d := range out.Data {
-		if d.Index < 0 || d.Index >= len(in) || len(d.Embedding) != Dim {
-			return nil, i18n.Errorf("llama-server trả vector %d chiều ở vị trí %d", "llama-server returned a vector with %d dimensions at position %d", len(d.Embedding), d.Index)
+	out := make([][]float32, n)
+	for _, d := range got.Data {
+		if d.Index >= 0 && d.Index < n {
+			out[d.Index] = d.Embedding
 		}
-		vecs[d.Index] = quantize(d.Embedding)
 	}
-	for _, v := range vecs {
-		if v == nil {
+	for _, v := range out {
+		if len(v) == 0 {
 			return nil, i18n.Errorf("llama-server trả thiếu vector", "llama-server returned too few vectors")
 		}
 	}
-	return vecs, nil
+	return out, nil
 }
 
 func (e *Engine) acquire(ctx context.Context) error {
@@ -151,6 +179,12 @@ func (e *Engine) acquire(ctx context.Context) error {
 	}
 	e.busy++
 	return nil
+}
+
+func (e *Engine) warm(ctx context.Context) {
+	if e.acquire(ctx) == nil {
+		e.release()
+	}
 }
 
 func (e *Engine) release() {
@@ -181,17 +215,25 @@ func (e *Engine) running() bool {
 }
 
 func (e *Engine) start(ctx context.Context) error {
-	if !Installed(e.dir) {
-		return ErrNotInstalled
+	if !exist(e.model, e.server) {
+		return e.missing
+	}
+	env := os.Environ()
+	if e.env != nil {
+		more, err := e.env(ctx)
+		if err != nil {
+			return err
+		}
+		env = append(env, more...)
 	}
 	_ = os.Remove(e.socket())
-	log, err := os.Create(filepath.Join(e.dir, "log", "llama.log"))
+	log, err := os.Create(filepath.Join(e.dir, "log", e.name+".log"))
 	if err != nil {
 		return err
 	}
 	defer log.Close()
-	cmd := exec.CommandContext(context.WithoutCancel(ctx), serverPath(e.dir), "-m", modelPath(e.dir), "--embeddings", "--pooling", "mean",
-		"-c", "2048", "-b", "2048", "-ub", "2048", "-np", "1", "--no-warmup", "-t", strconv.Itoa(e.threads), "--host", e.socket(), "--offline")
+	cmd := exec.CommandContext(context.WithoutCancel(ctx), e.server, append([]string{"-m", e.model, "--embeddings", "--no-warmup", "--host", e.socket(), "--offline"}, e.args...)...)
+	cmd.Env = env
 	cmd.Stdout, cmd.Stderr = log, log
 	cmd.SysProcAttr = &syscall.SysProcAttr{Pdeathsig: syscall.SIGTERM}
 	if err := cmd.Start(); err != nil {
@@ -201,7 +243,7 @@ func (e *Engine) start(ctx context.Context) error {
 	exited := make(chan struct{})
 	go func() { _ = cmd.Wait(); close(exited) }()
 	e.cmd, e.exited = cmd, exited
-	deadline := time.After(60 * time.Second)
+	deadline := time.After(e.wait)
 	tick := time.NewTicker(10 * time.Millisecond)
 	defer tick.Stop()
 	for {
@@ -213,7 +255,7 @@ func (e *Engine) start(ctx context.Context) error {
 			return i18n.Errorf("llama-server dừng ngay khi chạy, xem %s", "llama-server stopped right after starting, see %s", log.Name())
 		case <-deadline:
 			e.stop()
-			return i18n.Errorf("llama-server không sẵn sàng sau 60 giây", "llama-server was not ready after 60 seconds")
+			return i18n.Errorf("llama-server không sẵn sàng sau %s", "llama-server was not ready after %s", e.wait)
 		case <-tick.C:
 			if e.healthy(ctx) {
 				return nil

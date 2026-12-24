@@ -21,11 +21,13 @@ Hỏi bằng tiếng Việt hoặc tiếng Anh tự nhiên, ra đúng đoạn ch
 - `internal/search/query.go` — `Parse`: tách bộ lọc, cụm loại trừ
 - `internal/app/scope.go`, `period.go` — đổi bộ lọc và thời gian thành `store.Filter`
 - `internal/store/search.go` — `Filter`, `MatchText`, `EachVector`, `Latest`
-- `internal/search/search.go` — `Run`: trộn hai cách tìm, bỏ trùng
+- `internal/search/search.go` — `Run`: trộn hai cách tìm, xếp hạng lại bằng GPU (`rerank`), bỏ trùng
 - `internal/search/quick.go` — `Quick`: tìm qua Meilisearch, lỗi thì dùng SQLite
 - `internal/meili/` — tải, chạy Meilisearch; `internal/daemon/find.go`, `internal/store/find.go` — nạp chỉ mục
 - `internal/source/git.go` — đọc commit
-- `internal/embed/` — chạy model, tạo vector
+- `internal/embed/` — chạy model nhẹ, tạo vector; `gpu.go` — model GPU
+- `internal/worker/` — hàng đợi việc cho máy GPU; `internal/daemon/gpu.go` — nối vào tiến trình nền
+- `internal/textx/vietnamese.go` — nhận ra tiếng Việt không dấu
 - `internal/accent/`, `internal/store/accent.go` — khôi phục dấu
 - `internal/app/ask.go` — `Ask`
 
@@ -33,11 +35,10 @@ Hỏi bằng tiếng Việt hoặc tiếng Anh tự nhiên, ra đúng đoạn ch
 
 1. Tách bộ lọc; không có từ nào thì trả tin mới nhất khớp bộ lọc.
 2. Từ khoá: lấy 200 đoạn theo BM25 trên hai cột `raw` (có dấu) và `folded` (bỏ dấu).
-3. Song song, nếu không có `"cụm"`: câu không dấu được khôi phục dấu, rồi lấy 200 đoạn gần nghĩa nhất, tương đồng từ 0,30.
+3. Song song: câu tiếng Việt không dấu được khôi phục dấu, rồi lấy 200 đoạn gần nghĩa nhất. Có `"cụm"` thì chỉ giữ đoạn chứa đúng cụm đó; câu chỉ gồm cụm trong ngoặc kép thì bỏ bước này.
 4. Trộn theo thứ hạng (RRF, k = 20), rồi nhân trọng số theo người nói.
-5. Bỏ đoạn trùng, cắt trích đoạn 320 ký tự.
-
-Câu sau bước 3 vẫn không có dấu tiếng Việt, ví dụ câu tiếng Anh, thì xếp theo từ khoá; đoạn chỉ gần nghĩa nối vào sau.
+5. Có máy GPU: xếp lại 16 đoạn gần nghĩa nhất và 10 đoạn khớp từ khoá nhất theo điểm của model xếp hạng, độ gần nghĩa và người nói.
+6. Bỏ đoạn trùng, cắt trích đoạn 320 ký tự.
 
 ## Ưu tiên theo người nói
 
@@ -66,6 +67,21 @@ Model [Bekko a25m](https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m-GGU
 - Tắt bằng `"embedding": false`.
 
 **Khôi phục dấu:** model gần như không hiểu tiếng Việt không dấu. `kyuc` đếm từ và cặp từ trong chính lịch sử chat, rồi chọn chuỗi có dấu hợp lý nhất cho câu hỏi. Bản có dấu chỉ dùng để tìm theo nghĩa, từ khoá vẫn dùng câu gốc.
+
+## Model GPU
+
+Tuỳ chọn, bật bằng `kyuc model gpu on` trên máy Linux amd64 có GPU NVIDIA. Kết quả đúng hơn hẳn, nhất là câu tiếng Anh: [số đo](../research/embedding-tieng-viet.md).
+
+| Việc | Model | Tải về |
+|---|---|---|
+| Vector (int8, 1024 chiều đầu) | Nemotron-3.5-Embed-8B, Q8 | 8,5 GB |
+| Xếp hạng lại | Nemotron-3.5-Rerank-1B, f16 | 2,3 GB |
+| Chạy model | llama.cpp bản CUDA 12.8 | 0,85 GB |
+
+- Máy GPU tự gọi ra để nhận việc: của chính nó và của server trung tâm nếu đã `kyuc login`. Không mở cổng nào.
+- Vector lớn nằm ở cột `fine`, cạnh vector nhẹ ở cột `vec`. Đủ 80% mới dùng; chưa đủ, hoặc máy GPU không trả lời trong 12 giây, thì dùng model nhẹ.
+- Chọn GPU còn trống nhiều bộ nhớ nhất; nhả bộ nhớ sau 30 phút rảnh. Câu tìm đầu tiên sau khi nhả mất khoảng 7 giây để nạp lại.
+- Giấy phép hai model: OpenMDW-1.1.
 
 ## Quy tắc & lưu ý
 

@@ -36,8 +36,10 @@ func serverPath(dir string) string {
 	return filepath.Join(dir, "llama-"+llamaTag, "llama-server")
 }
 
-func Installed(dir string) bool {
-	for _, p := range []string{modelPath(dir), serverPath(dir)} {
+func Installed(dir string) bool { return exist(modelPath(dir), serverPath(dir)) }
+
+func exist(paths ...string) bool {
+	for _, p := range paths {
 		if _, err := os.Stat(p); err != nil {
 			return false
 		}
@@ -118,6 +120,9 @@ func unpack(tgz, dir string) error {
 			return err
 		}
 		name := filepath.Clean(h.Name)
+		if top, rest, ok := strings.Cut(name, "/"); ok && strings.HasPrefix(top, "cudart-llama-"+llamaTag) {
+			name = filepath.Join("llama-"+llamaTag, rest)
+		}
 		if !strings.HasPrefix(name, "llama-"+llamaTag) {
 			continue
 		}

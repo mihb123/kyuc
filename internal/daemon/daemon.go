@@ -23,6 +23,7 @@ import (
 	"github.com/mihb123/kyuc/internal/ingest"
 	"github.com/mihb123/kyuc/internal/meili"
 	"github.com/mihb123/kyuc/internal/store"
+	"github.com/mihb123/kyuc/internal/worker"
 )
 
 const (
@@ -40,7 +41,9 @@ type server struct {
 	find *meili.Engine
 	mu   sync.Mutex
 
-	wake, wakeFind chan struct{}
+	wake, wakeFind, wakeFine chan struct{}
+
+	hub *worker.Hub
 
 	push    func(context.Context) error
 	pushing sync.Mutex
@@ -61,12 +64,12 @@ func Lock() (io.Closer, error) {
 	return f, nil
 }
 
-func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ingester, push func(context.Context) error) error {
+func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ingester, push func(context.Context) error, central *worker.Source) error {
 	if err := os.MkdirAll(filepath.Join(config.DataDir(), "log"), 0o700); err != nil {
 		return err
 	}
 	s := &server{st: st, cfg: cfg, in: in, em: embed.New(config.DataDir(), cfg.Threads), find: meili.New(config.DataDir()),
-		wake: make(chan struct{}, 1), wakeFind: make(chan struct{}, 1), asked: make(chan chan struct{}), push: push}
+		wake: make(chan struct{}, 1), wakeFind: make(chan struct{}, 1), wakeFine: make(chan struct{}, 1), hub: worker.NewHub(), asked: make(chan chan struct{}), push: push}
 	defer s.em.Close()
 	defer s.find.Close()
 	_ = os.Remove(config.Socket())
@@ -84,12 +87,15 @@ func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ing
 	wg.Go(func() { s.sendLoop(ctx) })
 	if cfg.EmbeddingOn() {
 		wg.Go(func() { s.embedLoop(ctx) })
+		wg.Go(func() { s.fineLoop(ctx) })
+		wg.Go(func() { s.work(ctx, central) })
 	}
 	wg.Go(func() { s.findLoop(ctx) })
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /sync", s.handleSync)
 	mux.HandleFunc("POST /embed", s.handleEmbed)
 	mux.HandleFunc("POST /find", s.handleFind)
+	s.gpuRoutes(mux)
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	stop := context.AfterFunc(ctx, func() { _ = srv.Close() })
 	defer stop()
@@ -109,7 +115,7 @@ func (s *server) sync(ctx context.Context) (ingest.Stats, error) {
 	}
 	if st.Messages > 0 {
 		slog.Info(i18n.T("nạp", "loaded"), "files", st.Files, "messages", st.Messages, "children", st.Linked)
-		for _, c := range []chan struct{}{s.wake, s.wakeFind} {
+		for _, c := range []chan struct{}{s.wake, s.wakeFind, s.wakeFine} {
 			select {
 			case c <- struct{}{}:
 			default:
@@ -165,7 +171,7 @@ func (s *server) scanLoop(ctx context.Context) {
 func (s *server) embedLoop(ctx context.Context) {
 	retry := time.NewTicker(time.Minute)
 	defer retry.Stop()
-	if err := s.st.UseModel(ctx, embed.Model); err != nil {
+	if err := s.st.UseModel(ctx, store.Light, embed.Model); err != nil {
 		slog.Error(i18n.T("đổi model", "switching model failed"), "err", err)
 		return
 	}
@@ -175,7 +181,7 @@ func (s *server) embedLoop(ctx context.Context) {
 		} else if done {
 			slog.Info(i18n.T("đã học lại thống kê dấu", "relearned accent statistics"))
 		}
-		if err := s.embedPending(ctx); err != nil && ctx.Err() == nil {
+		if err := s.fill(ctx, store.Light, embed.Batch, s.em.Documents); err != nil && ctx.Err() == nil {
 			slog.Warn(i18n.T("tạo vector", "creating vectors failed"), "err", err)
 		}
 		select {
@@ -187,9 +193,9 @@ func (s *server) embedLoop(ctx context.Context) {
 	}
 }
 
-func (s *server) embedPending(ctx context.Context) error {
+func (s *server) fill(ctx context.Context, sp store.Space, batch int, embedAll func(context.Context, []string) ([][]byte, error)) error {
 	for ctx.Err() == nil {
-		todo, err := s.st.PendingVectors(ctx, embed.Batch)
+		todo, err := s.st.PendingVectors(ctx, sp, batch)
 		if err != nil || len(todo) == 0 {
 			return err
 		}
@@ -197,11 +203,11 @@ func (s *server) embedPending(ctx context.Context) error {
 		for i, t := range todo {
 			ids[i], texts[i] = t.ID, t.Text
 		}
-		vecs, err := s.em.Documents(ctx, texts)
+		vecs, err := embedAll(ctx, texts)
 		if err != nil {
 			return err
 		}
-		if err := s.st.SaveVectors(ctx, ids, vecs); err != nil {
+		if err := s.st.SaveVectors(ctx, sp, ids, vecs); err != nil {
 			return err
 		}
 	}

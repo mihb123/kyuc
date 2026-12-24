@@ -45,7 +45,7 @@ Cài đặt và vận hành:
   uninstall   Gỡ kết nối và tiến trình nền, giữ dữ liệu
   update      Kiểm tra hoặc cài bản mới từ GitHub
   lang        Xem hoặc đổi ngôn ngữ của kyuc
-  model       Tải model embedding và Meilisearch
+  model       Tải model embedding và Meilisearch, bật model GPU
   serve       Chạy tiến trình nền ở cửa sổ này
   mcp         Chạy MCP server qua stdio cho agent
 
@@ -740,12 +740,16 @@ Ví dụ:
 ### kyuc model
 
 ```text
-Tải model embedding và Meilisearch
+Tải model embedding và Meilisearch, bật model GPU
 
-Cách dùng: kyuc model [CỜ] pull
+Cách dùng: kyuc model [CỜ] pull | gpu on | gpu off
 
 Cờ:
   -h, --help  In hướng dẫn này
+
+gpu on tải model lớn (khoảng 12 GB, cần khoảng 16 GB bộ nhớ GPU NVIDIA) rồi dùng nó để tìm theo nghĩa và xếp hạng lại kết quả.
+Máy đã kyuc login thì tính luôn cho server trung tâm, nên server không cần GPU. Máy GPU tắt thì kyuc tự dùng lại model nhẹ.
+gpu off chỉ ngừng dùng; xoá file ở thư mục gpu trong thư mục dữ liệu.
 ```
 
 ### kyuc serve

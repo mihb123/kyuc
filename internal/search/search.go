@@ -3,10 +3,12 @@ package search
 import (
 	"context"
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/mihb123/kyuc/internal/embed"
 	"github.com/mihb123/kyuc/internal/i18n"
@@ -18,38 +20,101 @@ const (
 	pool          = 200
 	rrfK          = 20
 	minSimilarity = 0.3
+	minFine       = 0.2
+	nearRanked    = 16
+	textRanked    = 10
+	rankScale     = 10
+	nearScale     = 7.7
+	roleScale     = 3
 	minCoverage   = 0.8
 	snippetWidth  = 320
 )
 
 type Embedder interface {
 	Query(ctx context.Context, q string) ([]byte, error)
+	Fine(ctx context.Context, q string) ([]byte, error)
+	Rank(ctx context.Context, q string, docs []string) ([]float64, error)
 }
 
 type Meaning struct {
-	done chan struct{}
-	vec  []byte
-	only bool
-	err  error
+	done              chan struct{}
+	em                Embedder
+	text              string
+	light, fine       []byte
+	lightErr, fineErr error
 }
 
 func Understand(ctx context.Context, st *store.Store, em Embedder, q Query) *Meaning {
-	if em == nil || quoted.MatchString(q.Text) || len(textx.Words(q.Text)) == 0 {
+	if em == nil || len(textx.Words(quoted.ReplaceAllString(q.Text, " "))) == 0 {
 		return nil
 	}
-	m := &Meaning{done: make(chan struct{})}
+	m := &Meaning{done: make(chan struct{}), em: em, text: strings.ReplaceAll(q.Text, `"`, " ")}
 	go func() {
 		defer close(m.done)
-		text := q.Text
-		if !textx.HasAccent(text) {
-			if text, m.err = st.RestoreAccents(ctx, text); m.err != nil {
+		if textx.UnaccentedVietnamese(m.text) {
+			if m.text, m.lightErr = st.RestoreAccents(ctx, m.text); m.lightErr != nil {
+				m.fineErr = m.lightErr
 				return
 			}
-			m.only = !textx.HasAccent(text)
 		}
-		m.vec, m.err = em.Query(ctx, text)
+		var wg sync.WaitGroup
+		wg.Go(func() { m.light, m.lightErr = em.Query(ctx, m.text) })
+		wg.Go(func() { m.fine, m.fineErr = em.Fine(ctx, m.text) })
+		wg.Wait()
 	}()
 	return m
+}
+
+type found struct {
+	ids   []int64
+	sim   map[int64]float64
+	fine  bool
+	ready float64
+}
+
+func (m *Meaning) search(ctx context.Context, st *store.Store, f store.Filter) (found, error) {
+	<-m.done
+	if m.fineErr == nil {
+		got, err := nearest(ctx, st, store.Fine, m.fine, minFine, f)
+		if err != nil || got.ready >= minCoverage {
+			got.fine = true
+			return got, err
+		}
+	}
+	if m.lightErr != nil {
+		return found{}, m.lightErr
+	}
+	return nearest(ctx, st, store.Light, m.light, minSimilarity, f)
+}
+
+func (m *Meaning) rerank(ctx context.Context, hits map[int64]store.Hit, text []int64, near found, ids []int64) []int64 {
+	pick := slices.Concat(near.ids[:min(len(near.ids), nearRanked)], text[:min(len(text), textRanked)])
+	slices.Sort(pick)
+	pick = slices.DeleteFunc(slices.Compact(pick), func(id int64) bool { _, ok := hits[id]; return !ok })
+	if len(pick) < 2 {
+		return ids
+	}
+	docs := make([]string, len(pick))
+	for i, id := range pick {
+		docs[i] = hits[id].Part()
+	}
+	scores, err := m.em.Rank(ctx, m.text, docs)
+	if err != nil || len(scores) != len(pick) {
+		return ids
+	}
+	score := map[int64]float64{}
+	for i, id := range pick {
+		score[id] = rankScale*scores[i] + nearScale*max(near.sim[id], minFine) + roleScale*math.Log(weight(hits[id]))
+	}
+	sort.SliceStable(pick, func(i, j int) bool { return score[pick[i]] > score[pick[j]] })
+	return append(pick, slices.DeleteFunc(ids, func(id int64) bool { _, ok := score[id]; return ok })...)
+}
+
+func weight(h store.Hit) float64 {
+	if w := weights[h.Role]; w > 0 && h.Replaced == "" {
+		return w
+	}
+	return 1
 }
 
 type Result struct {
@@ -86,32 +151,39 @@ func Run(ctx context.Context, st *store.Store, mean *Meaning, query Query, f sto
 		return nil, i18n.Text{}, err
 	}
 	var note i18n.Text
-	var near []int64
-	blend := false
+	var near found
 	if mean != nil {
-		var covered float64
-		near, covered, err = nearest(ctx, st, mean, f)
+		near, err = mean.search(ctx, st, f)
 		if err != nil {
 			note = i18n.Textf("chỉ tìm theo từ khoá: %v", "keyword search only: %v", err)
-		} else if covered < minCoverage {
-			note = i18n.Textf("đang tạo vector (%.0f%%), tạm ưu tiên từ khoá", "creating vectors (%.0f%%), keywords rank first for now", covered*100)
+		} else if near.ready < minCoverage {
+			note = i18n.Textf("đang tạo vector (%.0f%%), tạm ưu tiên từ khoá", "creating vectors (%.0f%%), keywords rank first for now", near.ready*100)
 		}
-		blend = !mean.only && covered >= minCoverage
+		if quoted.MatchString(q) {
+			exact := map[int64]bool{}
+			for _, id := range text {
+				exact[id] = true
+			}
+			near.ids = slices.DeleteFunc(near.ids, func(id int64) bool { return !exact[id] })
+		}
 	}
-	ids := slices.Concat(text, near)
+	ids := slices.Concat(text, near.ids)
 	slices.Sort(ids)
 	ids = slices.Compact(ids)
 	hits, err := st.Hits(ctx, ids)
 	if err != nil {
 		return nil, note, err
 	}
-	score := rank(hits, text, near, blend)
+	score := rank(hits, text, near.ids, near.ready >= minCoverage)
 	sort.Slice(ids, func(i, j int) bool {
 		if score[ids[i]] != score[ids[j]] {
 			return score[ids[i]] > score[ids[j]]
 		}
 		return ids[i] > ids[j]
 	})
+	if near.fine {
+		ids = mean.rerank(ctx, hits, text, near, ids)
+	}
 	out, err := results(ctx, st, hits, ids, textx.Words(textx.Fold(q)), query.Exclude, limit)
 	return out, note, err
 }
@@ -120,11 +192,7 @@ func rank(hits map[int64]store.Hit, text, near []int64, blend bool) map[int64]fl
 	score := map[int64]float64{}
 	add := func(list []int64, base int) {
 		for i, id := range list {
-			w := weights[hits[id].Role]
-			if w == 0 || hits[id].Replaced != "" {
-				w = 1
-			}
-			score[id] += w / float64(base+i+1)
+			score[id] += weight(hits[id]) / float64(base+i+1)
 		}
 	}
 	add(text, rrfK)
@@ -254,33 +322,23 @@ func stripQuestion(s string) string {
 	return strings.Join(out, " ")
 }
 
-func nearest(ctx context.Context, st *store.Store, mean *Meaning, f store.Filter) ([]int64, float64, error) {
-	<-mean.done
-	if mean.err != nil {
-		return nil, 0, mean.err
-	}
-	type scored struct {
-		id  int64
-		sim float64
-	}
-	var all []scored
+func nearest(ctx context.Context, st *store.Store, sp store.Space, vec []byte, floor float64, f store.Filter) (found, error) {
+	out := found{sim: map[int64]float64{}}
 	have, total := 0, 0
-	if err := st.EachVector(ctx, f, func(id int64, vec []byte) {
+	if err := st.EachVector(ctx, sp, f, func(id int64, v []byte) {
 		total++
-		if len(vec) == 0 {
+		if len(v) == 0 {
 			return
 		}
 		have++
-		if sim := embed.Cosine(mean.vec, vec); sim >= minSimilarity {
-			all = append(all, scored{id, sim})
+		if sim := embed.Cosine(vec, v); sim >= floor {
+			out.ids, out.sim[id] = append(out.ids, id), sim
 		}
 	}); err != nil {
-		return nil, 0, err
+		return found{}, err
 	}
-	sort.Slice(all, func(i, j int) bool { return all[i].sim > all[j].sim })
-	out := make([]int64, 0, pool)
-	for _, s := range all[:min(len(all), pool)] {
-		out = append(out, s.id)
-	}
-	return out, float64(have) / float64(max(total, 1)), nil
+	sort.Slice(out.ids, func(i, j int) bool { return out.sim[out.ids[i]] > out.sim[out.ids[j]] })
+	out.ids = out.ids[:min(len(out.ids), pool)]
+	out.ready = float64(have) / float64(max(total, 1))
+	return out, nil
 }

@@ -36,6 +36,7 @@ If the new version added a migration, the old one cannot open the database: back
 | `embedding` | `true` | When off, search uses keywords only |
 | `meilisearch` | `true` | When off, Meilisearch is not downloaded or run; `kyuc find` uses SQLite |
 | `threads` | `2` | CPU threads for embedding |
+| `gpu` | `false` | Use the GPU models on this machine; change it with `kyuc model gpu on` or `off` |
 | `central` | empty | Address of the [central server](feature/server.md); written by `kyuc login` |
 | `auto_push` | `true` | Push new data to the central server automatically |
 | `server` | empty | Port and allowed accounts when this machine is the server; written by `kyuc server on` |

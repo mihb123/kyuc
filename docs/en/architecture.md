@@ -27,6 +27,7 @@ flowchart LR
 | Once signed in, read from the server; without a connection, read this machine | One answer for every machine; still works offline |
 | The server opens through `tailscale serve` | https and device identity are built in, no port is open to the internet |
 | Scan vectors directly, no extension | A few tens of thousands of chunks, 384 bytes each |
+| The GPU machine calls the server to fetch work | The server needs no GPU and the GPU machine opens no port; when it is off, the server uses the light model |
 | Embedding runs as a child process | The Go binary stays pure, no CGO; it stops after 30 idle minutes |
 
 ## Packages
@@ -43,7 +44,8 @@ internal/ingest     redacts, cuts, loads into the DB
 internal/redact     hides secrets
 internal/store      SQLite, migrations, every SQL statement
 internal/search     parses queries, ranks results
-internal/embed      the embedding model
+internal/embed      the embedding model, the GPU models
+internal/worker     job queue for the GPU machine
 internal/meili      runs Meilisearch for kyuc find
 internal/fetch      downloads files, checks sha256
 internal/accent     restores Vietnamese diacritics
@@ -65,6 +67,7 @@ Who may import whom: `test/arch/layout_test.go`. SQL lives only in `internal/sto
 |---|---|
 | Load new log lines, link child sessions | Every 15 seconds, and right away when a read command runs |
 | Create missing vectors | When new messages arrive; retried every minute |
+| Fetch GPU work from this machine and the central server | Always, when `"gpu": true` |
 | Push new data to the central server | After each log load, when signed in |
 | Serve as the central server | When `kyuc server on` was run |
 | Relearn diacritics statistics | When messages grow by 5%, or after data is deleted or redacted again |

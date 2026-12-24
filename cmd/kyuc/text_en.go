@@ -228,8 +228,11 @@ With --role it prints only the commits and what the chosen side said, without th
 		examples: []string{"kyuc lang en", "KYUC_LANG=vi kyuc --help"},
 	},
 	"model": {
-		args:  "pull",
-		short: "Download the embedding model and Meilisearch",
+		args:  "pull | gpu on | gpu off",
+		short: "Download the embedding model and Meilisearch, turn on the GPU models",
+		long: `gpu on downloads the large models (about 12 GB, needs about 16 GB of NVIDIA GPU memory) and uses them to search by meaning and to rerank results.
+When this machine is signed in with kyuc login, it also does this work for the central server, so the server needs no GPU. When the GPU machine is off, kyuc goes back to the light model.
+gpu off only stops using them; the files are in the gpu folder of the data directory.`,
 	},
 	"serve": {short: "Run the background service in this window"},
 	"mcp": {
