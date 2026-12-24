@@ -42,7 +42,7 @@ func commands() []command {
 	return []command{
 		{groupFind, "search", "<CÂU HỎI>...", "Tìm trong lịch sử chat và quyết định", cmdSearch,
 			[][2]string{{"<CÂU HỎI>...", "Từ cần tìm, \"cụm\", và bộ lọc như agent:claude"}}, queryHelp,
-			[]string{`kyuc search "vì sao bỏ squash merge"`, `kyuc search --all '"tailscale" after:3mo'`, `kyuc search 'wrote:scripts/ship.sh#L20-L40'`}},
+			[]string{`kyuc search "vì sao bỏ squash merge"`, `kyuc search --all '"tailscale" after:3mo'`, `kyuc search 'wrote:scripts/ship.sh#L20-L40'`, `kyuc search --central '"tailscale"'`}},
 		{groupFind, "ask", "<CÂU HỎI>...", "Trả lời câu hỏi từ lịch sử, kèm ref đoạn chat gốc", cmdAsk,
 			[][2]string{{"<CÂU HỎI>...", "Câu hỏi; dùng được mọi bộ lọc của kyuc search"}},
 			"Gửi các đoạn tìm được cho lệnh ask_command trong cấu hình (mặc định là Claude Haiku). Chỉ trả lời về việc đã qua, không làm việc mới.",
@@ -132,7 +132,7 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 			"Tải bản mới nhất, kiểm sha256, thay binary, cài lại hướng dẫn cho các agent đã kết nối rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.", nil},
 		{groupSetup, "model", "pull", "Tải model embedding", cmdModel, nil, "", nil},
 		{groupSetup, "serve", "", "Chạy tiến trình nền ở cửa sổ này", cmdServe, nil, "", nil},
-		{groupSetup, "mcp", "", "Chạy MCP server qua stdio cho agent", cmdMCP, nil, "Có --central thì chỉ có công cụ tìm, đọc và liệt kê quyết định.", nil},
+		{groupSetup, "mcp", "", "Chạy MCP server qua stdio cho agent", cmdMCP, nil, "Đã đặt server trung tâm thì có thêm công cụ kyuc_push, và central: true để đọc trên server đó.", nil},
 
 		{name: "manifest", short: "Danh sách phiên cho kyuc sync", run: cmdManifest},
 	}

@@ -90,19 +90,20 @@ func cmdServe(ctx context.Context, args []string) error {
 }
 
 func cmdMCP(ctx context.Context, args []string) error {
-	fs := flags("mcp")
-	central := fs.Bool("central", false, "Phục vụ các máy khác qua ssh: chỉ đọc, mặc định tìm mọi dự án")
-	if err := none(fs, args); err != nil {
+	if err := none(flags("mcp"), args); err != nil {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
-		if *central {
-			return mcpsrv.RunCentral(ctx, a, version)
-		}
 		if a.Cfg.Central == "" {
 			return mcpsrv.Run(ctx, a, version, nil)
 		}
-		return mcpsrv.Run(ctx, a, version, func(ctx context.Context) (string, error) { return push(ctx, a, "") })
+		if err := transfer.CheckHost(a.Cfg.Central); err != nil {
+			return err
+		}
+		return mcpsrv.Run(ctx, a, version, &mcpsrv.Central{
+			Command: transfer.Command(a.Cfg.Central, "mcp", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"),
+			Push:    func(ctx context.Context) (string, error) { return push(ctx, a, "") },
+		})
 	})
 }
 
@@ -140,7 +141,7 @@ func cmdInstall(ctx context.Context, args []string) error {
 	agents := fs.String("agents", "", "Chỉ các `agent` này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy")
 	noService := fs.Bool("no-service", false, "Không cài tiến trình nền systemd")
 	noModel := fs.Bool("no-model", false, "Không tải model embedding")
-	central := fs.String("central", "", "Dùng kyuc ở `ssh host` này làm server trung tâm và đăng ký thêm MCP kyuc-central; none là bỏ")
+	central := fs.String("central", "", "Dùng kyuc ở `ssh host` này làm server trung tâm; none là bỏ")
 	if err := none(fs, args); err != nil {
 		return err
 	}
@@ -158,13 +159,6 @@ func cmdInstall(ctx context.Context, args []string) error {
 	in, err := installer()
 	if err != nil {
 		return err
-	}
-	cfg, err := config.Load()
-	if err != nil {
-		return err
-	}
-	if cfg.Central != "" {
-		in.Central = transfer.Command(cfg.Central, "mcp --central", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30")
 	}
 	list := in.Agents()
 	if *agents != "" {

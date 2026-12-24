@@ -56,6 +56,24 @@ func remote(ctx context.Context, host string, args string) (*exec.Cmd, *bytes.Bu
 	return cmd, &errOut
 }
 
+func Run(ctx context.Context, host string, args []string, out io.Writer) (string, error) {
+	if err := CheckHost(host); err != nil {
+		return "", err
+	}
+	quoted := make([]string, len(args))
+	for i, a := range args {
+		quoted[i] = "'" + strings.ReplaceAll(a, "'", `'\''`) + "'"
+	}
+	argv := Command(host, strings.Join(quoted, " "), "-T", "-o", "ConnectTimeout=10")
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	var stderr bytes.Buffer
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, out, &stderr
+	if err := cmd.Run(); err != nil {
+		return "", fail(host, err, &stderr)
+	}
+	return stderr.String(), nil
+}
+
 func fail(host string, err error, out *bytes.Buffer) error {
 	return fmt.Errorf("kyuc trên %s: %w: %s", host, err, strings.TrimSpace(out.String()))
 }

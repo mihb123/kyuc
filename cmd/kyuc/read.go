@@ -87,6 +87,7 @@ func cmdSearch(ctx context.Context, args []string) error {
 	fs := flags("search")
 	s, roles := queryFlags(fs)
 	n := limitFlag(fs, 10, "Tối đa `n` kết quả, nhiều nhất 100")
+	central := centralFlag(fs, "; tìm ở mọi dự án nếu không có --project")
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -95,6 +96,9 @@ func cmdSearch(ctx context.Context, args []string) error {
 	q, err := one(fs, pos, "câu hỏi")
 	if err != nil {
 		return err
+	}
+	if *central {
+		return onCentral(ctx, fs, []string{q}, "--all")
 	}
 	return withApp(ctx, func(a *app.App) error {
 		rs, note, err := a.Search(ctx, q, withRoles(s, *roles), *n)
@@ -153,6 +157,7 @@ func cmdShow(ctx context.Context, args []string) error {
 	width := fs.Int("width", 0, "Cắt mỗi tin ở số `ký tự` này")
 	fs.alias("w", "width")
 	limit := fs.Int("max", 0, "Dừng trước khi vượt số `ký tự` này và in lệnh xem trang tiếp theo")
+	central := centralFlag(fs, "")
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -177,6 +182,9 @@ func cmdShow(ctx context.Context, args []string) error {
 		if from, to, err = pair(*span, "-"); err != nil {
 			return badUsage(fs.name, "khoảng tin %q phải có dạng 1-40", *span)
 		}
+	}
+	if *central {
+		return onCentral(ctx, fs, []string{ref})
 	}
 	return withApp(ctx, func(a *app.App) error {
 		if err := a.Refresh(ctx); err != nil {
@@ -322,6 +330,7 @@ func cmdDecisions(ctx context.Context, args []string) error {
 	s := projectFlags(fs)
 	old := fs.Bool("old", false, "Kèm quyết định đã bị thay")
 	n := limitFlag(fs, 50, "Tối đa `n` quyết định")
+	central := centralFlag(fs, "; ở mọi dự án nếu không có --project")
 	role := fs.String("role", "", "Kèm lời của `ai` đã dẫn tới quyết định, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời)")
 	asJSON := jsonFlag(fs)
 	if err := none(fs, args); err != nil {
@@ -330,6 +339,9 @@ func cmdDecisions(ctx context.Context, args []string) error {
 	roles, err := splitRoles(fs, *role, app.SaidRoles[:3])
 	if err != nil {
 		return err
+	}
+	if *central {
+		return onCentral(ctx, fs, nil, "--all")
 	}
 	return withApp(ctx, func(a *app.App) error {
 		f, err := a.Filter(ctx, *s)

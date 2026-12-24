@@ -137,7 +137,7 @@ func push(ctx context.Context, a *app.App, host string) (string, error) {
 		host = a.Cfg.Central
 	}
 	if host == "" {
-		return "", errors.New("chưa có server trung tâm, chạy: kyuc install --central <ssh host>")
+		return "", app.ErrNoCentral
 	}
 	if err := a.Refresh(ctx); err != nil {
 		return "", err

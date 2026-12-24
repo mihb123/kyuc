@@ -66,6 +66,7 @@ Tham số:
 Cờ:
       --agent <AGENT>    Chỉ agent này: claude, codex hoặc agy
       --all              Ở mọi dự án
+      --central          Đọc trên server trung tâm thay vì máy này; tìm ở mọi dự án nếu không có --project
       --file <FILE>      Chỉ phiên từng sửa file này
       --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
       --json             In kết quả dạng JSON
@@ -98,6 +99,7 @@ Ví dụ:
   kyuc search "vì sao bỏ squash merge"
   kyuc search --all '"tailscale" after:3mo'
   kyuc search 'wrote:scripts/ship.sh#L20-L40'
+  kyuc search --central '"tailscale"'
 ```
 
 ### kyuc ask
@@ -139,6 +141,7 @@ Tham số:
   <REF>  claude:75ad04d0#112 là tin số 112, claude:75ad04d0 là cả phiên; id viết tắt được nếu không trùng
 
 Cờ:
+      --central            Đọc trên server trung tâm thay vì máy này
       --current            Phiên Claude Code đang chạy lệnh này
       --format <KIỂU>      Kiểu xem: prose, steps, full, raw hoặc outline [mặc định: prose]
       --json               In kết quả dạng JSON
@@ -346,6 +349,7 @@ Cách dùng: kyuc decisions [CỜ]
 
 Cờ:
       --all              Ở mọi dự án
+      --central          Đọc trên server trung tâm thay vì máy này; ở mọi dự án nếu không có --project
       --json             In kết quả dạng JSON
   -n, --limit <N>        Tối đa n quyết định [mặc định: 50]
       --old              Kèm quyết định đã bị thay
@@ -554,7 +558,7 @@ Cách dùng: kyuc install [CỜ]
 
 Cờ:
       --agents <AGENT>      Chỉ các agent này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy
-      --central <SSH HOST>  Dùng kyuc ở ssh host này làm server trung tâm và đăng ký thêm MCP kyuc-central; none là bỏ
+      --central <SSH HOST>  Dùng kyuc ở ssh host này làm server trung tâm; none là bỏ
       --no-model            Không tải model embedding
       --no-service          Không cài tiến trình nền systemd
   -h, --help                In hướng dẫn này
@@ -621,8 +625,7 @@ Chạy MCP server qua stdio cho agent
 Cách dùng: kyuc mcp [CỜ]
 
 Cờ:
-      --central  Phục vụ các máy khác qua ssh: chỉ đọc, mặc định tìm mọi dự án
-  -h, --help     In hướng dẫn này
+  -h, --help  In hướng dẫn này
 
-Có --central thì chỉ có công cụ tìm, đọc và liệt kê quyết định.
+Đã đặt server trung tâm thì có thêm công cụ kyuc_push, và central: true để đọc trên server đó.
 ```

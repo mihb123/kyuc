@@ -40,7 +40,7 @@ Mọi lệnh: `kyuc --help` hoặc [docs/cli.md](docs/cli.md).
 
 ## Quyền riêng tư
 
-Dữ liệu nằm ở `~/.local/share/kyuc`. Chỉ các lệnh sau dùng mạng: `ask` (gửi trích đoạn cho Claude), `sync`, `push`, MCP `kyuc-central` (ssh tới máy bạn chọn), `update` và `model pull` (tải về). Secret được che theo mẫu nên có thể sót; xem [cách che](docs/feature/ingest.md#che-secret).
+Dữ liệu nằm ở `~/.local/share/kyuc`. Chỉ các lệnh sau dùng mạng: `ask` (gửi trích đoạn cho Claude), `sync`, `push`, `--central` (ssh tới máy bạn chọn), `update` và `model pull` (tải về). Secret được che theo mẫu nên có thể sót; xem [cách che](docs/feature/ingest.md#che-secret).
 
 ## Phát triển
 
