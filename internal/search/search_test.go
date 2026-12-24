@@ -16,6 +16,12 @@ func (f fake) Query(_ context.Context, q string) ([]byte, error) {
 	return []byte{127, 0}, nil
 }
 
+func (f fake) Fine(context.Context, string) ([]byte, error) { return nil, errors.New("không có GPU") }
+
+func (f fake) Rank(context.Context, string, []string) ([]float64, error) {
+	return nil, errors.New("không có GPU")
+}
+
 func TestMeaning(t *testing.T) {
 	ctx := context.Background()
 	s, err := store.Open(ctx, t.TempDir()+"/k.db")
@@ -49,7 +55,7 @@ func TestMeaning(t *testing.T) {
 	if q := <-em.asked; q != "khách đổi địa chỉ" {
 		t.Errorf("câu hỏi đem đi hiểu nghĩa là %q", q)
 	}
-	todo, err := s.PendingVectors(ctx, 10)
+	todo, err := s.PendingVectors(ctx, store.Light, 10)
 	if err != nil || len(todo) != 2 {
 		t.Fatal(todo, err)
 	}
@@ -58,7 +64,7 @@ func TestMeaning(t *testing.T) {
 		if x.Text == msgs[1].Text {
 			v = []byte{127, 0}
 		}
-		if err := s.SaveVectors(ctx, []int64{x.ID}, [][]byte{v}); err != nil {
+		if err := s.SaveVectors(ctx, store.Light, []int64{x.ID}, [][]byte{v}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -70,10 +76,10 @@ func TestMeaning(t *testing.T) {
 	if Understand(ctx, s, em, Query{Text: `"nguyên cụm"`}) != nil {
 		t.Error("câu có ngoặc kép không được dùng vector")
 	}
-	if err := s.UseModel(ctx, "khác"); err != nil {
+	if err := s.UseModel(ctx, store.Light, "khác"); err != nil {
 		t.Fatal(err)
 	}
-	if todo, err := s.PendingVectors(ctx, 10); err != nil || len(todo) != 2 {
+	if todo, err := s.PendingVectors(ctx, store.Light, 10); err != nil || len(todo) != 2 {
 		t.Error("đổi model phải tạo lại vector", len(todo), err)
 	}
 	if err := s.DeleteSession(ctx, "claude:1"); err != nil {

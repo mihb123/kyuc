@@ -20,6 +20,7 @@ type Config struct {
 	Embedding   *bool    `json:"embedding,omitempty"`
 	Meilisearch *bool    `json:"meilisearch,omitempty"`
 	Threads     int      `json:"threads,omitempty"`
+	GPU         bool     `json:"gpu,omitempty"`
 	AskCommand  []string `json:"ask_command,omitempty"`
 	Central     string   `json:"central,omitempty"`
 	Lang        string   `json:"lang,omitempty"`

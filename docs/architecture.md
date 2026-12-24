@@ -27,6 +27,7 @@ flowchart LR
 | Đã đăng nhập thì đọc ở server, mất kết nối thì đọc máy này | Một câu trả lời cho mọi máy; vẫn dùng được khi không có mạng |
 | Server mở qua `tailscale serve` | Có sẵn https và danh tính thiết bị, không mở cổng ra internet |
 | Vector quét thẳng, không dùng extension | Vài chục nghìn đoạn, mỗi đoạn 384 byte |
+| Máy GPU tự gọi tới server để nhận việc | Server không cần GPU, máy GPU không phải mở cổng; máy GPU tắt thì server dùng model nhẹ |
 | Embedding là tiến trình con | Binary Go thuần, không CGO; tự tắt sau 30 phút rảnh |
 
 ## Package
@@ -43,7 +44,8 @@ internal/ingest     che, cắt, nạp vào DB
 internal/redact     che secret
 internal/store      SQLite, migration, mọi câu SQL
 internal/search     tách câu tìm, xếp hạng
-internal/embed      model embedding
+internal/embed      model embedding, model GPU
+internal/worker     hàng đợi việc cho máy GPU
 internal/meili      chạy Meilisearch cho kyuc find
 internal/fetch      tải file, kiểm sha256
 internal/accent     khôi phục dấu tiếng Việt
@@ -65,6 +67,7 @@ Ai được import ai: `test/arch/layout_test.go`. SQL chỉ nằm trong `intern
 |---|---|
 | Nạp log mới, nối phiên con | 15 giây, và ngay khi có lệnh đọc |
 | Tạo vector còn thiếu | Khi có tin mới; thử lại mỗi phút |
+| Nhận việc GPU của máy này và của server trung tâm | Liên tục, khi `"gpu": true` |
 | Đẩy phần mới lên server trung tâm | Sau mỗi lần nạp log, khi đã đăng nhập |
 | Phục vụ server trung tâm | Khi đã `kyuc server on` |
 | Học lại thống kê dấu | Khi số tin tăng 5%, hoặc sau khi xoá, che lại dữ liệu |

@@ -220,8 +220,11 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 		long:  "Tải bản mới nhất, kiểm sha256, thay binary, cài lại hướng dẫn cho các agent đã kết nối rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.",
 	},
 	"model": {
-		args:  "pull",
-		short: "Tải model embedding và Meilisearch",
+		args:  "pull | gpu on | gpu off",
+		short: "Tải model embedding và Meilisearch, bật model GPU",
+		long: `gpu on tải model lớn (khoảng 12 GB, cần khoảng 16 GB bộ nhớ GPU NVIDIA) rồi dùng nó để tìm theo nghĩa và xếp hạng lại kết quả.
+Máy đã kyuc login thì tính luôn cho server trung tâm, nên server không cần GPU. Máy GPU tắt thì kyuc tự dùng lại model nhẹ.
+gpu off chỉ ngừng dùng; xoá file ở thư mục gpu trong thư mục dữ liệu.`,
 	},
 	"serve": {
 		short: "Chạy tiến trình nền ở cửa sổ này",

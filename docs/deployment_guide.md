@@ -36,6 +36,7 @@ Bản mới có thêm migration thì bản cũ không mở được database: sa
 | `embedding` | `true` | Tắt thì chỉ tìm theo từ khoá |
 | `meilisearch` | `true` | Tắt thì không tải, không chạy Meilisearch; `kyuc find` dùng SQLite |
 | `threads` | `2` | Số luồng CPU cho embedding |
+| `gpu` | `false` | Dùng model GPU trên máy này; đổi bằng `kyuc model gpu on` hoặc `off` |
 | `central` | trống | Địa chỉ [server trung tâm](feature/server.md); ghi bởi `kyuc login` |
 | `auto_push` | `true` | Tự đẩy phần mới lên server trung tâm |
 | `server` | trống | Cổng và tài khoản được phép khi máy này là server; ghi bởi `kyuc server on` |

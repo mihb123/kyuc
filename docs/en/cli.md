@@ -45,7 +45,7 @@ Set up and run:
   uninstall   Remove the connections and the background service, keep the data
   update      Check for or install a new version from GitHub
   lang        Show or change the language of kyuc
-  model       Download the embedding model and Meilisearch
+  model       Download the embedding model and Meilisearch, turn on the GPU models
   serve       Run the background service in this window
   mcp         Run the MCP server over stdio for agents
 
@@ -740,12 +740,16 @@ Examples:
 ### kyuc model
 
 ```text
-Download the embedding model and Meilisearch
+Download the embedding model and Meilisearch, turn on the GPU models
 
-Usage: kyuc model [FLAGS] pull
+Usage: kyuc model [FLAGS] pull | gpu on | gpu off
 
 Flags:
   -h, --help  Print this help
+
+gpu on downloads the large models (about 12 GB, needs about 16 GB of NVIDIA GPU memory) and uses them to search by meaning and to rerank results.
+When this machine is signed in with kyuc login, it also does this work for the central server, so the server needs no GPU. When the GPU machine is off, kyuc goes back to the light model.
+gpu off only stops using them; the files are in the gpu folder of the data directory.
 ```
 
 ### kyuc serve

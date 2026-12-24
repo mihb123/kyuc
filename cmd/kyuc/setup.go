@@ -30,6 +30,8 @@ type status struct {
 	Edits     int    `json:"edits"`
 	Vectors   int    `json:"vectors"`
 	Pending   int    `json:"pending"`
+	Fine      int    `json:"gpu_vectors"`
+	GPU       bool   `json:"gpu_connected"`
 	Model     bool   `json:"model_installed"`
 	Commits   int    `json:"commits"`
 	Find      bool   `json:"meilisearch_installed"`
@@ -52,7 +54,7 @@ func cmdStatus(ctx context.Context, args []string) error {
 			return err
 		}
 		st := status{Version: version, Daemon: i18n.T("đang chạy", "running"), Sessions: c.Sessions, Messages: c.Messages, Decisions: c.Decisions, Edits: c.Edits,
-			Vectors: c.Vectors, Pending: c.Pending, Model: embed.Installed(config.DataDir()), Commits: c.Commits, Find: meili.Installed(config.DataDir()), FindLeft: c.FindPending, KeepDays: a.Cfg.KeepDays, Database: config.DB(), Config: config.File()}
+			Vectors: c.Vectors, Pending: c.Pending, Fine: c.Fine, GPU: a.Client.GPULive(ctx), Model: embed.Installed(config.DataDir()), Commits: c.Commits, Find: meili.Installed(config.DataDir()), FindLeft: c.FindPending, KeepDays: a.Cfg.KeepDays, Database: config.DB(), Config: config.File()}
 		for _, s := range []string{"", "-wal"} {
 			if f, err := os.Stat(config.DB() + s); err == nil {
 				st.Bytes += f.Size()
@@ -76,6 +78,13 @@ func cmdStatus(ctx context.Context, args []string) error {
 			vec += i18n.T(" (đang tắt trong cấu hình)", " (off in the config)")
 		} else if !st.Model {
 			vec += i18n.T(" (chưa cài model: kyuc model pull)", " (model not installed: kyuc model pull)")
+		}
+		if st.GPU || st.Fine > 0 {
+			state := i18n.T("chưa nối", "not connected")
+			if st.GPU {
+				state = i18n.T("đang nối", "connected")
+			}
+			vec += fmt.Sprintf("\nGPU        %s, "+i18n.T("%d/%d đoạn", "%d/%d chunks"), state, st.Fine, st.Vectors+st.Pending)
 		}
 		quick := "Meilisearch"
 		switch {
@@ -125,7 +134,7 @@ func cmdServe(ctx context.Context, args []string) error {
 		}
 		sender := *a
 		if a.Cfg.Server == nil {
-			return daemon.Run(ctx, a.Store, a.Cfg, in, sender.AutoPush)
+			return daemon.Run(ctx, a.Store, a.Cfg, in, sender.AutoPush, a.GPUWork())
 		}
 		ctx, cancel := context.WithCancel(ctx)
 		defer cancel()
@@ -134,7 +143,7 @@ func cmdServe(ctx context.Context, args []string) error {
 			defer cancel()
 			web <- server.Run(ctx, a, version)
 		}()
-		err = daemon.Run(ctx, a.Store, a.Cfg, in, sender.AutoPush)
+		err = daemon.Run(ctx, a.Store, a.Cfg, in, sender.AutoPush, a.GPUWork())
 		cancel()
 		return errors.Join(err, <-web)
 	})
@@ -160,10 +169,43 @@ func cmdModel(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if len(pos) != 1 || pos[0] != "pull" {
-		return badUsage(fs.name, "chỉ có: kyuc model pull", "the only form is: kyuc model pull")
+	switch strings.Join(pos, " ") {
+	case "pull":
+		return pullModels(ctx)
+	case "gpu on":
+		return gpuOn(ctx)
+	case "gpu off":
+		return setGPU(ctx, nil)
 	}
-	return pullModels(ctx)
+	return badUsage(fs.name, "chỉ có: kyuc model pull, kyuc model gpu on, kyuc model gpu off", "the forms are: kyuc model pull, kyuc model gpu on, kyuc model gpu off")
+}
+
+func gpuOn(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if err := embed.InstallGPU(ctx, config.DataDir(), logf); err != nil {
+		return err
+	}
+	if !cfg.GPU {
+		logf(i18n.T("chạy thử model GPU, lần đầu có thể mất 1–2 phút", "trying the GPU models, the first time can take 1–2 minutes"))
+		if err := embed.TryGPU(ctx, config.DataDir()); err != nil {
+			return err
+		}
+	}
+	return setGPU(ctx, true)
+}
+
+func setGPU(ctx context.Context, on any) error {
+	if err := config.Set("gpu", on); err != nil {
+		return err
+	}
+	in, err := installer()
+	if err != nil {
+		return err
+	}
+	return restart(ctx, in)
 }
 
 func pullModels(ctx context.Context) error {
@@ -173,6 +215,9 @@ func pullModels(ctx context.Context) error {
 	}
 	if cfg.EmbeddingOn() {
 		err = embed.Install(ctx, config.DataDir(), logf)
+	}
+	if cfg.GPU {
+		err = errors.Join(err, embed.InstallGPU(ctx, config.DataDir(), logf))
 	}
 	if cfg.FindOn() {
 		err = errors.Join(err, meili.Install(ctx, config.DataDir(), logf))
@@ -311,6 +356,10 @@ func cmdUpdate(ctx context.Context, args []string) error {
 			fmt.Fprintln(os.Stderr, i18n.T("cài lại hướng dẫn cho agent:", "reinstalling the agent guidance:"), err)
 		}
 	}
+	return restart(ctx, in)
+}
+
+func restart(ctx context.Context, in setup.Installer) error {
 	if exec.CommandContext(ctx, "systemctl", "--user", "is-active", "-q", "kyuc").Run() != nil {
 		return nil
 	}

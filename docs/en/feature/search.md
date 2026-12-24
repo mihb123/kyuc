@@ -21,11 +21,13 @@ Ask in plain Vietnamese or English and get the right chat or decision, even with
 - `internal/search/query.go` — `Parse`: extracts filters and excluded phrases
 - `internal/app/scope.go`, `period.go` — turn filters and times into a `store.Filter`
 - `internal/store/search.go` — `Filter`, `MatchText`, `EachVector`, `Latest`
-- `internal/search/search.go` — `Run`: mixes both searches, drops duplicates
+- `internal/search/search.go` — `Run`: mixes both searches, reranks on the GPU (`rerank`), drops duplicates
 - `internal/search/quick.go` — `Quick`: searches through Meilisearch, or SQLite when it fails
 - `internal/meili/` — downloads and runs Meilisearch; `internal/daemon/find.go`, `internal/store/find.go` — fill the index
 - `internal/source/git.go` — reads commits
-- `internal/embed/` — runs the model, creates vectors
+- `internal/embed/` — runs the light model, creates vectors; `gpu.go` — the GPU models
+- `internal/worker/` — job queue for the GPU machine; `internal/daemon/gpu.go` — connects it to the service
+- `internal/textx/vietnamese.go` — recognizes Vietnamese without diacritics
 - `internal/accent/`, `internal/store/accent.go` — restore diacritics
 - `internal/app/ask.go` — `Ask`
 
@@ -33,11 +35,10 @@ Ask in plain Vietnamese or English and get the right chat or decision, even with
 
 1. Extract the filters; with no words left, return the newest messages that match them.
 2. Keywords: take 200 chunks by BM25 over two columns, `raw` (with diacritics) and `folded` (without).
-3. In parallel, unless there is a `"phrase"`: restore diacritics in a query that has none, then take the 200 chunks closest in meaning, with a similarity of at least 0.30.
+3. In parallel: restore diacritics in a Vietnamese query that has none, then take the 200 chunks closest in meaning. With a `"phrase"`, only chunks containing that phrase are kept; a query that is only a quoted phrase skips this step.
 4. Mix by rank (RRF, k = 20), then multiply by the weight of the speaker.
-5. Drop duplicates, cut excerpts to 320 characters.
-
-A query that still has no Vietnamese diacritics after step 3, such as an English one, ranks by keyword; chunks that are only close in meaning come after.
+5. With a GPU machine: reorder the 16 chunks closest in meaning and the 10 best keyword matches by the ranking model's score, similarity and speaker.
+6. Drop duplicates, cut excerpts to 320 characters.
 
 ## Priority by speaker
 
@@ -66,6 +67,21 @@ The model is [Bekko a25m](https://huggingface.co/hotchpotch/bekko-embedding-v1-a
 - Turn it off with `"embedding": false`.
 
 **Restoring diacritics:** the model barely understands Vietnamese without diacritics. `kyuc` counts words and word pairs in your own chat history, then picks the most likely accented form of the query. That form is used only for the search by meaning; keywords still use the original query.
+
+## GPU models
+
+Optional; turn them on with `kyuc model gpu on` on a Linux amd64 machine with an NVIDIA GPU. Results are much more accurate, English queries most of all: [measurements](../research/embedding-tieng-viet.md).
+
+| Job | Model | Download |
+|---|---|---|
+| Vectors (int8, first 1024 dimensions) | Nemotron-3.5-Embed-8B, Q8 | 8.5 GB |
+| Reranking | Nemotron-3.5-Rerank-1B, f16 | 2.3 GB |
+| Running the models | llama.cpp, CUDA 12.8 build | 0.85 GB |
+
+- The GPU machine calls out to fetch work: its own, and the central server's after `kyuc login`. It opens no port.
+- The large vectors are in the `fine` column, next to the light ones in `vec`. They are used once 80% are ready; before that, or when the GPU machine does not answer within 12 seconds, the light model is used.
+- It picks the GPU with the most free memory and frees it after 30 idle minutes. The first search after that takes about 7 seconds to load them again.
+- Both models use the OpenMDW-1.1 license.
 
 ## Rules and notes
 

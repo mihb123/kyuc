@@ -144,9 +144,16 @@ func ids(rows *sql.Rows, err error) ([]int64, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) EachVector(ctx context.Context, f Filter, each func(id int64, vec []byte)) error {
+type Space struct{ column, key string }
+
+var (
+	Light = Space{"vec", modelKey}
+	Fine  = Space{"fine", "fine_model"}
+)
+
+func (s *Store) EachVector(ctx context.Context, sp Space, f Filter, each func(id int64, vec []byte)) error {
 	w, args := f.where()
-	rows, err := s.ro.QueryContext(ctx, `SELECT c.id, c.vec`+hitFrom+`WHERE c.embed = 1`+w, args...)
+	rows, err := s.ro.QueryContext(ctx, `SELECT c.id, c.`+sp.column+hitFrom+`WHERE c.embed = 1`+w, args...)
 	if err != nil {
 		return err
 	}
@@ -208,10 +215,10 @@ type Todo struct {
 	Text string
 }
 
-func (s *Store) PendingVectors(ctx context.Context, limit int) ([]Todo, error) {
+func (s *Store) PendingVectors(ctx context.Context, sp Space, limit int) ([]Todo, error) {
 	rows, err := s.ro.QueryContext(ctx, `SELECT c.id, CASE WHEN d.id IS NOT NULL THEN `+decisionText+` ELSE m.text END, c.start, c.stop
 		FROM chunks c LEFT JOIN messages m ON m.id = c.message_id LEFT JOIN decisions d ON d.id = c.decision_id
-		WHERE c.embed = 1 AND c.vec IS NULL ORDER BY c.id DESC LIMIT ?`, limit)
+		WHERE c.embed = 1 AND c.`+sp.column+` IS NULL ORDER BY c.id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -239,10 +246,10 @@ func cut(s string, a, b int) string {
 
 func (h Hit) Part() string { return cut(h.Text, h.Start, h.Stop) }
 
-func (s *Store) SaveVectors(ctx context.Context, ids []int64, vecs [][]byte) error {
+func (s *Store) SaveVectors(ctx context.Context, sp Space, ids []int64, vecs [][]byte) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		for i, id := range ids {
-			if _, err := tx.ExecContext(ctx, `UPDATE chunks SET vec = ? WHERE id = ?`, vecs[i], id); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE chunks SET `+sp.column+` = ? WHERE id = ?`, vecs[i], id); err != nil {
 				return err
 			}
 		}
@@ -251,15 +258,15 @@ func (s *Store) SaveVectors(ctx context.Context, ids []int64, vecs [][]byte) err
 }
 
 type Counts struct {
-	Sessions, Messages, Commits, Decisions, Chunks, Vectors, Pending, Edits, FindPending int
+	Sessions, Messages, Commits, Decisions, Chunks, Vectors, Pending, Fine, Edits, FindPending int
 }
 
 func (s *Store) Counts(ctx context.Context) (Counts, error) {
 	var c Counts
 	err := s.ro.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM sessions WHERE agent <> 'git'), (SELECT count(*) FROM messages WHERE role <> 'commit'),
 		(SELECT count(*) FROM messages WHERE role = 'commit'), (SELECT count(*) FROM decisions),
-		(SELECT count(*) FROM chunks), (SELECT count(*) FROM chunks WHERE vec IS NOT NULL), (SELECT count(*) FROM chunks WHERE embed = 1 AND vec IS NULL), (SELECT count(*) FROM edits),
+		(SELECT count(*) FROM chunks), (SELECT count(*) FROM chunks WHERE vec IS NOT NULL), (SELECT count(*) FROM chunks WHERE embed = 1 AND vec IS NULL), (SELECT count(*) FROM chunks WHERE fine IS NOT NULL), (SELECT count(*) FROM edits),
 		(SELECT count(DISTINCT chunk_id) FROM find_queue)`).
-		Scan(&c.Sessions, &c.Messages, &c.Commits, &c.Decisions, &c.Chunks, &c.Vectors, &c.Pending, &c.Edits, &c.FindPending)
+		Scan(&c.Sessions, &c.Messages, &c.Commits, &c.Decisions, &c.Chunks, &c.Vectors, &c.Pending, &c.Fine, &c.Edits, &c.FindPending)
 	return c, err
 }

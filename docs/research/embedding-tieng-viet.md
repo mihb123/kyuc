@@ -2,6 +2,22 @@
 
 Đo trên lịch sử chat thật, máy i5-9500T chỉ dùng CPU. Mỗi câu hỏi diễn đạt khác câu gốc và có một đoạn đích. Mẫu nhỏ: chênh một câu là khoảng 0,03 ở từng nhóm. MRR càng cao càng tốt, 1 là luôn đứng đầu.
 
+## Lần 4: model GPU và câu tiếng Anh (25/12/2026)
+
+2.043 phiên, 32.218 đoạn có vector. 70 đoạn đích, mỗi đoạn hỏi bằng 3 cách: tiếng Việt có dấu, không dấu, tiếng Anh. Câu do một model chạy trên máy viết, tìm trong mọi dự án bằng lệnh `kyuc search` thật.
+
+| MRR (R@1 / R@5) | Có dấu | Không dấu | Tiếng Anh |
+|---|---|---|---|
+| Trước (v0.15.0) | 0,631 (0,51 / 0,79) | 0,648 (0,56 / 0,77) | 0,429 (0,33 / 0,59) |
+| Model nhẹ, sửa cách xếp câu tiếng Anh | 0,631 (0,51 / 0,79) | 0,648 (0,56 / 0,77) | 0,496 (0,39 / 0,70) |
+| **Có máy GPU** | **0,775 (0,70 / 0,89)** | **0,735 (0,64 / 0,87)** | **0,757 (0,66 / 0,87)** |
+
+- **Ưu tiên người nói:** trọng số 3 giữ lời agent trong 5 kết quả đầu ở 52% trên 46 câu agent từng tìm thật (trước: 58%). Trọng số 1,2 cho 70%, đổi lại MRR không dấu 0,790. Trọng số này chọn trên chính 70 đoạn đích ở trên; các hệ số khác chỉnh trên bộ câu riêng.
+- **Thời gian:** 1,2–1,3 giây mỗi câu trên Quadro RTX 8000 lúc GPU còn chạy một model khác; model nhẹ 0,6 giây.
+- **So model** trên 8.146 đoạn, chỉ tính vector, MRR có dấu / tiếng Anh: Nemotron-3.5-Embed-8B 0,812 / 0,822; bản 1B 0,741 / 0,733. Cắt 8B còn 1024 chiều int8: 0,795 / 0,799; còn 512 chiều thì tụt rõ (0,749 có dấu).
+- **Xếp hạng lại** 60 câu mỗi loại, MRR có dấu / tiếng Anh: bản 1B 0,843 / 0,826; bản 8B 0,850 / 0,848 nhưng mất khoảng 3 giây mỗi câu, nên loại.
+- **Đã loại:** thêm tiêu đề phiên và yêu cầu trước đó vào đoạn khi xếp hạng: MRR có dấu tụt từ 0,839 xuống 0,778.
+
 ## Lần 3: ưu tiên lời người dùng, thêm commit (25/12/2026)
 
 68 câu viết trước khi xem kết quả, tìm trong từng dự án, trên khoảng 23.000 đoạn có vector gồm 11.000 commit. Đích là 26 lời người dùng, 14 lời agent, 8 quyết định, 20 commit.

@@ -22,7 +22,7 @@ Schema changes: add a new `0000N_*.sql` file; `PRAGMA user_version` holds the la
 | `messages` | Messages and tool calls; `n` is the number in the ref `claude:…#n`. Input is cut at 5,000 characters, output at 2,000 |
 | `edits` | Lines an agent added to each file, used by `blame`; an empty `path` is a whole shell command that writes files |
 | `decisions` | Decisions; a non-empty `replaced_by` means it was replaced |
-| `chunks`, `chunks_fts` | Chunks of ≤ 1,200 bytes for search; `raw` keeps diacritics, `folded` drops them; `vec` is a 384-dimension int8 vector, empty until created |
+| `chunks`, `chunks_fts` | Chunks of ≤ 1,200 bytes for search; `raw` keeps diacritics, `folded` drops them; `fine` is the 1024-dimension vector of the GPU model, `vec` is a 384-dimension int8 vector, empty until created |
 | `files` | How far each log file has been read |
 | `find_queue` | Chunks waiting to go to Meilisearch |
 | `deleted_sessions` | Deleted sessions and decisions, never loaded again |

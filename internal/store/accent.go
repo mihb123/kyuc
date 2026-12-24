@@ -142,16 +142,16 @@ func (s *Store) pairs(ctx context.Context, a, b []accent.Word, into map[accent.P
 	return rows.Err()
 }
 
-func (s *Store) UseModel(ctx context.Context, model string) error {
+func (s *Store) UseModel(ctx context.Context, sp Space, model string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		var old string
-		if err := tx.QueryRowContext(ctx, `SELECT coalesce((SELECT value FROM meta WHERE key = ?), '')`, modelKey).Scan(&old); err != nil || old == model {
+		if err := tx.QueryRowContext(ctx, `SELECT coalesce((SELECT value FROM meta WHERE key = ?), '')`, sp.key).Scan(&old); err != nil || old == model {
 			return err
 		}
-		if _, err := tx.ExecContext(ctx, `UPDATE chunks SET vec = NULL WHERE vec IS NOT NULL`); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE chunks SET `+sp.column+` = NULL WHERE `+sp.column+` IS NOT NULL`); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)`, modelKey, model)
+		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO meta(key, value) VALUES (?, ?)`, sp.key, model)
 		return err
 	})
 }

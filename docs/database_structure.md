@@ -22,7 +22,7 @@
 | `messages` | Tin và lệnh tool; `n` là số trong ref `claude:…#n`. Input cắt ở 5.000 ký tự, output ở 2.000 |
 | `edits` | Các dòng agent đã thêm vào từng file, dùng cho `blame`; `path` rỗng là nguyên lệnh shell có ghi file |
 | `decisions` | Quyết định; `replaced_by` khác rỗng là đã bị thay |
-| `chunks`, `chunks_fts` | Đoạn ≤ 1.200 byte để tìm; `raw` có dấu, `folded` bỏ dấu; `vec` là vector int8 384 chiều, rỗng là chưa tạo |
+| `chunks`, `chunks_fts` | Đoạn ≤ 1.200 byte để tìm; `raw` có dấu, `folded` bỏ dấu; `vec` là vector int8 384 chiều, `fine` là vector 1024 chiều của model GPU, rỗng là chưa tạo |
 | `files` | Vị trí đã đọc của từng file log |
 | `find_queue` | Đoạn chờ nạp sang Meilisearch |
 | `deleted_sessions` | Phiên và quyết định đã xoá, không nạp lại |
