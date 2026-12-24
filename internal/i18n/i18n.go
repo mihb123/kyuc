@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -65,6 +66,19 @@ func (t Text) In(l Lang) string {
 		args[i] = a
 	}
 	return fmt.Sprintf(strings.ReplaceAll(pick(l, t.vi, t.en), "%w", "%v"), args...)
+}
+
+func (t Text) MarshalJSON() ([]byte, error) {
+	return json.Marshal([2]string{t.In(VI), t.In(EN)})
+}
+
+func (t *Text) UnmarshalJSON(b []byte) error {
+	var v [2]string
+	if err := json.Unmarshal(b, &v); err != nil {
+		return err
+	}
+	*t = Text{vi: strings.ReplaceAll(v[0], "%", "%%"), en: strings.ReplaceAll(v[1], "%", "%%")}
+	return nil
 }
 
 func (t Text) String() string { return t.In(current) }

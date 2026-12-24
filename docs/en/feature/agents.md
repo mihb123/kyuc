@@ -23,8 +23,8 @@ Agents look up the history before asking, and record decisions themselves.
 | `kyuc_decide`, `kyuc_decisions` | Record and list decisions |
 | `kyuc_blame` | Which request and decision a line of code came from |
 | `kyuc_range` | Everything between 2 commits |
-| `kyuc_push` | Push to the central server; only present when `central` is set |
-| `central: true` on `kyuc_search`, `kyuc_show`, `kyuc_decisions` | Read from the [central server](projects-sync.md#central-server) |
+| `kyuc_push` | Push to the central server; only present when signed in |
+| `local: true` on `kyuc_search`, `kyuc_show`, `kyuc_decisions` | Read only this machine, skip the [central server](server.md) |
 
 ## Continue a session
 

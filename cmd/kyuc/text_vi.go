@@ -22,7 +22,7 @@ var vietnamese = map[string]help{
   is:archived           phiên đã lưu trữ
 
 Thêm - trước bộ lọc để loại trừ, ví dụ -agent:codex (trừ bộ lọc thời gian). Giá trị có dấu cách thì đặt trong ngoặc kép: title:"hoá đơn". Chỉ có bộ lọc, không có từ nào, thì in tin mới nhất trước.`,
-		examples: []string{`kyuc search "vì sao bỏ squash merge"`, `kyuc search --all '"tailscale" after:3mo'`, `kyuc search 'wrote:scripts/ship.sh#L20-L40'`, `kyuc search --central '"tailscale"'`},
+		examples: []string{`kyuc search "vì sao bỏ squash merge"`, `kyuc search --all '"tailscale" after:3mo'`, `kyuc search 'wrote:scripts/ship.sh#L20-L40'`},
 	},
 	"ask": {
 		args:     "<CÂU HỎI>...",
@@ -81,12 +81,12 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 	},
 	"web": {
 		short:    "Mở trang web để xem trực quan",
-		long:     "Chỉ đọc. Xem hoạt động theo ngày, danh sách commit, mọi thứ giữa 2 commit trên trục thời gian, phiên chat, quyết định, tìm kiếm. Link in ra có khoá riêng. Dùng --host thì chỉ nên chọn mạng bạn tin (Tailscale, LAN), vì kết nối là http.",
+		long:     "Chỉ đọc. Đã đăng nhập server trung tâm thì xem dữ liệu của mọi máy, còn commit và diff lấy từ repo trên máy này. Xem hoạt động theo ngày, danh sách commit, mọi thứ giữa 2 commit trên trục thời gian, phiên chat, quyết định, tìm kiếm. Link in ra có khoá riêng. Dùng --host thì chỉ nên chọn mạng bạn tin (Tailscale, LAN), vì kết nối là http.",
 		examples: []string{"kyuc web", "kyuc web --host 100.64.0.1"},
 	},
 	"sql": {
 		args:     "<CÂU SQL>",
-		short:    "Truy vấn SQL chỉ đọc",
+		short:    "Truy vấn SQL chỉ đọc, trên dữ liệu của máy này",
 		params:   [][2]string{{"<CÂU SQL>", "Bảng và view: v_messages, v_decisions, sessions, edits…"}},
 		long:     "Có thêm hàm fold(x) để so sánh không dấu, không phân biệt hoa thường.",
 		examples: []string{`kyuc sql "select agent, count(*) from sessions group by 1"`},
@@ -125,8 +125,8 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 	"push": {
 		args:     "[SSH HOST]",
 		short:    "Đẩy lịch sử máy này lên server trung tâm",
-		params:   [][2]string{{"[SSH HOST]", "Bỏ trống thì dùng server đã đặt bằng kyuc install --central"}},
-		long:     "Một chiều: chỉ gửi phiên còn thiếu và quyết định, dữ liệu trên máy này giữ nguyên. Gửi xong thì gộp các dự án trùng tên trên server, kể cả dự án từng tách ra mà chưa đổi tên.",
+		params:   [][2]string{{"[SSH HOST]", "Bỏ trống thì dùng server đã kyuc login; có host thì đẩy qua ssh, máy đó cũng cần kyuc"}},
+		long:     "Một chiều: chỉ gửi phần còn thiếu, dữ liệu trên máy này giữ nguyên. Sau kyuc login, tiến trình nền tự đẩy phần mới; đặt auto_push là false trong cấu hình để tắt. Dự án mới trùng tên với dự án trên server thì được gộp vào, trừ khi khác git remote.",
 		examples: []string{"kyuc push", "kyuc push myserver"},
 	},
 	"export": {
@@ -144,7 +144,7 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 		args:   "<REF>",
 		short:  "Ẩn một phiên khỏi tìm kiếm, vẫn giữ dữ liệu",
 		params: [][2]string{{"<REF>", "claude:75ad04d0#112 là tin số 112, claude:75ad04d0 là cả phiên; id viết tắt được nếu không trùng"}},
-		long:   "Tìm lại bằng is:archived hoặc kyuc sessions --archived.",
+		long:   "Tìm lại bằng is:archived hoặc kyuc sessions --archived. Đã đăng nhập server trung tâm thì ẩn cả ở đó.",
 	},
 	"unarchive": {
 		args:   "<REF>",
@@ -154,18 +154,18 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 	"forget": {
 		args:  "<REF|ID QUYẾT ĐỊNH>",
 		short: "Xem trước hoặc xoá hẳn một phiên, một quyết định",
-		long:  "Không có --force thì chỉ in những gì sẽ bị xoá. Log gốc của agent không bị đụng tới, và phiên đã xoá không bị nạp lại.",
+		long:  "Không có --force thì chỉ in những gì sẽ bị xoá. Đã đăng nhập server trung tâm thì xoá ở cả máy này và server. Log gốc của agent không bị đụng tới, và phiên đã xoá không bị nạp lại.",
 	},
 	"prune": {
 		args:     "<SỐ NGÀY>d",
 		short:    "Xem trước hoặc xoá hẳn các phiên cũ",
 		params:   [][2]string{{"<SỐ NGÀY>d", "Xoá phiên không có tin mới trong số ngày này"}},
-		long:     "Không có --force thì chỉ đếm số phiên sẽ bị xoá.",
+		long:     "Chỉ xoá trên máy này, không xoá trên server trung tâm. Không có --force thì chỉ đếm số phiên sẽ bị xoá.",
 		examples: []string{"kyuc prune 365d"},
 	},
 	"redact": {
 		short: "Che lại secret trong dữ liệu đã lưu theo luật hiện tại",
-		long:  "Chạy sau khi thêm redact_extra vào cấu hình. Phần đã che không khôi phục được.",
+		long:  "Chạy sau khi thêm redact_extra vào cấu hình. Chỉ che trên máy này; phần đã đẩy lên server trung tâm thì chạy lệnh này trên server. Phần đã che không khôi phục được.",
 	},
 	"status": {
 		short: "Xem số liệu, dung lượng, tình trạng nền",
@@ -173,7 +173,35 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 	"install": {
 		short:    "Kết nối với Claude, Codex, agy và chạy nền",
 		long:     "Đăng ký MCP, cài skill kyuc (hướng dẫn sử dụng) và thêm lời dặn vào file chỉ dẫn của từng agent. Chạy lại được nhiều lần.",
-		examples: []string{"kyuc install", "kyuc install --central myserver"},
+		examples: []string{"kyuc install"},
+	},
+	"login": {
+		args:     "[SERVER]",
+		short:    "Đăng ký máy này với server trung tâm",
+		params:   [][2]string{{"[SERVER]", "Tên máy Tailscale hoặc địa chỉ https; bỏ trống thì tự tìm trong mạng Tailscale"}},
+		long:     "Máy cùng mạng Tailscale được server cho phép thì không cần nhập gì: server nhận ra máy, cấp token và lưu ở đây. Sau đó mọi lệnh đọc, MCP và kyuc web dùng dữ liệu trên server; lịch sử mới của máy này được tự đẩy lên. Mất kết nối thì tự đọc dữ liệu trên máy này.",
+		examples: []string{"kyuc login", "kyuc login myserver", "kyuc login https://kyuc.example.com --token -"},
+	},
+	"logout": {
+		short: "Thu hồi token của máy này và thôi dùng server trung tâm",
+		long:  "Dữ liệu trên máy này và trên server đều giữ nguyên.",
+	},
+	"token": {
+		args:  "[create|revoke] ...",
+		short: "Xem, tạo, thu hồi token đăng nhập server trung tâm",
+		params: [][2]string{
+			{"(bỏ trống)", "Liệt kê thiết bị và trình duyệt đang đăng nhập"},
+			{"create <TÊN>", "Tạo token cho máy ngoài mạng Tailscale"},
+			{"revoke <ID>", "Thu hồi, có hiệu lực ngay, kể cả với trình duyệt đã đăng nhập bằng token đó"},
+		},
+		long:     "Chạy ở máy đã đăng nhập hoặc ngay trên server.",
+		examples: []string{"kyuc token", "kyuc token create may-ci", "kyuc token revoke 1a2b3c4d"},
+	},
+	"server": {
+		args:     "[on|off]",
+		short:    "Xem, bật, tắt server trung tâm trên máy này",
+		long:     "Mở kyuc cho mạng Tailscale bằng https qua tailscale serve, cổng 7443. Chỉ tài khoản trong --allow được tự đăng ký; máy khác cần token.",
+		examples: []string{"kyuc server on", "kyuc server on --allow me@example.com"},
 	},
 	"uninstall": {
 		short: "Gỡ kết nối và tiến trình nền, giữ dữ liệu",
@@ -191,7 +219,7 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 	},
 	"mcp": {
 		short: "Chạy MCP server qua stdio cho agent",
-		long:  "Đã đặt server trung tâm thì có thêm công cụ kyuc_push, và central: true để đọc trên server đó.",
+		long:  "Đã đăng nhập server trung tâm thì đọc trên server; local: true để chỉ đọc máy này.",
 	},
 	"lang": {
 		args:     "[vi|en]",

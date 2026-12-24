@@ -6,7 +6,7 @@ Nhìn toàn bộ lịch sử bằng mắt: ngày nào làm gì, giữa 2 commit 
 
 ## Phạm vi hiện tại
 
-`kyuc web` in ra một link. Cờ: [cli.md](../cli.md#kyuc-web).
+`kyuc web` in ra một link. Cờ: [cli.md](../cli.md#kyuc-web). Đã đăng nhập thì xem dữ liệu của mọi máy; trang ở [server](server.md) giống vậy, thêm đăng nhập và trang Thiết bị.
 
 | Trang | Có gì |
 |---|---|
@@ -51,4 +51,4 @@ Nhìn toàn bộ lịch sử bằng mắt: ngày nào làm gì, giữa 2 commit 
 - Giao diện theo style [Linear](https://www.shadcn.io/design/linear); bản sáng tự suy ra vì style gốc chỉ có bản tối. Màu chỉ lấy từ token trong `index.css`. Font phải có bộ ký tự tiếng Việt.
 - CSP cấm script và thẻ style viết thẳng trong trang. CSS mà Base UI tự chèn (như `.base-ui-disable-scrollbar`) phải có sẵn trong `index.css`, nếu không sẽ hiện thanh cuộn thô.
 - `go build` khi chưa `make web` vẫn chạy, nhưng `kyuc web` sẽ báo thiếu giao diện.
-- Chỉ xem được commit của repo nằm trên máy đang chạy lệnh.
+- Commit và diff chỉ xem được bằng `kyuc web` ở máy có repo.

@@ -16,7 +16,7 @@ Tìm và đọc lại:
   blame       Xem vì sao dòng code có mặt: bạn đã yêu cầu gì, agent đã quyết định gì
   range       Xem mọi thứ giữa 2 commit: commit, file, quyết định, phiên chat
   web         Mở trang web để xem trực quan
-  sql         Truy vấn SQL chỉ đọc
+  sql         Truy vấn SQL chỉ đọc, trên dữ liệu của máy này
 
 Quyết định:
   decide      Ghi một quyết định đã chốt
@@ -37,6 +37,10 @@ Quản lý dữ liệu:
 Cài đặt và vận hành:
   status      Xem số liệu, dung lượng, tình trạng nền
   install     Kết nối với Claude, Codex, agy và chạy nền
+  login       Đăng ký máy này với server trung tâm
+  logout      Thu hồi token của máy này và thôi dùng server trung tâm
+  token       Xem, tạo, thu hồi token đăng nhập server trung tâm
+  server      Xem, bật, tắt server trung tâm trên máy này
   uninstall   Gỡ kết nối và tiến trình nền, giữ dữ liệu
   update      Kiểm tra hoặc cài bản mới từ GitHub
   lang        Xem hoặc đổi ngôn ngữ của kyuc
@@ -67,11 +71,11 @@ Tham số:
 Cờ:
       --agent <AGENT>    Chỉ agent này: claude, codex hoặc agy
       --all              Ở mọi dự án
-      --central          Đọc trên server trung tâm thay vì máy này; tìm ở mọi dự án nếu không có --project
       --file <FILE>      Chỉ phiên từng sửa file này
       --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
       --json             In kết quả dạng JSON
   -n, --limit <N>        Tối đa n kết quả, nhiều nhất 100 [mặc định: 10]
+      --local            Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
       --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool; bỏ trống là mọi loại trừ tool
       --session <PHIÊN>  Chỉ trong phiên này
@@ -100,7 +104,6 @@ Ví dụ:
   kyuc search "vì sao bỏ squash merge"
   kyuc search --all '"tailscale" after:3mo'
   kyuc search 'wrote:scripts/ship.sh#L20-L40'
-  kyuc search --central '"tailscale"'
 ```
 
 ### kyuc ask
@@ -119,6 +122,7 @@ Cờ:
       --file <FILE>      Chỉ phiên từng sửa file này
       --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
   -n, --limit <N>        Trả lời từ tối đa n đoạn chat [mặc định: 12]
+      --local            Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
       --role <AI>        Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool; bỏ trống là mọi loại trừ tool
       --session <PHIÊN>  Chỉ trong phiên này
@@ -142,10 +146,10 @@ Tham số:
   <REF>  claude:75ad04d0#112 là tin số 112, claude:75ad04d0 là cả phiên; id viết tắt được nếu không trùng
 
 Cờ:
-      --central            Đọc trên server trung tâm thay vì máy này
       --current            Phiên Claude Code đang chạy lệnh này
       --format <KIỂU>      Kiểu xem: prose, steps, full, raw hoặc outline [mặc định: prose]
       --json               In kết quả dạng JSON
+      --local              Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
       --max <KÝ TỰ>        Dừng trước khi vượt số ký tự này và in lệnh xem trang tiếp theo
   -m, --messages <KHOẢNG>  Khoảng tin, ví dụ 1-40
       --role <AI>          Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool
@@ -183,6 +187,7 @@ Cờ:
       --from <LÚC>       Từ lúc này: 2026-11-01, 7d, yesterday
       --json             In kết quả dạng JSON
   -n, --limit <N>        Tối đa n phiên [mặc định: 30]
+      --local            Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
       --to <LÚC>         Đến hết lúc này
   -h, --help             In hướng dẫn này
@@ -202,8 +207,9 @@ Tham số:
   <REF>  claude:75ad04d0#112 là tin số 112, claude:75ad04d0 là cả phiên; id viết tắt được nếu không trùng
 
 Cờ:
-      --json  In kết quả dạng JSON
-  -h, --help  In hướng dẫn này
+      --json   In kết quả dạng JSON
+      --local  Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
+  -h, --help   In hướng dẫn này
 
 In từ phiên gốc xuống. Bỏ trống ref thì lấy phiên hiện tại khi chạy trong Claude Code.
 ```
@@ -222,6 +228,7 @@ Cờ:
       --format <KIỂU>  Kiểu xem: outline, prose hoặc full; bỏ trống thì chỉ rõ dòng là prose, cả file là outline
       --json           In kết quả dạng JSON
   -L, --lines <DÒNG>   Các dòng cần xem như git blame -L: 40,60 hoặc 40,+20
+      --local          Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
       --role <AI>      Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision; có cờ này thì kiểu xem là prose
   -h, --help           In hướng dẫn này
 
@@ -253,6 +260,7 @@ Tham số:
 Cờ:
       --format <KIỂU>   Kiểu xem: outline, prose hoặc full; bỏ trống là outline, có --role thì là prose
       --json            In kết quả dạng JSON
+      --local           Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
   -C, --repo <THƯ MỤC>  Thư mục của repo git [mặc định: .]
       --role <AI>       Chỉ lời của ai, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời), decision, tool
   -w, --width <KÝ TỰ>   Cắt mỗi tin ở số ký tự này, với prose và full
@@ -284,11 +292,12 @@ Cách dùng: kyuc web [CỜ]
 
 Cờ:
       --host <ĐỊA CHỈ>  Địa chỉ để máy khác mở được, ví dụ IP Tailscale hoặc IP LAN của máy này [mặc định: 127.0.0.1]
+      --local           Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
       --no-open         Không tự mở trình duyệt
       --port <CỔNG>     Dùng cổng này; bỏ trống thì chọn ngẫu nhiên lần đầu rồi nhớ lại
   -h, --help            In hướng dẫn này
 
-Chỉ đọc. Xem hoạt động theo ngày, danh sách commit, mọi thứ giữa 2 commit trên trục thời gian, phiên chat, quyết định, tìm kiếm. Link in ra có khoá riêng. Dùng --host thì chỉ nên chọn mạng bạn tin (Tailscale, LAN), vì kết nối là http.
+Chỉ đọc. Đã đăng nhập server trung tâm thì xem dữ liệu của mọi máy, còn commit và diff lấy từ repo trên máy này. Xem hoạt động theo ngày, danh sách commit, mọi thứ giữa 2 commit trên trục thời gian, phiên chat, quyết định, tìm kiếm. Link in ra có khoá riêng. Dùng --host thì chỉ nên chọn mạng bạn tin (Tailscale, LAN), vì kết nối là http.
 
 Ví dụ:
   kyuc web
@@ -298,7 +307,7 @@ Ví dụ:
 ### kyuc sql
 
 ```text
-Truy vấn SQL chỉ đọc
+Truy vấn SQL chỉ đọc, trên dữ liệu của máy này
 
 Cách dùng: kyuc sql [CỜ] <CÂU SQL>
 
@@ -350,9 +359,9 @@ Cách dùng: kyuc decisions [CỜ]
 
 Cờ:
       --all              Ở mọi dự án
-      --central          Đọc trên server trung tâm thay vì máy này; ở mọi dự án nếu không có --project
       --json             In kết quả dạng JSON
   -n, --limit <N>        Tối đa n quyết định [mặc định: 50]
+      --local            Chỉ đọc dữ liệu trên máy này, bỏ qua server trung tâm
       --old              Kèm quyết định đã bị thay
   -p, --project <DỰ ÁN>  Trong dự án này (tên hoặc đường dẫn); bỏ trống là dự án của thư mục hiện tại
       --role <AI>        Kèm lời của ai đã dẫn tới quyết định, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời)
@@ -416,12 +425,12 @@ Chỉ gửi phiên còn thiếu. Xoá và lưu trữ không lan sang máy kia.
 Cách dùng: kyuc push [CỜ] [SSH HOST]
 
 Tham số:
-  [SSH HOST]  Bỏ trống thì dùng server đã đặt bằng kyuc install --central
+  [SSH HOST]  Bỏ trống thì dùng server đã kyuc login; có host thì đẩy qua ssh, máy đó cũng cần kyuc
 
 Cờ:
   -h, --help  In hướng dẫn này
 
-Một chiều: chỉ gửi phiên còn thiếu và quyết định, dữ liệu trên máy này giữ nguyên. Gửi xong thì gộp các dự án trùng tên trên server, kể cả dự án từng tách ra mà chưa đổi tên.
+Một chiều: chỉ gửi phần còn thiếu, dữ liệu trên máy này giữ nguyên. Sau kyuc login, tiến trình nền tự đẩy phần mới; đặt auto_push là false trong cấu hình để tắt. Dự án mới trùng tên với dự án trên server thì được gộp vào, trừ khi khác git remote.
 
 Ví dụ:
   kyuc push
@@ -472,7 +481,7 @@ Tham số:
 Cờ:
   -h, --help  In hướng dẫn này
 
-Tìm lại bằng is:archived hoặc kyuc sessions --archived.
+Tìm lại bằng is:archived hoặc kyuc sessions --archived. Đã đăng nhập server trung tâm thì ẩn cả ở đó.
 ```
 
 ### kyuc unarchive
@@ -500,7 +509,7 @@ Cờ:
       --force  Xoá thật; không có cờ này thì chỉ xem trước
   -h, --help   In hướng dẫn này
 
-Không có --force thì chỉ in những gì sẽ bị xoá. Log gốc của agent không bị đụng tới, và phiên đã xoá không bị nạp lại.
+Không có --force thì chỉ in những gì sẽ bị xoá. Đã đăng nhập server trung tâm thì xoá ở cả máy này và server. Log gốc của agent không bị đụng tới, và phiên đã xoá không bị nạp lại.
 ```
 
 ### kyuc prune
@@ -517,7 +526,7 @@ Cờ:
       --force  Xoá thật; không có cờ này thì chỉ xem trước
   -h, --help   In hướng dẫn này
 
-Không có --force thì chỉ đếm số phiên sẽ bị xoá.
+Chỉ xoá trên máy này, không xoá trên server trung tâm. Không có --force thì chỉ đếm số phiên sẽ bị xoá.
 
 Ví dụ:
   kyuc prune 365d
@@ -533,7 +542,7 @@ Cách dùng: kyuc redact [CỜ]
 Cờ:
   -h, --help  In hướng dẫn này
 
-Chạy sau khi thêm redact_extra vào cấu hình. Phần đã che không khôi phục được.
+Chạy sau khi thêm redact_extra vào cấu hình. Chỉ che trên máy này; phần đã đẩy lên server trung tâm thì chạy lệnh này trên server. Phần đã che không khôi phục được.
 ```
 
 ## Cài đặt và vận hành
@@ -558,17 +567,93 @@ Kết nối với Claude, Codex, agy và chạy nền
 Cách dùng: kyuc install [CỜ]
 
 Cờ:
-      --agents <AGENT>      Chỉ các agent này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy
-      --central <SSH HOST>  Dùng kyuc ở ssh host này làm server trung tâm; none là bỏ
-      --no-model            Không tải model embedding
-      --no-service          Không cài tiến trình nền systemd
-  -h, --help                In hướng dẫn này
+      --agents <AGENT>  Chỉ các agent này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy
+      --no-model        Không tải model embedding
+      --no-service      Không cài tiến trình nền systemd
+  -h, --help            In hướng dẫn này
 
 Đăng ký MCP, cài skill kyuc (hướng dẫn sử dụng) và thêm lời dặn vào file chỉ dẫn của từng agent. Chạy lại được nhiều lần.
 
 Ví dụ:
   kyuc install
-  kyuc install --central myserver
+```
+
+### kyuc login
+
+```text
+Đăng ký máy này với server trung tâm
+
+Cách dùng: kyuc login [CỜ] [SERVER]
+
+Tham số:
+  [SERVER]  Tên máy Tailscale hoặc địa chỉ https; bỏ trống thì tự tìm trong mạng Tailscale
+
+Cờ:
+      --no-push        Không đẩy lịch sử ngay; tiến trình nền sẽ đẩy sau
+      --token <TOKEN>  Đăng nhập bằng token đã có; ghi - để đọc từ stdin
+  -h, --help           In hướng dẫn này
+
+Máy cùng mạng Tailscale được server cho phép thì không cần nhập gì: server nhận ra máy, cấp token và lưu ở đây. Sau đó mọi lệnh đọc, MCP và kyuc web dùng dữ liệu trên server; lịch sử mới của máy này được tự đẩy lên. Mất kết nối thì tự đọc dữ liệu trên máy này.
+
+Ví dụ:
+  kyuc login
+  kyuc login myserver
+  kyuc login https://kyuc.example.com --token -
+```
+
+### kyuc logout
+
+```text
+Thu hồi token của máy này và thôi dùng server trung tâm
+
+Cách dùng: kyuc logout [CỜ]
+
+Cờ:
+  -h, --help  In hướng dẫn này
+
+Dữ liệu trên máy này và trên server đều giữ nguyên.
+```
+
+### kyuc token
+
+```text
+Xem, tạo, thu hồi token đăng nhập server trung tâm
+
+Cách dùng: kyuc token [CỜ] [create|revoke] ...
+
+Tham số:
+  (bỏ trống)    Liệt kê thiết bị và trình duyệt đang đăng nhập
+  create <TÊN>  Tạo token cho máy ngoài mạng Tailscale
+  revoke <ID>   Thu hồi, có hiệu lực ngay, kể cả với trình duyệt đã đăng nhập bằng token đó
+
+Cờ:
+      --json  In kết quả dạng JSON
+  -h, --help  In hướng dẫn này
+
+Chạy ở máy đã đăng nhập hoặc ngay trên server.
+
+Ví dụ:
+  kyuc token
+  kyuc token create may-ci
+  kyuc token revoke 1a2b3c4d
+```
+
+### kyuc server
+
+```text
+Xem, bật, tắt server trung tâm trên máy này
+
+Cách dùng: kyuc server [CỜ] [on|off]
+
+Cờ:
+      --allow <TÀI KHOẢN>  Tài khoản Tailscale được tự đăng ký, cách nhau dấu phẩy, nhận cả tag:TÊN; bỏ trống là chủ của máy này
+  -h, --help               In hướng dẫn này
+
+Mở kyuc cho mạng Tailscale bằng https qua tailscale serve, cổng 7443. Chỉ tài khoản trong --allow được tự đăng ký; máy khác cần token.
+
+Ví dụ:
+  kyuc server on
+  kyuc server on --allow me@example.com
 ```
 
 ### kyuc uninstall
@@ -648,5 +733,5 @@ Cách dùng: kyuc mcp [CỜ]
 Cờ:
   -h, --help  In hướng dẫn này
 
-Đã đặt server trung tâm thì có thêm công cụ kyuc_push, và central: true để đọc trên server đó.
+Đã đăng nhập server trung tâm thì đọc trên server; local: true để chỉ đọc máy này.
 ```

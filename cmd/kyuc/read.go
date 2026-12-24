@@ -21,7 +21,11 @@ func withApp(ctx context.Context, fn func(*app.App) error) error {
 		return err
 	}
 	defer a.Close()
-	return fn(a)
+	err = fn(a)
+	if note := a.TakeNote(); note != "" {
+		fmt.Fprintln(os.Stderr, i18n.T("lưu ý:", "note:"), note)
+	}
+	return err
 }
 
 func printJSON(v any) error {
@@ -90,7 +94,7 @@ func cmdSearch(ctx context.Context, args []string) error {
 	fs := flags("search")
 	s, roles := queryFlags(fs)
 	n := limitFlag(fs, 10, i18n.T("Tối đa `n` kết quả, nhiều nhất 100", "At most `n` results, up to 100"))
-	central := centralFlag(fs, i18n.T("; tìm ở mọi dự án nếu không có --project", "; searches every project unless --project is given"))
+	local := localFlag(fs)
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -100,10 +104,7 @@ func cmdSearch(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if *central {
-		return onCentral(ctx, fs, []string{q}, "--all")
-	}
-	return withApp(ctx, func(a *app.App) error {
+	return withData(ctx, *local, func(a *app.App) error {
 		rs, note, err := a.Search(ctx, q, withRoles(s, *roles), *n)
 		if err != nil {
 			return err
@@ -123,6 +124,7 @@ func cmdAsk(ctx context.Context, args []string) error {
 	fs := flags("ask")
 	s, roles := queryFlags(fs)
 	n := limitFlag(fs, 12, i18n.T("Trả lời từ tối đa `n` đoạn chat", "Answer from at most `n` chat excerpts"))
+	local := localFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
@@ -131,7 +133,7 @@ func cmdAsk(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return withApp(ctx, func(a *app.App) error {
+	return withData(ctx, *local, func(a *app.App) error {
 		out, err := a.Ask(ctx, q, withRoles(s, *roles), *n)
 		if err == nil {
 			fmt.Println(out)
@@ -160,7 +162,7 @@ func cmdShow(ctx context.Context, args []string) error {
 	width := fs.Int("width", 0, i18n.T("Cắt mỗi tin ở số `ký tự` này", "Cut each message at this many `characters`"))
 	fs.alias("w", "width")
 	limit := fs.Int("max", 0, i18n.T("Dừng trước khi vượt số `ký tự` này và in lệnh xem trang tiếp theo", "Stop before this many `characters` and print the command for the next page"))
-	central := centralFlag(fs, "")
+	local := localFlag(fs)
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -186,13 +188,7 @@ func cmdShow(ctx context.Context, args []string) error {
 			return badUsage(fs.name, "khoảng tin %q phải có dạng 1-40", "message range %q must look like 1-40", *span)
 		}
 	}
-	if *central {
-		return onCentral(ctx, fs, []string{ref})
-	}
-	return withApp(ctx, func(a *app.App) error {
-		if err := a.Refresh(ctx); err != nil {
-			return err
-		}
+	return withData(ctx, *local, func(a *app.App) error {
 		var v app.View
 		if *format == "outline" {
 			v, err = a.Outline(ctx, ref, roles)
@@ -214,6 +210,9 @@ func cmdShow(ctx context.Context, args []string) error {
 				more := fmt.Sprintf("kyuc show %s -m %d-%d --format %s --max %d", v.Session.UID, next, v.Messages[len(v.Messages)-1].N, *format, *limit)
 				if *role != "" {
 					more += " --role " + *role
+				}
+				if *local {
+					more += " --local"
 				}
 				if *width > 0 {
 					more += fmt.Sprintf(" -w %d", *width)
@@ -240,6 +239,7 @@ func pair(s, sep string) (int, int, error) {
 
 func cmdTree(ctx context.Context, args []string) error {
 	fs := flags("tree")
+	local := localFlag(fs)
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -249,10 +249,7 @@ func cmdTree(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	return withApp(ctx, func(a *app.App) error {
-		if err := a.Refresh(ctx); err != nil {
-			return err
-		}
+	return withData(ctx, *local, func(a *app.App) error {
 		n, err := a.Tree(ctx, ref)
 		if err != nil {
 			return err
@@ -271,19 +268,13 @@ func cmdSessions(ctx context.Context, args []string) error {
 	children := fs.Bool("children", false, i18n.T("Kèm phiên con do agent khác gọi", "Include child sessions started by other agents"))
 	fs.BoolVar(&s.Archived, "archived", false, i18n.T("Chỉ phiên đã lưu trữ", "Only archived sessions"))
 	n := limitFlag(fs, 30, i18n.T("Tối đa `n` phiên", "At most `n` sessions"))
+	local := localFlag(fs)
 	asJSON := jsonFlag(fs)
 	if err := none(fs, args); err != nil {
 		return err
 	}
-	return withApp(ctx, func(a *app.App) error {
-		if err := a.Refresh(ctx); err != nil {
-			return err
-		}
-		f, err := a.Filter(ctx, *s)
-		if err != nil {
-			return err
-		}
-		l, err := a.Store.Sessions(ctx, f, *children, *n)
+	return withData(ctx, *local, func(a *app.App) error {
+		l, err := a.Sessions(ctx, *s, *children, *n)
 		if err != nil {
 			return err
 		}
@@ -333,7 +324,7 @@ func cmdDecisions(ctx context.Context, args []string) error {
 	s := projectFlags(fs)
 	old := fs.Bool("old", false, i18n.T("Kèm quyết định đã bị thay", "Include replaced decisions"))
 	n := limitFlag(fs, 50, i18n.T("Tối đa `n` quyết định", "At most `n` decisions"))
-	central := centralFlag(fs, i18n.T("; ở mọi dự án nếu không có --project", "; in every project unless --project is given"))
+	local := localFlag(fs)
 	role := fs.String("role", "", i18n.T("Kèm lời của `ai` đã dẫn tới quyết định, cách nhau dấu phẩy: user (bạn), agent (mọi lời agent), assistant (chỉ lời agent trả lời)", "Include what `who` said that led to the decision, comma separated: user (you), agent (everything agents said), assistant (only agent replies)"))
 	asJSON := jsonFlag(fs)
 	if err := none(fs, args); err != nil {
@@ -343,15 +334,8 @@ func cmdDecisions(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if *central {
-		return onCentral(ctx, fs, nil, "--all")
-	}
-	return withApp(ctx, func(a *app.App) error {
-		f, err := a.Filter(ctx, *s)
-		if err != nil {
-			return err
-		}
-		ds, err := a.Store.Decisions(ctx, f.ProjectUID, *old, *n)
+	return withData(ctx, *local, func(a *app.App) error {
+		ds, err := a.Decisions(ctx, *s, *old, *n)
 		if err != nil {
 			return err
 		}
@@ -380,6 +364,7 @@ func cmdBlame(ctx context.Context, args []string) error {
 	fs.alias("L", "lines")
 	format := fs.String("format", "", i18n.T("`Kiểu` xem: outline, prose hoặc full; bỏ trống thì chỉ rõ dòng là prose, cả file là outline", "View `format`: outline, prose or full; defaults to prose when lines are given, outline for a whole file"))
 	role := roleFlag(fs, i18n.T("; có cờ này thì kiểu xem là prose", "; with this flag the format is prose"))
+	local := localFlag(fs)
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -410,7 +395,7 @@ func cmdBlame(ctx context.Context, args []string) error {
 	default:
 		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", "no format %q, use one of: outline, prose, full", *format)
 	}
-	return withApp(ctx, func(a *app.App) error {
+	return withData(ctx, *local, func(a *app.App) error {
 		os, err := a.Why(ctx, target, roles)
 		if err != nil {
 			return err
@@ -436,6 +421,7 @@ func cmdBlame(ctx context.Context, args []string) error {
 func cmdRange(ctx context.Context, args []string) error {
 	fs := flags("range")
 	repo := fs.String("repo", ".", i18n.T("`Thư mục` của repo git", "The git repo `folder`"))
+	local := localFlag(fs)
 	fs.alias("C", "repo")
 	format := fs.String("format", "", i18n.T("`Kiểu` xem: outline, prose hoặc full; bỏ trống là outline, có --role thì là prose", "View `format`: outline, prose or full; defaults to outline, or prose with --role"))
 	role := roleFlag(fs, ", tool")
@@ -463,7 +449,7 @@ func cmdRange(ctx context.Context, args []string) error {
 	default:
 		return badUsage(fs.name, "không có kiểu xem %q, chỉ có outline, prose, full", "no format %q, use one of: outline, prose, full", *format)
 	}
-	return withApp(ctx, func(a *app.App) error {
+	return withData(ctx, *local, func(a *app.App) error {
 		v, err := a.Range(ctx, *repo, strings.Join(pos, ".."), *format, roles)
 		if err != nil {
 			return err

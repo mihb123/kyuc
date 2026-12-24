@@ -18,10 +18,11 @@ func cmdWeb(ctx context.Context, args []string) error {
 	host := fs.String("host", "127.0.0.1", i18n.T("`Địa chỉ` để máy khác mở được, ví dụ IP Tailscale hoặc IP LAN của máy này", "`Address` other machines can open, such as the Tailscale or LAN IP of this machine"))
 	port := fs.Int("port", 0, i18n.T("Dùng `cổng` này; bỏ trống thì chọn ngẫu nhiên lần đầu rồi nhớ lại", "Use this `port`; defaults to a random one that is remembered"))
 	noOpen := fs.Bool("no-open", false, i18n.T("Không tự mở trình duyệt", "Do not open the browser"))
+	local := localFlag(fs)
 	if err := none(fs, args); err != nil {
 		return err
 	}
-	return withApp(ctx, func(a *app.App) error {
+	return withData(ctx, *local, func(a *app.App) error {
 		return web.Run(ctx, a, *host, *port, func(link string, port int) {
 			fmt.Println(link)
 			fmt.Fprintln(os.Stderr, i18n.T("\nLink này xem được toàn bộ lịch sử chat, đừng gửi cho người khác. Ctrl+C để dừng.", "\nThis link shows your whole chat history, do not share it. Ctrl+C to stop."))

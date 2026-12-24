@@ -35,7 +35,9 @@ Bản mới có thêm migration thì bản cũ không mở được database: sa
 | `redact_extra` | `[]` | Regex che thêm; đổi xong chạy `kyuc redact` |
 | `embedding` | `true` | Tắt thì chỉ tìm theo từ khoá |
 | `threads` | `2` | Số luồng CPU cho embedding |
-| `central` | trống | Host ssh của server trung tâm; đặt bằng `kyuc install --central <host>` |
+| `central` | trống | Địa chỉ [server trung tâm](feature/server.md); ghi bởi `kyuc login` |
+| `auto_push` | `true` | Tự đẩy phần mới lên server trung tâm |
+| `server` | trống | Cổng và tài khoản được phép khi máy này là server; ghi bởi `kyuc server on` |
 | `lang` | ghi khi `kyuc install` | `vi` hoặc `en`; đổi bằng `kyuc lang`, xem [i18n](feature/i18n.md) |
 | `ask_command` | `claude -p …` | Lệnh nhận prompt qua stdin cho `kyuc ask` |
 

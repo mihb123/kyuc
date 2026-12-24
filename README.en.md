@@ -35,14 +35,14 @@ kyuc range v0.1.0..v0.2.0                      # everything between 2 commits
 kyuc web                                       # browse visually
 kyuc blame internal/store/store.go:40-60
 kyuc project merge ~/shop server2:/var/www/shop && kyuc sync server2
-kyuc install --central server2 && kyuc push    # gather the history of every machine on one server
+kyuc login                                     # share the history of every machine through your own server
 ```
 
 All commands: `kyuc --help` or [docs/en/cli.md](docs/en/cli.md).
 
 ## Privacy
 
-Data lives in `~/.local/share/kyuc`. Only these commands use the network: `ask` (sends excerpts to Claude), `sync`, `push`, `--central` (ssh to a machine you choose), `update` and `model pull` (downloads). Secrets are redacted by pattern, so some may slip through; see [how redaction works](docs/en/feature/ingest.md#redacting-secrets).
+Data lives in `~/.local/share/kyuc`. Only these commands use the network: `ask` (sends excerpts to Claude), `sync`, `login` and every command after signing in ([your own server](docs/en/feature/server.md)), `update` and `model pull` (downloads). Secrets are redacted by pattern, so some may slip through; see [how redaction works](docs/en/feature/ingest.md#redacting-secrets).
 
 ## Development
 

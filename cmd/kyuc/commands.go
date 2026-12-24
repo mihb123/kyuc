@@ -75,6 +75,10 @@ func commands() []command {
 
 		{group: groupSetup, name: "status", run: cmdStatus},
 		{group: groupSetup, name: "install", run: cmdInstall},
+		{group: groupSetup, name: "login", run: cmdLogin},
+		{group: groupSetup, name: "logout", run: cmdLogout},
+		{group: groupSetup, name: "token", run: cmdToken},
+		{group: groupSetup, name: "server", run: cmdServer},
 		{group: groupSetup, name: "uninstall", run: cmdUninstall},
 		{group: groupSetup, name: "update", run: cmdUpdate},
 		{group: groupSetup, name: "lang", run: cmdLang},

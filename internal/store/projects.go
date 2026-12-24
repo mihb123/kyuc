@@ -84,6 +84,23 @@ func (s *Store) Projects(ctx context.Context) ([]Project, error) {
 	return out, rows.Err()
 }
 
+func (s *Store) ProjectUIDs(ctx context.Context) (map[string]bool, error) {
+	rows, err := s.ro.QueryContext(ctx, `SELECT uid FROM projects`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var uid string
+		if err := rows.Scan(&uid); err != nil {
+			return nil, err
+		}
+		out[uid] = true
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) Project(ctx context.Context, host, ref string) (Project, error) {
 	all, err := s.Projects(ctx)
 	if err != nil {
@@ -143,7 +160,7 @@ type SameName struct {
 	Conflict []string
 }
 
-func (s *Store) MergeSameName(ctx context.Context) ([]SameName, error) {
+func (s *Store) MergeSameName(ctx context.Context, touching map[string]bool) ([]SameName, error) {
 	all, err := s.Projects(ctx)
 	if err != nil {
 		return nil, err
@@ -163,7 +180,7 @@ func (s *Store) MergeSameName(ctx context.Context) ([]SameName, error) {
 	var out []SameName
 	for _, k := range order {
 		g := groups[k]
-		if len(g) < 2 {
+		if len(g) < 2 || touching != nil && !slices.ContainsFunc(g, func(p Project) bool { return touching[p.UID] }) {
 			continue
 		}
 		target, most := g[0], -1

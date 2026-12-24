@@ -62,6 +62,6 @@ In your answer, say what changed, why and who asked for it, with hashes and refs
 | Record what the user just decided | `kyuc decide "<question>" --choice "…" --why "…" --rejected "…"` | `kyuc_decide` |
 
 - Filter by speaker: `--role user` (the user), `--role agent` (everything agents said), add `,decision` to include recorded decisions. Works with `search`, `ask`, `show`, `range`, `blame`, `decisions`; in MCP it is `roles`.
-- Work done on another machine: add `--central` to `search`, `show`, `decisions` (MCP: `central: true`) to read from the central server; refs found there also need `--central` to open. The server only has what was sent with `kyuc push`. When the user asks to push, sync or merge history to the server: `kyuc push`, MCP `kyuc_push`.
+- After `kyuc login` every read command uses the central server, which covers every machine, and new work on this machine is pushed there by itself. For the data of this machine alone add `--local` (MCP: `local: true`). A line `note: cannot reach the central server` means the results are from this machine only. When the user wants this machine to use the server: `kyuc login`.
 - Search in the language the chat was in; write Vietnamese with diacritics; put proper names and codes in quotes. If nothing comes up, use other words or add `--all`.
-- Do not run `forget`, `prune`, `redact`, `sync`, `push` or `uninstall` unless the user asked for it.
+- Do not run `forget`, `prune`, `redact`, `sync`, `login`, `logout`, `token`, `server` or `uninstall` unless the user asked for it.

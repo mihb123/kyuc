@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/mihb123/kyuc/internal/config"
@@ -13,11 +14,15 @@ import (
 	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/ingest"
 	"github.com/mihb123/kyuc/internal/redact"
+	"github.com/mihb123/kyuc/internal/remote"
 	"github.com/mihb123/kyuc/internal/search"
 	"github.com/mihb123/kyuc/internal/store"
+	"github.com/mihb123/kyuc/internal/transfer"
 )
 
-var ErrNoCentral = i18n.Errorf("chưa có server trung tâm, chạy: kyuc install --central <ssh host>", "no central server set, run: kyuc install --central <ssh host>")
+var ErrNoCentral = i18n.Errorf("chưa đăng nhập server trung tâm, chạy: kyuc login", "not signed in to a central server, run: kyuc login")
+
+const freshFor = time.Second
 
 type App struct {
 	Store  *store.Store
@@ -25,6 +30,12 @@ type App struct {
 	Client *daemon.Client
 	Roots  *ingest.Roots
 	Home   string
+
+	Central *remote.Client
+	pusher  *transfer.Pusher
+	notes   *notes
+	fresh   *atomic.Int64
+	at      *Place
 }
 
 func Open(ctx context.Context) (*App, error) {
@@ -40,7 +51,12 @@ func Open(ctx context.Context) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &App{Store: st, Cfg: cfg, Client: daemon.NewClient(), Roots: ingest.NewRoots(), Home: home}, nil
+	a := &App{Store: st, Cfg: cfg, Client: daemon.NewClient(), Roots: ingest.NewRoots(), Home: home,
+		Central: connect(cfg), pusher: transfer.NewPusher(), notes: &notes{}, fresh: &atomic.Int64{}}
+	if cfg.LoggedIn() && a.Central == nil {
+		a.note(i18n.T("chưa có token của server trung tâm, chạy: kyuc login; đang đọc dữ liệu trên máy này", "no token for the central server, run: kyuc login; reading the data on this machine"))
+	}
+	return a, nil
 }
 
 func (a *App) Close() error { return a.Store.Close() }
@@ -48,6 +64,17 @@ func (a *App) Close() error { return a.Store.Close() }
 func (a *App) Ingester() (*ingest.Ingester, error) { return ingest.New(a.Store, a.Cfg, a.Home) }
 
 func (a *App) Refresh(ctx context.Context) error {
+	if time.Since(time.UnixMilli(a.fresh.Load())) < freshFor {
+		return nil
+	}
+	err := a.refresh(ctx)
+	if err == nil {
+		a.fresh.Store(time.Now().UnixMilli())
+	}
+	return err
+}
+
+func (a *App) refresh(ctx context.Context) error {
 	err := a.Client.Sync(ctx)
 	if !errors.Is(err, daemon.ErrDown) {
 		return nil
@@ -56,20 +83,21 @@ func (a *App) Refresh(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	_, err = in.Run(ctx)
-	return err
+	if _, err = in.Run(ctx); err != nil {
+		return err
+	}
+	if a.Central != nil && a.Cfg.AutoPushOn() {
+		a.pushNow(ctx)
+	}
+	return nil
 }
 
-func (a *App) Here(ctx context.Context) (store.Project, bool, error) {
-	cwd, err := os.Getwd()
-	if err != nil {
-		return store.Project{}, false, err
-	}
-	root, _ := a.Roots.Resolve(cwd)
-	if root == a.Home {
+func (a *App) here(ctx context.Context) (store.Project, bool, error) {
+	at := a.place()
+	if at.Root == "" || at.Root == at.Home {
 		return store.Project{}, false, nil
 	}
-	p, err := a.Store.Project(ctx, a.Cfg.Host, root)
+	p, err := a.Store.Project(ctx, at.Host, at.Root)
 	if errors.Is(err, store.ErrNotFound) {
 		return p, false, nil
 	}
@@ -77,25 +105,36 @@ func (a *App) Here(ctx context.Context) (store.Project, bool, error) {
 }
 
 func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]search.Result, i18n.Text, error) {
+	files, err := a.wrote(ctx, q)
+	if err != nil {
+		return nil, i18n.Text{}, err
+	}
+	out, err := searchOp.read(ctx, a, searchIn{q, s, limit, files})
+	return out.Results, out.Note, err
+}
+
+func (a *App) search(ctx context.Context, in searchIn) (searchOut, error) {
+	var out searchOut
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var em search.Embedder
 	if a.Cfg.EmbeddingOn() {
 		em = a.Client
 	}
-	text, _ := search.Parse(q)
+	text, _ := search.Parse(in.Query)
 	mean := search.Understand(ctx, a.Store, em, text)
 	if err := a.Refresh(ctx); err != nil {
-		return nil, i18n.Text{}, err
+		return out, err
 	}
-	parsed, f, err := a.query(ctx, q, s)
+	parsed, f, err := a.query(ctx, in)
 	if err != nil {
-		return nil, i18n.Text{}, err
+		return out, err
 	}
-	if limit <= 0 {
-		limit = 10
+	if in.Limit <= 0 {
+		in.Limit = 10
 	}
-	return search.Run(ctx, a.Store, mean, parsed, f, min(limit, 100))
+	out.Results, out.Note, err = search.Run(ctx, a.Store, mean, parsed, f, min(in.Limit, 100))
+	return out, err
 }
 
 func SplitRef(ref string) (string, int, error) {
@@ -118,11 +157,7 @@ func (a *App) Decide(ctx context.Context, in DecisionInput) (store.Decision, err
 	if strings.TrimSpace(in.Title) == "" || strings.TrimSpace(in.Choice) == "" {
 		return store.Decision{}, i18n.Errorf("cần tiêu đề và lựa chọn đã chốt", "a title and the choice are required")
 	}
-	cwd, err := os.Getwd()
-	if err != nil {
-		return store.Decision{}, err
-	}
-	root, _ := a.Roots.Resolve(cwd)
+	root := a.place().Root
 	red, err := redact.New(a.Cfg.RedactExtra)
 	if err != nil {
 		return store.Decision{}, err
@@ -133,13 +168,13 @@ func (a *App) Decide(ctx context.Context, in DecisionInput) (store.Decision, err
 		if err != nil {
 			return d, err
 		}
-		v, err := a.Store.Session(ctx, uid)
+		v, err := a.Session(ctx, uid)
 		if err != nil {
 			return d, err
 		}
 		d.Session, d.N = v.UID, n
 	} else {
-		if err := a.Refresh(ctx); err != nil {
+		if err := a.refresh(ctx); err != nil {
 			return d, err
 		}
 		if d.Session, d.N, err = a.Store.FindCall(ctx, needle(in.Title), time.Now().Add(-3*time.Minute).UnixMilli()); err != nil {
@@ -152,7 +187,26 @@ func (a *App) Decide(ctx context.Context, in DecisionInput) (store.Decision, err
 			}
 		}
 	}
-	return a.Store.AddDecision(ctx, d, in.Replaces)
+	saved, err := a.Store.AddDecision(ctx, d, in.Replaces)
+	if a.Central == nil || err != nil && !errors.Is(err, store.ErrNotFound) {
+		return saved, err
+	}
+	if err != nil {
+		if saved, err = a.Store.AddDecision(ctx, d, ""); err != nil {
+			return saved, err
+		}
+	}
+	_, err = decideOp.write(ctx, a, decideIn{saved, in.Replaces})
+	if offline(err) {
+		a.note(i18n.T("đã ghi trên máy này, chưa gửi được lên server trung tâm; lần đẩy sau sẽ gửi", "recorded on this machine, not sent to the central server yet; the next push will send it"))
+		return saved, nil
+	}
+	return saved, err
+}
+
+func (a *App) putDecision(ctx context.Context, in decideIn) (done, error) {
+	_, err := a.Store.AddDecision(ctx, in.Decision, in.Replaces)
+	return done{}, err
 }
 
 func needle(s string) string {

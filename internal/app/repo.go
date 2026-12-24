@@ -26,7 +26,7 @@ type Commit struct {
 }
 
 func (a *App) Repo(ctx context.Context, project string) (string, error) {
-	p, err := a.Store.Project(ctx, a.Cfg.Host, project)
+	p, err := a.Project(ctx, project)
 	if err != nil {
 		return "", err
 	}
@@ -40,7 +40,7 @@ func (a *App) Repo(ctx context.Context, project string) (string, error) {
 		}
 	}
 	if dir == "" {
-		return "", i18n.Errorf("dự án %s không có repo git trên máy này", "project %s has no git repo on this machine", p.Name)
+		return "", i18n.Errorf("dự án %s không có repo git trên máy này; xem commit bằng kyuc web ở máy có repo", "project %s has no git repo on this machine; run kyuc web on a machine that has it to see commits", p.Name)
 	}
 	return dir, nil
 }

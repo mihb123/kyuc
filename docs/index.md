@@ -21,6 +21,7 @@
 | [feature/decisions-blame.md](feature/decisions-blame.md) | `decide`, `decisions`, `blame` | Xong |
 | [feature/range.md](feature/range.md) | `range`: mọi thứ giữa 2 commit | Xong |
 | [feature/web.md](feature/web.md) | `web`: xem trực quan trong trình duyệt | Xong |
+| [feature/server.md](feature/server.md) | Server trung tâm: `server`, `login`, `token`, `push` | Xong |
 | [feature/projects-sync.md](feature/projects-sync.md) | Dự án, `sync`, export/import, lưu trữ, xoá | Xong; `sync` mới thử với hai máy giả lập |
 | [feature/agents.md](feature/agents.md) | `install`, MCP, skill `kyuc`, `update` | Xong |
 | [feature/i18n.md](feature/i18n.md) | Tiếng Việt và tiếng Anh, `lang` | Xong |

@@ -51,16 +51,12 @@ func (a *App) Ask(ctx context.Context, q string, s Scope, limit int) (string, er
 			if err != nil {
 				return "", err
 			}
-			v, err := a.Store.Session(ctx, uid)
+			v, err := a.Show(ctx, uid, n, n, true, nil)
 			if err != nil {
 				return "", err
 			}
-			ms, err := a.Store.Messages(ctx, v.ID, n, n, true)
-			if err != nil {
-				return "", err
-			}
-			if len(ms) == 1 {
-				text = clip(ms[0].Text+ms[0].Input, 2500)
+			if len(v.Messages) == 1 {
+				text = clip(v.Messages[0].Text+v.Messages[0].Input, 2500)
 			}
 		}
 		fmt.Fprintf(&b, "\n--- [%s] %s · %s · %s\n%s\n", r.Ref, Time(r.At), r.Project, roleName(r.Role), text)

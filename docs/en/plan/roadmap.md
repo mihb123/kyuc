@@ -6,6 +6,7 @@
 | Merge/split projects, ssh sync, export/import, redact, prune | done 2026-12-23; sync only tried with two simulated machines |
 | Help and commands modelled on Delta, releases on GitHub | done 2026-12-23 |
 | Central server: `push`, merging projects with the same name, reading with `--central`; search by meaning on arm64 | done 2026-12-24, running with two real machines |
+| Central server over https on the Tailscale network: one-command sign-in, tokens, automatic push, every read command uses the server by default | done 2026-12-25 |
 | Try two-way `sync` with two real machines | not yet |
 | `kyuc web`: browse visually | done 2026-12-23 |
 | `kyuc range`: everything between 2 commits; `kyuc` skill installed for every agent | done 2026-12-23 |

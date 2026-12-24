@@ -14,8 +14,15 @@ import (
 )
 
 type endpoint struct {
-	run func(ctx context.Context, q url.Values) (any, error)
-	out reflect.Type
+	run     func(ctx context.Context, q url.Values) (any, error)
+	out     reflect.Type
+	central bool
+}
+
+func shared[T any](fn func(ctx context.Context, q url.Values) (T, error)) endpoint {
+	e := get(fn)
+	e.central = true
+	return e
 }
 
 func get[T any](fn func(ctx context.Context, q url.Values) (T, error)) endpoint {
@@ -31,9 +38,9 @@ func get[T any](fn func(ctx context.Context, q url.Values) (T, error)) endpoint 
 
 func routes(a *app.App) map[string]endpoint {
 	return map[string]endpoint{
-		"projects": get(func(ctx context.Context, _ url.Values) ([]projectItem, error) {
+		"projects": shared(func(ctx context.Context, _ url.Values) ([]projectItem, error) {
 			_ = a.Refresh(ctx)
-			ps, err := a.Store.Projects(ctx)
+			ps, err := a.Projects(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -51,7 +58,7 @@ func routes(a *app.App) map[string]endpoint {
 			}
 			return out, nil
 		}),
-		"overview": get(func(ctx context.Context, q url.Values) (overview, error) {
+		"overview": shared(func(ctx context.Context, q url.Values) (overview, error) {
 			v := overview{Days: number(q, "days", 60, 400)}
 			var err error
 			if v.Summary, err = a.Store.Summary(ctx, q.Get("project")); err != nil {
@@ -62,7 +69,7 @@ func routes(a *app.App) map[string]endpoint {
 			v.Activity, err = a.Store.Activity(ctx, q.Get("project"), since.UnixMilli())
 			return v, err
 		}),
-		"sessions": get(func(ctx context.Context, q url.Values) (sessionPage, error) {
+		"sessions": shared(func(ctx context.Context, q url.Values) (sessionPage, error) {
 			var v sessionPage
 			if err := a.Refresh(ctx); err != nil {
 				return v, err
@@ -77,7 +84,7 @@ func routes(a *app.App) map[string]endpoint {
 			}
 			return v, name(ctx, a, v.Items)
 		}),
-		"session": get(func(ctx context.Context, q url.Values) (app.View, error) {
+		"session": shared(func(ctx context.Context, q url.Values) (app.View, error) {
 			uid, _, err := app.SplitRef(q.Get("ref"))
 			if err != nil {
 				return app.View{}, err
@@ -114,10 +121,10 @@ func routes(a *app.App) map[string]endpoint {
 					rs[i].Title = titles[uid]
 				}
 			}
-			return searchPage{Results: rs, Note: note.In(language(q))}, err
+			return searchPage{Results: rs, Note: note.In(Language(q))}, err
 		}),
-		"decisions": get(func(ctx context.Context, q url.Values) ([]store.Decision, error) {
-			return a.Store.Decisions(ctx, q.Get("project"), true, -1)
+		"decisions": shared(func(ctx context.Context, q url.Values) ([]store.Decision, error) {
+			return a.Decisions(ctx, scope(q), true, -1)
 		}),
 		"commits": get(func(ctx context.Context, q url.Values) (commitPage, error) {
 			var v commitPage
@@ -208,7 +215,7 @@ func name(ctx context.Context, a *app.App, sessions []store.Session) error {
 	return err
 }
 
-func language(q url.Values) i18n.Lang {
+func Language(q url.Values) i18n.Lang {
 	if l, ok := i18n.Parse(q.Get("lang")); ok {
 		return l
 	}

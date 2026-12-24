@@ -35,7 +35,9 @@ If the new version added a migration, the old one cannot open the database: back
 | `redact_extra` | `[]` | Extra redaction regexes; run `kyuc redact` after changing them |
 | `embedding` | `true` | When off, search uses keywords only |
 | `threads` | `2` | CPU threads for embedding |
-| `central` | empty | ssh host of the central server; set with `kyuc install --central <host>` |
+| `central` | empty | Address of the [central server](feature/server.md); written by `kyuc login` |
+| `auto_push` | `true` | Push new data to the central server automatically |
+| `server` | empty | Port and allowed accounts when this machine is the server; written by `kyuc server on` |
 | `lang` | written by `kyuc install` | `vi` or `en`; change it with `kyuc lang`, see [i18n](feature/i18n.md) |
 | `ask_command` | `claude -p …` | Command that takes the prompt on stdin for `kyuc ask` |
 

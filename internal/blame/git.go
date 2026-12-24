@@ -10,29 +10,29 @@ import (
 
 const commitSlack = 5_000
 
-type commit struct {
-	hash, subject        string
-	author, since, until int64
+type Commit struct {
+	Hash, Subject        string
+	Author, Since, Until int64
 }
 
-func gitBlame(ctx context.Context, dir, name string, lines int) []commit {
-	out := make([]commit, lines)
+func gitBlame(ctx context.Context, dir, name string, lines int) []Commit {
+	out := make([]Commit, lines)
 	older, last := history(ctx, dir, name)
 	for i := range out {
-		out[i] = commit{since: last, until: math.MaxInt64}
+		out[i] = Commit{Since: last, Until: math.MaxInt64}
 	}
 	b, err := exec.CommandContext(ctx, "git", "-C", dir, "blame", "--line-porcelain", "--", name).Output()
 	if err != nil {
 		return out
 	}
-	var c commit
+	var c Commit
 	full, line := "", 0
 	for _, l := range strings.Split(string(b), "\n") {
 		if strings.HasPrefix(l, "\t") {
 			if strings.Trim(full, "0") != "" && line >= 1 && line <= lines {
-				c.hash, c.since = full[:10], older[full]
-				if c.since >= c.until {
-					c.since = 0
+				c.Hash, c.Since = full[:10], older[full]
+				if c.Since >= c.Until {
+					c.Since = 0
 				}
 				out[line-1] = c
 			}
@@ -41,11 +41,11 @@ func gitBlame(ctx context.Context, dir, name string, lines int) []commit {
 		key, value, _ := strings.Cut(l, " ")
 		switch key {
 		case "author-time":
-			c.author = seconds(value)
+			c.Author = seconds(value)
 		case "committer-time":
-			c.until = seconds(value) + commitSlack
+			c.Until = seconds(value) + commitSlack
 		case "summary":
-			c.subject = value
+			c.Subject = value
 		default:
 			if f := strings.Fields(value); len(key) == 40 && len(f) >= 2 && strings.Trim(key, "0123456789abcdef") == "" {
 				full = key

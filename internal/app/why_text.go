@@ -57,7 +57,7 @@ func (o Origin) words(b *strings.Builder, width int) {
 	}
 	for _, n := range o.Notes {
 		if width > 0 {
-			n.Text = excerpt(n.Text, o.terms)
+			n.Text = excerpt(n.Text, o.Terms)
 		}
 		said(b, i18n.T("Agent nói", "The agent said"), n, width)
 	}

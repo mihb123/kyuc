@@ -22,6 +22,14 @@ type Config struct {
 	AskCommand  []string `json:"ask_command,omitempty"`
 	Central     string   `json:"central,omitempty"`
 	Lang        string   `json:"lang,omitempty"`
+	AutoPush    *bool    `json:"auto_push,omitempty"`
+	Server      *Server  `json:"server,omitempty"`
+	Token       string   `json:"-"`
+}
+
+type Server struct {
+	Port  int      `json:"port"`
+	Allow []string `json:"allow"`
 }
 
 func DataDir() string {
@@ -38,9 +46,12 @@ func File() string {
 	return filepath.Join(home(), ".config", "kyuc", "config.json")
 }
 
-func DB() string     { return filepath.Join(DataDir(), "kyuc.db") }
-func Socket() string { return filepath.Join(DataDir(), "run", "kyuc.sock") }
-func AskDir() string { return filepath.Join(DataDir(), "ask") }
+func DB() string           { return filepath.Join(DataDir(), "kyuc.db") }
+func Socket() string       { return filepath.Join(DataDir(), "run", "kyuc.sock") }
+func ServerSocket() string { return filepath.Join(DataDir(), "run", "server.sock") }
+func PushLock() string     { return filepath.Join(DataDir(), "run", "push.lock") }
+func AskDir() string       { return filepath.Join(DataDir(), "ask") }
+func tokenFile() string    { return filepath.Join(filepath.Dir(File()), "token") }
 
 func home() string {
 	h, err := os.UserHomeDir()
@@ -64,6 +75,13 @@ func Load() (Config, error) {
 	if c.Host == "" {
 		c.Host, _ = os.Hostname()
 	}
+	if c.LoggedIn() {
+		t, err := os.ReadFile(tokenFile())
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return c, err
+		}
+		c.Token = strings.TrimSpace(string(t))
+	}
 	if c.Threads <= 0 {
 		c.Threads = 2
 	}
@@ -86,11 +104,27 @@ func Lang() i18n.Lang {
 	return i18n.FromLocale(cmp.Or(os.Getenv("LC_ALL"), os.Getenv("LC_MESSAGES"), os.Getenv("LANG")))
 }
 
-func SetCentral(host string) error { return set("central", host) }
+func SetLang(l i18n.Lang) error { return Set("lang", string(l)) }
 
-func SetLang(l i18n.Lang) error { return set("lang", string(l)) }
+func (c Config) LoggedIn() bool { return strings.Contains(c.Central, "://") }
 
-func set(key, value string) error {
+func (c Config) AutoPushOn() bool { return c.AutoPush == nil || *c.AutoPush }
+
+func Login(url, token string) error {
+	if err := write(tokenFile(), []byte(token+"\n")); err != nil {
+		return err
+	}
+	return Set("central", url)
+}
+
+func Logout() error {
+	if err := os.Remove(tokenFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return Set("central", nil)
+}
+
+func Set(key string, value any) error {
 	raw := map[string]json.RawMessage{}
 	b, err := os.ReadFile(File())
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -102,7 +136,7 @@ func set(key, value string) error {
 		}
 	}
 	delete(raw, key)
-	if value != "" {
+	if value != nil {
 		if raw[key], err = json.Marshal(value); err != nil {
 			return err
 		}
@@ -110,14 +144,18 @@ func set(key, value string) error {
 	if b, err = json.MarshalIndent(raw, "", "  "); err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(File()), 0o700); err != nil {
+	return write(File(), append(b, '\n'))
+}
+
+func write(path string, b []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	tmp := File() + ".tmp"
-	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, File())
+	return os.Rename(tmp, path)
 }
 
 func (c Config) EmbeddingOn() bool { return c.Embedding == nil || *c.Embedding }

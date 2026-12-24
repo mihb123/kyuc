@@ -105,6 +105,7 @@ func (s *Store) DeleteDecision(ctx context.Context, uid string) error {
 		if n, err := res.RowsAffected(); err != nil || n == 0 {
 			return errors.Join(err, i18n.Errorf("quyết định %q: %w", "decision %q: %w", uid, ErrNotFound))
 		}
-		return nil
+		_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO deleted_sessions(uid, deleted_at) VALUES (?, ?)`, uid, now())
+		return err
 	})
 }

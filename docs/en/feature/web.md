@@ -6,7 +6,7 @@ See the whole history at a glance: what happened each day, which sessions and de
 
 ## What it does today
 
-`kyuc web` prints a link. Flags: [cli.md](../cli.md#kyuc-web).
+`kyuc web` prints a link. Flags: [cli.md](../cli.md#kyuc-web). Once signed in it shows the data of every machine; the page on the [server](server.md) is the same, plus sign-in and a Devices page.
 
 | Page | Shows |
 |---|---|
@@ -51,4 +51,4 @@ See the whole history at a glance: what happened each day, which sessions and de
 - The look follows the [Linear](https://www.shadcn.io/design/linear) style; the light version is derived because the original is dark only. Colors come only from the tokens in `index.css`. Fonts must cover Vietnamese characters.
 - The CSP forbids inline scripts and style tags. CSS that Base UI injects itself (such as `.base-ui-disable-scrollbar`) must already be in `index.css`, or raw scrollbars appear.
 - `go build` works without `make web`, but `kyuc web` then reports that the page is missing.
-- Only commits of repos on the machine running the command can be shown.
+- Commits and diffs can only be seen with `kyuc web` on a machine that has the repo.
