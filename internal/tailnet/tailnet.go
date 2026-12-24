@@ -144,11 +144,19 @@ func WhoIs(ctx context.Context, ip string) (Node, error) {
 }
 
 func IP(ctx context.Context, name string) (string, error) {
-	out, err := run(ctx, "ip", "-4", name)
+	s, err := read(ctx)
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(string(out)), nil
+	if n := s.node(*s.Self); strings.EqualFold(n.Name, name) {
+		return n.IP, nil
+	}
+	for _, p := range s.Peer {
+		if n := s.node(p); n.IP != "" && strings.EqualFold(n.Name, name) {
+			return n.IP, nil
+		}
+	}
+	return "", i18n.Errorf("mạng Tailscale không có máy %s", "no machine %s on the Tailscale network", name)
 }
 
 func serveArgs(port int, target ...string) []string {
