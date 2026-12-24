@@ -87,6 +87,9 @@ func (s *Server) handler() (http.Handler, error) {
 	same := http.NewCrossOriginProtection()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		web.Secure(w.Header())
+		if host := r.Header.Get("X-Forwarded-Host"); host != "" {
+			r.Host = host
+		}
 		gz := compress(w, r)
 		defer gz.Close()
 		same.Handler(mux).ServeHTTP(gz, r)
