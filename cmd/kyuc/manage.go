@@ -33,12 +33,12 @@ func cmdProject(ctx context.Context, args []string) error {
 			if len(pos) != 1 || pos[0] != "merge" {
 				return badUsage(fs.name, "--same-name chỉ dùng với: kyuc project merge --same-name", "--same-name only works as: kyuc project merge --same-name")
 			}
-			gs, err := a.Store.MergeSameName(ctx)
+			gs, err := a.MergeSameName(ctx)
 			fmt.Print(app.SameNameText(gs))
 			return err
 		}
 		if len(pos) == 0 {
-			ps, err := a.Store.Projects(ctx)
+			ps, err := a.Projects(ctx)
 			if err != nil {
 				return err
 			}
@@ -50,38 +50,15 @@ func cmdProject(ctx context.Context, args []string) error {
 		}
 		switch {
 		case pos[0] == "merge" && len(pos) >= 3:
-			target, err := a.Project(ctx, pos[1])
-			if err != nil {
-				return err
-			}
-			var from []store.Project
-			for _, r := range pos[2:] {
-				p, err := a.Project(ctx, r)
-				if err != nil {
-					return err
-				}
-				from = append(from, p)
-			}
-			if err := a.Store.MergeProjects(ctx, target, from); err != nil {
-				return err
-			}
-			p, err := a.Store.Project(ctx, a.Cfg.Host, target.UID)
+			p, err := a.MergeProjects(ctx, pos[1], pos[2:])
 			if err == nil {
 				printProjects([]store.Project{p})
 			}
 			return err
 		case pos[0] == "split" && len(pos) == 2:
-			host, path, ok := strings.Cut(pos[1], ":")
-			if !ok {
-				host, path = a.Cfg.Host, pos[1]
-			}
-			return a.Store.SplitPath(ctx, host, strings.TrimSuffix(path, "/"))
+			return a.SplitPath(ctx, pos[1])
 		case pos[0] == "rename" && len(pos) == 3:
-			p, err := a.Project(ctx, pos[1])
-			if err != nil {
-				return err
-			}
-			return a.Store.RenameProject(ctx, p.UID, pos[2])
+			return a.RenameProject(ctx, pos[1], pos[2])
 		}
 		return badUsage(fs.name, "sai cách dùng: %s", "wrong usage: %s", strings.Join(pos, " "))
 	})
@@ -134,13 +111,17 @@ func cmdSync(ctx context.Context, args []string) error {
 }
 
 func push(ctx context.Context, a *app.App, host string) (string, error) {
-	if host == "" {
+	if host == "" && !a.Cfg.LoggedIn() {
 		host = a.Cfg.Central
 	}
 	if host == "" {
-		return "", app.ErrNoCentral
+		return pushCentral(ctx, a)
 	}
-	if err := a.Refresh(ctx); err != nil {
+	in, err := a.Ingester()
+	if err != nil {
+		return "", err
+	}
+	if _, err := in.Run(ctx); err != nil {
 		return "", err
 	}
 	r, err := transfer.Push(ctx, a.Store, host)
@@ -148,6 +129,29 @@ func push(ctx context.Context, a *app.App, host string) (string, error) {
 		return "", err
 	}
 	return fmt.Sprintf(i18n.T("đã gửi %d phiên lên %s\n%s", "sessions sent: %d, to %s\n%s"), r.Pushed, host, r.Merged), nil
+}
+
+func pushCentral(ctx context.Context, a *app.App) (string, error) {
+	if a.Central == nil {
+		return "", app.ErrNoCentral
+	}
+	in, err := a.Ingester()
+	if err != nil {
+		return "", err
+	}
+	if _, err := in.Run(ctx); err != nil {
+		return "", err
+	}
+	r, err := a.Push(ctx, true, func(done, total int) {
+		fmt.Fprintf(os.Stderr, i18n.T("\rđang đẩy %d/%d phiên", "\rpushing sessions %d/%d"), done, total)
+	})
+	if r.Pushed > 0 {
+		fmt.Fprintln(os.Stderr)
+	}
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf(i18n.T("đã gửi %d phiên lên %s\n%s", "sessions sent: %d, to %s\n%s"), r.Pushed, a.Cfg.Central, app.SameNameText(r.Merges)), nil
 }
 
 func cmdPush(ctx context.Context, args []string) error {
@@ -249,8 +253,8 @@ func cmdImport(ctx context.Context, args []string) error {
 			defer f.Close()
 			r = f
 		}
-		n, err := transfer.Read(ctx, a.Store, r)
-		fmt.Fprintf(os.Stderr, i18n.T("đã nạp %d phiên\n", "sessions imported: %d\n"), n)
+		l, err := transfer.Read(ctx, a.Store, r)
+		fmt.Fprintf(os.Stderr, i18n.T("đã nạp %d phiên\n", "sessions imported: %d\n"), len(l))
 		return err
 	})
 }
@@ -276,7 +280,7 @@ func archive(ctx context.Context, name string, args []string, on bool) error {
 		if err != nil {
 			return err
 		}
-		if err := a.Store.SetArchived(ctx, s.UID, on); err != nil {
+		if err := a.SetArchived(ctx, s.UID, on); err != nil {
 			return err
 		}
 		fmt.Println(s.UID)
@@ -302,7 +306,7 @@ func cmdForget(ctx context.Context, args []string) error {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
-		ds, err := a.Store.Decisions(ctx, "", true, -1)
+		ds, err := a.Decisions(ctx, app.Scope{All: true}, true, -1)
 		if err != nil {
 			return err
 		}
@@ -314,13 +318,13 @@ func cmdForget(ctx context.Context, args []string) error {
 			if !*force {
 				return errPreview
 			}
-			return a.Store.DeleteDecision(ctx, ref)
+			return a.DeleteDecision(ctx, ref)
 		}
 		s, err := a.Session(ctx, ref)
 		if err != nil {
 			return err
 		}
-		kids, err := a.Store.Children(ctx, s.UID)
+		kids, err := a.Children(ctx, s.UID)
 		if err != nil {
 			return err
 		}
@@ -330,7 +334,7 @@ func cmdForget(ctx context.Context, args []string) error {
 		if !*force {
 			return errPreview
 		}
-		return a.Store.DeleteSession(ctx, s.UID)
+		return a.DeleteSession(ctx, s.UID)
 	})
 }
 

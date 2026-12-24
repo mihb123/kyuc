@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -38,7 +37,7 @@ type Origin struct {
 	Handoffs  []Said           `json:"handoffs,omitempty"`
 	Notes     []Said           `json:"notes,omitempty"`
 	Decisions []store.Decision `json:"decisions,omitempty"`
-	terms     []string
+	Terms     []string         `json:"terms,omitempty"`
 }
 
 func (o Origin) ask() Said {
@@ -65,16 +64,19 @@ type tracer struct {
 }
 
 func (a *App) Why(ctx context.Context, target string, roles []string) ([]Origin, error) {
-	rs, err := a.Blame(ctx, target)
+	src, err := a.source(ctx, target)
 	if err != nil {
 		return nil, err
 	}
-	path := lineSuffix.ReplaceAllString(target, "")
-	raw, err := os.ReadFile(path)
+	return whyOp.read(ctx, a, whyIn{src, roles})
+}
+
+func (a *App) why(ctx context.Context, in whyIn) ([]Origin, error) {
+	rs, err := a.match(ctx, in.Source)
 	if err != nil {
 		return nil, err
 	}
-	t := &tracer{app: a, base: filepath.Base(path), lines: strings.Split(string(raw), "\n"), chats: map[string]*chat{}}
+	t := &tracer{app: a, base: filepath.Base(in.Source.Rel), lines: in.Source.Lines, chats: map[string]*chat{}}
 	if t.decisions, err = a.Store.Decisions(ctx, "", true, -1); err != nil {
 		return nil, err
 	}
@@ -99,7 +101,7 @@ func (a *App) Why(ctx context.Context, target string, roles []string) ([]Origin,
 		if !seen {
 			i = len(out)
 			at[key] = i
-			out = append(out, Origin{terms: []string{t.base}})
+			out = append(out, Origin{Terms: []string{t.base}})
 			if c != nil {
 				if err := t.asks(ctx, &out[i], c, turn); err != nil {
 					return nil, err
@@ -109,8 +111,8 @@ func (a *App) Why(ctx context.Context, target string, roles []string) ([]Origin,
 		o := &out[i]
 		o.Lines = append(o.Lines, r)
 		for _, name := range names.FindAllString(strings.Join(t.lines[r.From-1:min(r.To, len(t.lines))], "\n"), -1) {
-			if !slices.Contains(o.terms, name) {
-				o.terms = append(o.terms, name)
+			if !slices.Contains(o.Terms, name) {
+				o.Terms = append(o.Terms, name)
 			}
 		}
 		if c != nil {
@@ -122,7 +124,7 @@ func (a *App) Why(ctx context.Context, target string, roles []string) ([]Origin,
 		for j := range out[i].Lines {
 			out[i].Lines[j].Ask, out[i].Lines[j].AskRef = ask.Text, ask.Ref
 		}
-		out[i].keep(roles)
+		out[i].keep(in.Roles)
 	}
 	return out, nil
 }
@@ -281,7 +283,7 @@ func (t *tracer) notes(o *Origin, c *chat, turn, n int) {
 		add(before)
 	}
 	for i := turn + 1; i < end && len(o.Notes) < maxNotes; i++ {
-		if c.msgs[i].Role == "assistant" && mentions(c.msgs[i].Text, o.terms) {
+		if c.msgs[i].Role == "assistant" && mentions(c.msgs[i].Text, o.Terms) {
 			add(i)
 		}
 	}

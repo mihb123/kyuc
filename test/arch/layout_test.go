@@ -34,11 +34,14 @@ var allowed = map[string][]string{
 	"internal/ingest":   {"internal/config", "internal/redact", "internal/source", "internal/store"},
 	"internal/search":   {"internal/embed", "internal/store", "internal/textx"},
 	"internal/blame":    {"internal/store"},
-	"internal/transfer": {"internal/store"},
+	"internal/tailnet":  {},
+	"internal/remote":   {"internal/tailnet"},
+	"internal/transfer": {"internal/remote", "internal/store"},
 	"internal/daemon":   {"internal/config", "internal/embed", "internal/ingest", "internal/store"},
-	"internal/app":      {"internal/blame", "internal/config", "internal/daemon", "internal/ingest", "internal/redact", "internal/search", "internal/store", "internal/textx"},
+	"internal/app":      {"internal/blame", "internal/config", "internal/daemon", "internal/ingest", "internal/redact", "internal/remote", "internal/search", "internal/store", "internal/textx", "internal/transfer"},
 	"internal/mcpsrv":   {"internal/app"},
 	"internal/web":      {"internal/app", "internal/store"},
+	"internal/server":   {"internal/app", "internal/config", "internal/store", "internal/tailnet", "internal/textx", "internal/transfer", "internal/web"},
 	"internal/web/gen":  {"internal/web"},
 }
 

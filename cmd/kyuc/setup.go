@@ -14,14 +14,15 @@ import (
 	"github.com/mihb123/kyuc/internal/embed"
 	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/mcpsrv"
+	"github.com/mihb123/kyuc/internal/server"
 	"github.com/mihb123/kyuc/internal/setup"
-	"github.com/mihb123/kyuc/internal/transfer"
 	"github.com/mihb123/kyuc/internal/update"
 )
 
 type status struct {
 	Version   string `json:"version"`
 	Daemon    string `json:"daemon"`
+	Central   string `json:"central"`
 	Sessions  int    `json:"sessions"`
 	Messages  int    `json:"messages"`
 	Decisions int    `json:"decisions"`
@@ -58,6 +59,7 @@ func cmdStatus(ctx context.Context, args []string) error {
 		} else if err != nil {
 			st.Daemon += i18n.T(", lần nạp gần nhất: ", ", last load: ") + err.Error()
 		}
+		st.Central = centralState(ctx, a)
 		if *asJSON {
 			return printJSON(st)
 		}
@@ -71,10 +73,27 @@ func cmdStatus(ctx context.Context, args []string) error {
 		} else if !st.Model {
 			vec += i18n.T(" (chưa cài model: kyuc model pull)", " (model not installed: kyuc model pull)")
 		}
-		fmt.Printf(i18n.T("phiên bản  %s\nnền        %s\nphiên      %d\ntin        %d\nquyết định %d\nlần sửa    %d\nembedding  %s\ngiữ        %s\ndatabase   %s (%.1f MB)\ncấu hình   %s\n", "version    %s\nservice    %s\nsessions   %d\nmessages   %d\ndecisions  %d\nedits      %d\nembedding  %s\nkeep       %s\ndatabase   %s (%.1f MB)\nconfig     %s\n"),
-			st.Version, st.Daemon, st.Sessions, st.Messages, st.Decisions, st.Edits, vec, keep, st.Database, float64(st.Bytes)/1e6, st.Config)
+		fmt.Printf(i18n.T("phiên bản  %s\nnền        %s\nserver     %s\nphiên      %d\ntin        %d\nquyết định %d\nlần sửa    %d\nembedding  %s\ngiữ        %s\ndatabase   %s (%.1f MB)\ncấu hình   %s\n", "version    %s\nservice    %s\nserver     %s\nsessions   %d\nmessages   %d\ndecisions  %d\nedits      %d\nembedding  %s\nkeep       %s\ndatabase   %s (%.1f MB)\nconfig     %s\n"),
+			st.Version, st.Daemon, st.Central, st.Sessions, st.Messages, st.Decisions, st.Edits, vec, keep, st.Database, float64(st.Bytes)/1e6, st.Config)
 		return nil
 	})
+}
+
+func centralState(ctx context.Context, a *app.App) string {
+	switch {
+	case a.Cfg.Server != nil:
+		return i18n.T("máy này là server trung tâm (xem: kyuc server)", "this machine is the central server (see: kyuc server)")
+	case a.Cfg.Central == "":
+		return i18n.T("chưa đăng nhập (kyuc login), chỉ dùng dữ liệu trên máy này", "not signed in (kyuc login), only using the data on this machine")
+	case a.Central == nil && a.Cfg.LoggedIn():
+		return a.Cfg.Central + i18n.T(", thiếu token, chạy: kyuc login", ", no token, run: kyuc login")
+	case a.Central == nil:
+		return a.Cfg.Central + i18n.T(" (chỉ đẩy qua ssh), chạy kyuc login để dùng làm dữ liệu chính", " (push over ssh only), run kyuc login to use it as the main data")
+	}
+	if _, err := tokens(ctx, a); err != nil {
+		return a.Cfg.Central + ", " + err.Error()
+	}
+	return a.Cfg.Central + i18n.T(", đang dùng làm dữ liệu chính", ", used as the main data")
 }
 
 func cmdServe(ctx context.Context, args []string) error {
@@ -82,11 +101,29 @@ func cmdServe(ctx context.Context, args []string) error {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
+		lock, err := daemon.Lock()
+		if err != nil {
+			return err
+		}
+		defer lock.Close()
 		in, err := a.Ingester()
 		if err != nil {
 			return err
 		}
-		return daemon.Run(ctx, a.Store, a.Cfg, in)
+		sender := *a
+		if a.Cfg.Server == nil {
+			return daemon.Run(ctx, a.Store, a.Cfg, in, sender.AutoPush)
+		}
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		web := make(chan error, 1)
+		go func() {
+			defer cancel()
+			web <- server.Run(ctx, a, version)
+		}()
+		err = daemon.Run(ctx, a.Store, a.Cfg, in, sender.AutoPush)
+		cancel()
+		return errors.Join(err, <-web)
 	})
 }
 
@@ -98,13 +135,7 @@ func cmdMCP(ctx context.Context, args []string) error {
 		if a.Cfg.Central == "" {
 			return mcpsrv.Run(ctx, a, version, nil)
 		}
-		if err := transfer.CheckHost(a.Cfg.Central); err != nil {
-			return err
-		}
-		return mcpsrv.Run(ctx, a, version, &mcpsrv.Central{
-			Command: transfer.Command(a.Cfg.Central, "mcp", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"),
-			Push:    func(ctx context.Context) (string, error) { return push(ctx, a, "") },
-		})
+		return mcpsrv.Run(ctx, a, version, func(ctx context.Context) (string, error) { return push(ctx, a, "") })
 	})
 }
 
@@ -175,20 +206,8 @@ func cmdInstall(ctx context.Context, args []string) error {
 	agents := fs.String("agents", "", i18n.T("Chỉ các `agent` này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy", "Only these `agents`, comma separated; defaults to every agent on this machine"))
 	noService := fs.Bool("no-service", false, i18n.T("Không cài tiến trình nền systemd", "Do not install the systemd service"))
 	noModel := fs.Bool("no-model", false, i18n.T("Không tải model embedding", "Do not download the embedding model"))
-	central := fs.String("central", "", i18n.T("Dùng kyuc ở `ssh host` này làm server trung tâm; none là bỏ", "Use kyuc on this `ssh host` as the central server; none removes it"))
 	if err := none(fs, args); err != nil {
 		return err
-	}
-	if *central != "" {
-		host := *central
-		if host == "none" {
-			host = ""
-		} else if err := transfer.CheckHost(host); err != nil {
-			return err
-		}
-		if err := config.SetCentral(host); err != nil {
-			return err
-		}
 	}
 	in, err := installer()
 	if err != nil {

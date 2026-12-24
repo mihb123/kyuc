@@ -23,8 +23,8 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 | `kyuc_decide`, `kyuc_decisions` | Ghi, liệt kê quyết định |
 | `kyuc_blame` | Dòng code do yêu cầu và quyết định nào sinh ra |
 | `kyuc_range` | Mọi thứ giữa 2 commit |
-| `kyuc_push` | Đẩy lên server trung tâm; chỉ có khi đã đặt `central` |
-| `central: true` ở `kyuc_search`, `kyuc_show`, `kyuc_decisions` | Đọc trên [server trung tâm](projects-sync.md#server-trung-tâm) |
+| `kyuc_push` | Đẩy lên server trung tâm; chỉ có khi đã đăng nhập |
+| `local: true` ở `kyuc_search`, `kyuc_show`, `kyuc_decisions` | Chỉ đọc máy này, bỏ qua [server trung tâm](server.md) |
 
 ## Tiếp tục một phiên
 

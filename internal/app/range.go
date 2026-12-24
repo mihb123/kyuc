@@ -72,11 +72,20 @@ func (a *App) Range(ctx context.Context, repo, spec, format string, roles []stri
 	if len(v.Commits) == 0 {
 		return v, i18n.Errorf("không có commit nào từ %s đến %s, commit cũ phải đứng trước", "no commits from %s to %s, the older commit must come first", v.From, v.To)
 	}
+	v.Repo, _ = a.Roots.Resolve(dir)
+	patch := v.Patch
+	v.Patch = ""
+	v, err = rangeOp.read(ctx, a, rangeIn{v, format, roles})
+	v.Patch = patch
+	return v, err
+}
+
+func (a *App) fillRange(ctx context.Context, in rangeIn) (RangeView, error) {
+	v, format, roles := in.View, in.Format, in.Roles
 	if err := a.Refresh(ctx); err != nil {
 		return v, err
 	}
-	v.Repo, _ = a.Roots.Resolve(dir)
-	p, err := a.Store.Project(ctx, a.Cfg.Host, v.Repo)
+	p, err := a.Store.Project(ctx, a.place().Host, v.Repo)
 	if err != nil && !errors.Is(err, store.ErrNotFound) {
 		return v, err
 	}
@@ -97,7 +106,7 @@ func (a *App) Range(ctx context.Context, repo, spec, format string, roles []stri
 			v.Decisions = nil
 		}
 	}
-	l, err := a.Store.SessionsBetween(ctx, p.UID, v.Repo, a.Home, v.Start, v.End)
+	l, err := a.Store.SessionsBetween(ctx, p.UID, v.Repo, a.place().Home, v.Start, v.End)
 	if err != nil {
 		return v, err
 	}

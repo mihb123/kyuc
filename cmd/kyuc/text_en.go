@@ -24,7 +24,7 @@ var english = map[string]help{
   is:archived           archived sessions
 
 Put - before a filter to exclude it, for example -agent:codex (time filters cannot be excluded). Quote values that contain spaces: title:"billing page". With filters only and no words, the newest messages are printed first.`,
-		examples: []string{`kyuc search "why did we drop squash merge"`, `kyuc search --all '"tailscale" after:3mo'`, `kyuc search 'wrote:scripts/ship.sh#L20-L40'`, `kyuc search --central '"tailscale"'`},
+		examples: []string{`kyuc search "why did we drop squash merge"`, `kyuc search --all '"tailscale" after:3mo'`, `kyuc search 'wrote:scripts/ship.sh#L20-L40'`},
 	},
 	"ask": {
 		args:     "<QUESTION>...",
@@ -83,12 +83,12 @@ With --role it prints only the commits and what the chosen side said, without th
 	},
 	"web": {
 		short:    "Open the web page to browse visually",
-		long:     "Read-only. Shows activity by day, the commit list, everything between 2 commits on a timeline, sessions, decisions, and search. The printed link carries its own key. With --host, only pick a network you trust (Tailscale, LAN), because the connection is plain http.",
+		long:     "Read-only. Once signed in to the central server it shows the data of every machine, while commits and diffs come from the repo on this machine. Shows activity by day, the commit list, everything between 2 commits on a timeline, sessions, decisions, and search. The printed link carries its own key. With --host, only pick a network you trust (Tailscale, LAN), because the connection is plain http.",
 		examples: []string{"kyuc web", "kyuc web --host 100.64.0.1"},
 	},
 	"sql": {
 		args:     "<SQL>",
-		short:    "Run a read-only SQL query",
+		short:    "Run a read-only SQL query on the data of this machine",
 		params:   [][2]string{{"<SQL>", "Tables and views: v_messages, v_decisions, sessions, edits…"}},
 		long:     "An extra function fold(x) compares text without diacritics or case.",
 		examples: []string{`kyuc sql "select agent, count(*) from sessions group by 1"`},
@@ -129,8 +129,8 @@ With --role it prints only the commits and what the chosen side said, without th
 	"push": {
 		args:     "[SSH HOST]",
 		short:    "Push this machine's history to the central server",
-		params:   [][2]string{{"[SSH HOST]", "Defaults to the server set with kyuc install --central"}},
-		long:     "One way: only missing sessions and decisions are sent, the data on this machine stays as it is. Afterwards projects with the same name are merged on the server, including projects that were split but not renamed.",
+		params:   [][2]string{{"[SSH HOST]", "Defaults to the server from kyuc login; with a host it pushes over ssh, and that machine also needs kyuc"}},
+		long:     "One way: only what is missing is sent, the data on this machine stays as it is. After kyuc login the background service pushes new data by itself; set auto_push to false in the config to stop that. A new project with the same name as one on the server is merged into it, unless the git remotes differ.",
 		examples: []string{"kyuc push", "kyuc push myserver"},
 	},
 	"export": {
@@ -148,7 +148,7 @@ With --role it prints only the commits and what the chosen side said, without th
 		args:   "<REF>",
 		short:  "Hide a session from search but keep the data",
 		params: refEN,
-		long:   "Find it again with is:archived or kyuc sessions --archived.",
+		long:   "Find it again with is:archived or kyuc sessions --archived. Once signed in to the central server it is hidden there too.",
 	},
 	"unarchive": {
 		args:   "<REF>",
@@ -158,25 +158,53 @@ With --role it prints only the commits and what the chosen side said, without th
 	"forget": {
 		args:  "<REF|DECISION ID>",
 		short: "Preview or permanently delete one session or decision",
-		long:  "Without --force it only prints what would be deleted. The agent's original log is not touched, and a deleted session is not loaded again.",
+		long:  "Without --force it only prints what would be deleted. Once signed in to the central server it deletes on both this machine and the server. The agent's original log is not touched, and a deleted session is not loaded again.",
 	},
 	"prune": {
 		args:     "<DAYS>d",
 		short:    "Preview or permanently delete old sessions",
 		params:   [][2]string{{"<DAYS>d", "Delete sessions without new messages in this many days"}},
-		long:     "Without --force it only counts the sessions that would be deleted.",
+		long:     "Only deletes on this machine, not on the central server. Without --force it only counts the sessions that would be deleted.",
 		examples: []string{"kyuc prune 365d"},
 	},
 	"redact": {
 		short: "Redact secrets in stored data again with the current rules",
-		long:  "Run it after adding redact_extra to the config. Redacted parts cannot be restored.",
+		long:  "Run it after adding redact_extra to the config. It only covers this machine; for data already on the central server, run it there. Redacted parts cannot be restored.",
 	},
 
 	"status": {short: "Show counts, disk use and the state of the background service"},
 	"install": {
 		short:    "Connect Claude, Codex, agy and run in the background",
 		long:     "Registers the MCP server, installs the kyuc skill (usage guide) and adds a note to each agent's instruction file. Safe to run again.",
-		examples: []string{"kyuc install", "kyuc install --central myserver"},
+		examples: []string{"kyuc install"},
+	},
+	"login": {
+		args:     "[SERVER]",
+		short:    "Register this machine with the central server",
+		params:   [][2]string{{"[SERVER]", "Tailscale machine name or https address; by default it is found on the Tailscale network"}},
+		long:     "A machine on the same Tailscale network that the server allows needs no input: the server recognizes it, issues a token, and the token is saved here. From then on every read command, MCP and kyuc web use the data on the server, and new history on this machine is pushed there by itself. Without a connection it reads the data on this machine.",
+		examples: []string{"kyuc login", "kyuc login myserver", "kyuc login https://kyuc.example.com --token -"},
+	},
+	"logout": {
+		short: "Revoke the token of this machine and stop using the central server",
+		long:  "The data on this machine and on the server is kept.",
+	},
+	"token": {
+		args:  "[create|revoke] ...",
+		short: "List, create, revoke sign-in tokens of the central server",
+		params: [][2]string{
+			{"(empty)", "List the machines and browsers that are signed in"},
+			{"create <NAME>", "Create a token for a machine outside the Tailscale network"},
+			{"revoke <ID>", "Revoke it right away, including browsers that signed in with that token"},
+		},
+		long:     "Run it on a signed-in machine or on the server itself.",
+		examples: []string{"kyuc token", "kyuc token create ci-machine", "kyuc token revoke 1a2b3c4d"},
+	},
+	"server": {
+		args:     "[on|off]",
+		short:    "Show, turn on, turn off the central server on this machine",
+		long:     "Opens kyuc to the Tailscale network over https with tailscale serve, port 7443. Only accounts in --allow can sign in by themselves; other machines need a token.",
+		examples: []string{"kyuc server on", "kyuc server on --allow me@example.com"},
 	},
 	"uninstall": {short: "Remove the connections and the background service, keep the data"},
 	"update": {
@@ -197,7 +225,7 @@ With --role it prints only the commits and what the chosen side said, without th
 	"serve": {short: "Run the background service in this window"},
 	"mcp": {
 		short: "Run the MCP server over stdio for agents",
-		long:  "Once a central server is set, it adds the kyuc_push tool, and central: true to read from that server.",
+		long:  "Once signed in to the central server it reads from there; local: true reads only this machine.",
 	},
 
 	"manifest": {short: "Session list for kyuc sync"},

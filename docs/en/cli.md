@@ -16,7 +16,7 @@ Search and read:
   blame       Show why a line of code exists: what you asked for, what the agent decided
   range       Show everything between 2 commits: commits, files, decisions, sessions
   web         Open the web page to browse visually
-  sql         Run a read-only SQL query
+  sql         Run a read-only SQL query on the data of this machine
 
 Decisions:
   decide      Record a decision
@@ -37,6 +37,10 @@ Manage data:
 Set up and run:
   status      Show counts, disk use and the state of the background service
   install     Connect Claude, Codex, agy and run in the background
+  login       Register this machine with the central server
+  logout      Revoke the token of this machine and stop using the central server
+  token       List, create, revoke sign-in tokens of the central server
+  server      Show, turn on, turn off the central server on this machine
   uninstall   Remove the connections and the background service, keep the data
   update      Check for or install a new version from GitHub
   lang        Show or change the language of kyuc
@@ -67,11 +71,11 @@ Arguments:
 Flags:
       --agent <AGENT>      Only this agent: claude, codex or agy
       --all                In every project
-      --central            Read from the central server instead of this machine; searches every project unless --project is given
       --file <FILE>        Only sessions that edited this file
       --from <TIME>        From this time: 2026-11-01, 7d, yesterday
       --json               Print the result as JSON
   -n, --limit <N>          At most n results, up to 100 [default: 10]
+      --local              Only read the data on this machine, skip the central server
   -p, --project <PROJECT>  In this project (name or path); defaults to the project of the current folder
       --role <WHO>         Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, tool; defaults to everything except tool
       --session <SESSION>  Only in this session
@@ -100,7 +104,6 @@ Examples:
   kyuc search "why did we drop squash merge"
   kyuc search --all '"tailscale" after:3mo'
   kyuc search 'wrote:scripts/ship.sh#L20-L40'
-  kyuc search --central '"tailscale"'
 ```
 
 ### kyuc ask
@@ -119,6 +122,7 @@ Flags:
       --file <FILE>        Only sessions that edited this file
       --from <TIME>        From this time: 2026-11-01, 7d, yesterday
   -n, --limit <N>          Answer from at most n chat excerpts [default: 12]
+      --local              Only read the data on this machine, skip the central server
   -p, --project <PROJECT>  In this project (name or path); defaults to the project of the current folder
       --role <WHO>         Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, tool; defaults to everything except tool
       --session <SESSION>  Only in this session
@@ -142,10 +146,10 @@ Arguments:
   <REF>  claude:75ad04d0#112 is message 112, claude:75ad04d0 is the whole session; ids can be shortened while they stay unique
 
 Flags:
-      --central             Read from the central server instead of this machine
       --current             The Claude Code session running this command
       --format <FORMAT>     View format: prose, steps, full, raw or outline [default: prose]
       --json                Print the result as JSON
+      --local               Only read the data on this machine, skip the central server
       --max <CHARACTERS>    Stop before this many characters and print the command for the next page
   -m, --messages <RANGE>    Message range, for example 1-40
       --role <WHO>          Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, tool
@@ -183,6 +187,7 @@ Flags:
       --from <TIME>        From this time: 2026-11-01, 7d, yesterday
       --json               Print the result as JSON
   -n, --limit <N>          At most n sessions [default: 30]
+      --local              Only read the data on this machine, skip the central server
   -p, --project <PROJECT>  In this project (name or path); defaults to the project of the current folder
       --to <TIME>          Up to the end of this time
   -h, --help               Print this help
@@ -202,8 +207,9 @@ Arguments:
   <REF>  claude:75ad04d0#112 is message 112, claude:75ad04d0 is the whole session; ids can be shortened while they stay unique
 
 Flags:
-      --json  Print the result as JSON
-  -h, --help  Print this help
+      --json   Print the result as JSON
+      --local  Only read the data on this machine, skip the central server
+  -h, --help   Print this help
 
 Prints from the root session down. Without a ref it uses the current session when run inside Claude Code.
 ```
@@ -222,6 +228,7 @@ Flags:
       --format <FORMAT>  View format: outline, prose or full; defaults to prose when lines are given, outline for a whole file
       --json             Print the result as JSON
   -L, --lines <LINES>    The lines to look at, as in git blame -L: 40,60 or 40,+20
+      --local            Only read the data on this machine, skip the central server
       --role <WHO>       Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision; with this flag the format is prose
   -h, --help             Print this help
 
@@ -253,6 +260,7 @@ Arguments:
 Flags:
       --format <FORMAT>     View format: outline, prose or full; defaults to outline, or prose with --role
       --json                Print the result as JSON
+      --local               Only read the data on this machine, skip the central server
   -C, --repo <FOLDER>       The git repo folder [default: .]
       --role <WHO>          Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, tool
   -w, --width <CHARACTERS>  Cut each message at this many characters, with prose and full
@@ -284,11 +292,12 @@ Usage: kyuc web [FLAGS]
 
 Flags:
       --host <ADDRESS>  Address other machines can open, such as the Tailscale or LAN IP of this machine [default: 127.0.0.1]
+      --local           Only read the data on this machine, skip the central server
       --no-open         Do not open the browser
       --port <PORT>     Use this port; defaults to a random one that is remembered
   -h, --help            Print this help
 
-Read-only. Shows activity by day, the commit list, everything between 2 commits on a timeline, sessions, decisions, and search. The printed link carries its own key. With --host, only pick a network you trust (Tailscale, LAN), because the connection is plain http.
+Read-only. Once signed in to the central server it shows the data of every machine, while commits and diffs come from the repo on this machine. Shows activity by day, the commit list, everything between 2 commits on a timeline, sessions, decisions, and search. The printed link carries its own key. With --host, only pick a network you trust (Tailscale, LAN), because the connection is plain http.
 
 Examples:
   kyuc web
@@ -298,7 +307,7 @@ Examples:
 ### kyuc sql
 
 ```text
-Run a read-only SQL query
+Run a read-only SQL query on the data of this machine
 
 Usage: kyuc sql [FLAGS] <SQL>
 
@@ -350,9 +359,9 @@ Usage: kyuc decisions [FLAGS]
 
 Flags:
       --all                In every project
-      --central            Read from the central server instead of this machine; in every project unless --project is given
       --json               Print the result as JSON
   -n, --limit <N>          At most n decisions [default: 50]
+      --local              Only read the data on this machine, skip the central server
       --old                Include replaced decisions
   -p, --project <PROJECT>  In this project (name or path); defaults to the project of the current folder
       --role <WHO>         Include what who said that led to the decision, comma separated: user (you), agent (everything agents said), assistant (only agent replies)
@@ -416,12 +425,12 @@ Push this machine's history to the central server
 Usage: kyuc push [FLAGS] [SSH HOST]
 
 Arguments:
-  [SSH HOST]  Defaults to the server set with kyuc install --central
+  [SSH HOST]  Defaults to the server from kyuc login; with a host it pushes over ssh, and that machine also needs kyuc
 
 Flags:
   -h, --help  Print this help
 
-One way: only missing sessions and decisions are sent, the data on this machine stays as it is. Afterwards projects with the same name are merged on the server, including projects that were split but not renamed.
+One way: only what is missing is sent, the data on this machine stays as it is. After kyuc login the background service pushes new data by itself; set auto_push to false in the config to stop that. A new project with the same name as one on the server is merged into it, unless the git remotes differ.
 
 Examples:
   kyuc push
@@ -472,7 +481,7 @@ Arguments:
 Flags:
   -h, --help  Print this help
 
-Find it again with is:archived or kyuc sessions --archived.
+Find it again with is:archived or kyuc sessions --archived. Once signed in to the central server it is hidden there too.
 ```
 
 ### kyuc unarchive
@@ -500,7 +509,7 @@ Flags:
       --force  Really delete; without this flag it is only a preview
   -h, --help   Print this help
 
-Without --force it only prints what would be deleted. The agent's original log is not touched, and a deleted session is not loaded again.
+Without --force it only prints what would be deleted. Once signed in to the central server it deletes on both this machine and the server. The agent's original log is not touched, and a deleted session is not loaded again.
 ```
 
 ### kyuc prune
@@ -517,7 +526,7 @@ Flags:
       --force  Really delete; without this flag it is only a preview
   -h, --help   Print this help
 
-Without --force it only counts the sessions that would be deleted.
+Only deletes on this machine, not on the central server. Without --force it only counts the sessions that would be deleted.
 
 Examples:
   kyuc prune 365d
@@ -533,7 +542,7 @@ Usage: kyuc redact [FLAGS]
 Flags:
   -h, --help  Print this help
 
-Run it after adding redact_extra to the config. Redacted parts cannot be restored.
+Run it after adding redact_extra to the config. It only covers this machine; for data already on the central server, run it there. Redacted parts cannot be restored.
 ```
 
 ## Set up and run
@@ -558,17 +567,93 @@ Connect Claude, Codex, agy and run in the background
 Usage: kyuc install [FLAGS]
 
 Flags:
-      --agents <AGENTS>     Only these agents, comma separated; defaults to every agent on this machine
-      --central <SSH HOST>  Use kyuc on this ssh host as the central server; none removes it
-      --no-model            Do not download the embedding model
-      --no-service          Do not install the systemd service
-  -h, --help                Print this help
+      --agents <AGENTS>  Only these agents, comma separated; defaults to every agent on this machine
+      --no-model         Do not download the embedding model
+      --no-service       Do not install the systemd service
+  -h, --help             Print this help
 
 Registers the MCP server, installs the kyuc skill (usage guide) and adds a note to each agent's instruction file. Safe to run again.
 
 Examples:
   kyuc install
-  kyuc install --central myserver
+```
+
+### kyuc login
+
+```text
+Register this machine with the central server
+
+Usage: kyuc login [FLAGS] [SERVER]
+
+Arguments:
+  [SERVER]  Tailscale machine name or https address; by default it is found on the Tailscale network
+
+Flags:
+      --no-push        Do not push the history now; the background service pushes it later
+      --token <TOKEN>  Sign in with an existing token; use - to read it from stdin
+  -h, --help           Print this help
+
+A machine on the same Tailscale network that the server allows needs no input: the server recognizes it, issues a token, and the token is saved here. From then on every read command, MCP and kyuc web use the data on the server, and new history on this machine is pushed there by itself. Without a connection it reads the data on this machine.
+
+Examples:
+  kyuc login
+  kyuc login myserver
+  kyuc login https://kyuc.example.com --token -
+```
+
+### kyuc logout
+
+```text
+Revoke the token of this machine and stop using the central server
+
+Usage: kyuc logout [FLAGS]
+
+Flags:
+  -h, --help  Print this help
+
+The data on this machine and on the server is kept.
+```
+
+### kyuc token
+
+```text
+List, create, revoke sign-in tokens of the central server
+
+Usage: kyuc token [FLAGS] [create|revoke] ...
+
+Arguments:
+  (empty)        List the machines and browsers that are signed in
+  create <NAME>  Create a token for a machine outside the Tailscale network
+  revoke <ID>    Revoke it right away, including browsers that signed in with that token
+
+Flags:
+      --json  Print the result as JSON
+  -h, --help  Print this help
+
+Run it on a signed-in machine or on the server itself.
+
+Examples:
+  kyuc token
+  kyuc token create ci-machine
+  kyuc token revoke 1a2b3c4d
+```
+
+### kyuc server
+
+```text
+Show, turn on, turn off the central server on this machine
+
+Usage: kyuc server [FLAGS] [on|off]
+
+Flags:
+      --allow <ACCOUNTS>  Tailscale accounts that may sign in by themselves, comma separated, tag:NAME also works; defaults to the owner of this machine
+  -h, --help              Print this help
+
+Opens kyuc to the Tailscale network over https with tailscale serve, port 7443. Only accounts in --allow can sign in by themselves; other machines need a token.
+
+Examples:
+  kyuc server on
+  kyuc server on --allow me@example.com
 ```
 
 ### kyuc uninstall
@@ -648,5 +733,5 @@ Usage: kyuc mcp [FLAGS]
 Flags:
   -h, --help  Print this help
 
-Once a central server is set, it adds the kyuc_push tool, and central: true to read from that server.
+Once signed in to the central server it reads from there; local: true reads only this machine.
 ```

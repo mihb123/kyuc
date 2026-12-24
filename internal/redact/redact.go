@@ -36,6 +36,7 @@ var shapes = []shape{
 	{"re_", regexp.MustCompile(`\bre_[A-Za-z0-9]{6,}_[A-Za-z0-9]{16,}`)},
 	{"oc", regexp.MustCompile(`\boc[a-z]?_[A-Za-z0-9_-]{24,}`)},
 	{":AA", regexp.MustCompile(`\b[0-9]{8,10}:AA[A-Za-z0-9_-]{30,}`)},
+	{"kyuc_", regexp.MustCompile(`\bkyuc_[A-Za-z0-9_-]{43}`)},
 	{"spc_", regexp.MustCompile(`\bspc_[A-Za-z0-9_-]{16,}`)},
 	{"eyJ", regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}`)},
 }

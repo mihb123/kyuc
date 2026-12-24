@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mihb123/kyuc/internal/blame"
 	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/search"
 	"github.com/mihb123/kyuc/internal/store"
@@ -57,7 +58,7 @@ func (a *App) Filter(ctx context.Context, s Scope) (store.Filter, error) {
 		}
 		f.ProjectUID = p.UID
 	case !s.All && s.Session == "" && s.Sessions == nil:
-		p, ok, err := a.Here(ctx)
+		p, ok, err := a.here(ctx)
 		if err != nil {
 			return f, err
 		}
@@ -69,17 +70,31 @@ func (a *App) Filter(ctx context.Context, s Scope) (store.Filter, error) {
 }
 
 func (a *App) Project(ctx context.Context, ref string) (store.Project, error) {
+	return projectOp.read(ctx, a, refIn{Ref: ref})
+}
+
+func (a *App) project(ctx context.Context, in refIn) (store.Project, error) {
+	at, ref := a.place(), in.Ref
 	if strings.HasPrefix(ref, "~/") {
-		ref = filepath.Join(a.Home, ref[2:])
+		ref = filepath.Join(at.Home, ref[2:])
 	}
 	if len(ref) > 1 {
 		ref = strings.TrimSuffix(ref, "/")
 	}
-	return a.Store.Project(ctx, a.Cfg.Host, ref)
+	return a.Store.Project(ctx, at.Host, ref)
 }
 
-func (a *App) query(ctx context.Context, q string, s Scope) (search.Query, store.Filter, error) {
-	parsed, terms := search.Parse(q)
+func (a *App) Projects(ctx context.Context) ([]store.Project, error) {
+	return projectsOp.read(ctx, a, done{})
+}
+
+func (a *App) projects(ctx context.Context, _ done) ([]store.Project, error) {
+	return a.Store.Projects(ctx)
+}
+
+func (a *App) query(ctx context.Context, in searchIn) (search.Query, store.Filter, error) {
+	s := in.Scope
+	parsed, terms := search.Parse(in.Query)
 	if strings.TrimSpace(parsed.Text) == "" && len(terms) == 0 {
 		return parsed, store.Filter{}, i18n.Errorf("thiếu nội dung tìm", "nothing to search for")
 	}
@@ -116,7 +131,7 @@ func (a *App) query(ctx context.Context, q string, s Scope) (search.Query, store
 		if t.Not {
 			target = &Scope{All: true}
 		}
-		if err := a.apply(ctx, target, t); err != nil {
+		if err := a.apply(ctx, target, t, in.Sources); err != nil {
 			return parsed, store.Filter{}, err
 		}
 		if t.Not {
@@ -140,7 +155,27 @@ func (a *App) query(ctx context.Context, q string, s Scope) (search.Query, store
 
 func isTime(key string) bool { return key == "after" || key == "before" || key == "during" }
 
-func (a *App) apply(ctx context.Context, s *Scope, t search.Term) error {
+func (a *App) wrote(ctx context.Context, q string) (map[string]blame.Source, error) {
+	_, terms := search.Parse(q)
+	out := map[string]blame.Source{}
+	for _, t := range terms {
+		if t.Key != "wrote" {
+			continue
+		}
+		path, lines, _ := strings.Cut(t.Value, "#L")
+		if lines != "" {
+			path += ":" + strings.ReplaceAll(lines, "L", "")
+		}
+		src, err := a.source(ctx, path)
+		if err != nil {
+			return nil, err
+		}
+		out[t.Value] = src
+	}
+	return out, nil
+}
+
+func (a *App) apply(ctx context.Context, s *Scope, t search.Term, files map[string]blame.Source) error {
 	switch t.Key {
 	case "project":
 		s.Project = t.Value
@@ -155,11 +190,7 @@ func (a *App) apply(ctx context.Context, s *Scope, t search.Term) error {
 	case "file":
 		s.File = t.Value
 	case "wrote":
-		path, lines, _ := strings.Cut(t.Value, "#L")
-		if lines != "" {
-			path += ":" + strings.ReplaceAll(lines, "L", "")
-		}
-		rs, err := a.Blame(ctx, path)
+		rs, err := a.match(ctx, files[t.Value])
 		if err != nil {
 			return err
 		}

@@ -32,10 +32,18 @@ const (
 	SourceNone   = "git-only"
 )
 
-func File(ctx context.Context, st *store.Store, project store.Project, root, path string, from, to int) ([]Range, error) {
+type Source struct {
+	Root, Rel, Path string
+	Lines           []string
+	Commits         []Commit
+	From, To        int
+}
+
+func Read(ctx context.Context, root, path string, from, to int) (Source, error) {
+	var src Source
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, err
+		return src, err
 	}
 	lines := strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
 	from = max(from, 1)
@@ -43,35 +51,42 @@ func File(ctx context.Context, st *store.Store, project store.Project, root, pat
 		to = len(lines)
 	}
 	if from > to {
-		return nil, i18n.Errorf("file chỉ có %d dòng", "the file only has %d lines", len(lines))
+		return src, i18n.Errorf("file chỉ có %d dòng", "the file only has %d lines", len(lines))
 	}
 	rel, err := filepath.Rel(root, path)
 	if err != nil {
-		return nil, err
+		return src, err
 	}
-	edits, err := st.EditsOf(ctx, project.UID, root, rel, path)
+	return Source{root, rel, path, lines, gitBlame(ctx, filepath.Dir(path), filepath.Base(path), len(lines)), from, to}, nil
+}
+
+func Match(ctx context.Context, st *store.Store, project store.Project, src Source) ([]Range, error) {
+	lines, commits := src.Lines, src.Commits
+	if src.From < 1 || src.To > len(lines) || len(commits) != len(lines) {
+		return nil, i18n.Errorf("khoảng dòng không hợp lệ", "invalid line range")
+	}
+	edits, err := st.EditsOf(ctx, project.UID, src.Root, src.Rel, src.Path)
 	if err != nil {
 		return nil, err
 	}
-	commits := gitBlame(ctx, filepath.Dir(path), filepath.Base(path), len(lines))
 	picks := newMatcher(edits).pick(lines, commits)
 	byCommit := map[string]Range{}
 	var out []Range
-	for n := from; n <= to; n++ {
+	for n := src.From; n <= src.To; n++ {
 		line := strings.TrimSpace(lines[n-1])
 		c := commits[n-1]
-		r := Range{Source: SourceNone, Commit: c.hash}
+		r := Range{Source: SourceNone, Commit: c.Hash}
 		switch {
 		case picks[n-1] >= 0:
 			r = fromEdit(edits[picks[n-1]], r)
 		case weight(line) < minWeight && len(out) > 0:
 			out[len(out)-1].To = n
 			continue
-		case c.hash != "":
-			g, seen := byCommit[c.hash]
+		case c.Hash != "":
+			g, seen := byCommit[c.Hash]
 			if !seen {
 				g = r
-				h, err := st.CommitCall(ctx, project.UID, root, rel, c.subject, c.author)
+				h, err := st.CommitCall(ctx, project.UID, src.Root, src.Rel, c.Subject, c.Author)
 				if err != nil && !errors.Is(err, store.ErrNotFound) {
 					return nil, err
 				}
@@ -79,7 +94,7 @@ func File(ctx context.Context, st *store.Store, project store.Project, root, pat
 					g = fromEdit(h, r)
 					g.Source = SourceCommit
 				}
-				byCommit[c.hash] = g
+				byCommit[c.Hash] = g
 			}
 			r = g
 		}

@@ -43,7 +43,7 @@ func (m *matcher) has(i int, line string) bool {
 	return strings.Contains(m.shell[i], line)
 }
 
-func (m *matcher) pick(lines []string, commits []commit) []int {
+func (m *matcher) pick(lines []string, commits []Commit) []int {
 	picks := make([]int, len(lines))
 	for i, l := range lines {
 		picks[i] = -1
@@ -69,16 +69,16 @@ func (m *matcher) pick(lines []string, commits []commit) []int {
 	return picks
 }
 
-func (m *matcher) origin(line string, c commit) int {
+func (m *matcher) origin(line string, c Commit) int {
 	before := -1
 	for i, e := range m.edits {
-		if e.TS > c.until {
+		if e.TS > c.Until {
 			break
 		}
 		if !m.has(i, line) {
 			continue
 		}
-		if e.TS > c.since {
+		if e.TS > c.Since {
 			return i
 		}
 		before = i
@@ -86,8 +86,8 @@ func (m *matcher) origin(line string, c commit) int {
 	return before
 }
 
-func near(picks []int, commits []commit, i, step int) int {
-	for j := i + step; j >= 0 && j < len(picks) && commits[j].hash == commits[i].hash; j += step {
+func near(picks []int, commits []Commit, i, step int) int {
+	for j := i + step; j >= 0 && j < len(picks) && commits[j].Hash == commits[i].Hash; j += step {
 		if picks[j] >= 0 {
 			return picks[j]
 		}

@@ -16,11 +16,38 @@ import (
 )
 
 func (a *App) Session(ctx context.Context, ref string) (store.Session, error) {
-	uid, _, err := SplitRef(ref)
+	return sessionOp.read(ctx, a, refIn{Ref: ref})
+}
+
+func (a *App) session(ctx context.Context, in refIn) (store.Session, error) {
+	uid, _, err := SplitRef(in.Ref)
 	if err != nil {
 		return store.Session{}, err
 	}
 	return a.Store.Session(ctx, uid)
+}
+
+func (a *App) Children(ctx context.Context, uid string) ([]store.Session, error) {
+	return childrenOp.read(ctx, a, refIn{Ref: uid})
+}
+
+func (a *App) children(ctx context.Context, in refIn) ([]store.Session, error) {
+	return a.Store.Children(ctx, in.Ref)
+}
+
+func (a *App) Sessions(ctx context.Context, s Scope, children bool, limit int) ([]store.Session, error) {
+	return sessionsOp.read(ctx, a, sessionsIn{s, children, limit})
+}
+
+func (a *App) sessions(ctx context.Context, in sessionsIn) ([]store.Session, error) {
+	if err := a.Refresh(ctx); err != nil {
+		return nil, err
+	}
+	f, err := a.Filter(ctx, in.Scope)
+	if err != nil {
+		return nil, err
+	}
+	return a.Store.Sessions(ctx, f, in.Children, in.Limit)
 }
 
 func CurrentSession() (string, error) {
@@ -40,9 +67,17 @@ type View struct {
 }
 
 func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool, roles []string) (View, error) {
-	tools = tools || slices.Contains(roles, "tool")
-	uid, n, err := SplitRef(ref)
+	return showOp.read(ctx, a, showIn{Ref: ref, From: from, To: to, Tools: tools, Roles: roles})
+}
+
+func (a *App) show(ctx context.Context, in showIn) (View, error) {
+	from, to, roles := in.From, in.To, in.Roles
+	tools := in.Tools || slices.Contains(roles, "tool")
+	uid, n, err := SplitRef(in.Ref)
 	if err != nil {
+		return View{}, err
+	}
+	if err := a.Refresh(ctx); err != nil {
 		return View{}, err
 	}
 	v := View{}
@@ -62,6 +97,11 @@ func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool, ro
 		return v, err
 	}
 	v.Messages = only(v.Messages, roles)
+	if in.Short {
+		for i := range v.Messages {
+			v.Messages[i].Output = ""
+		}
+	}
 	if v.Session.ParentUID != "" {
 		v.Parent = v.Session.ParentUID
 		if p, err := a.Store.Session(ctx, v.Session.ParentUID); err == nil {
@@ -79,19 +119,14 @@ func (a *App) Show(ctx context.Context, ref string, from, to int, tools bool, ro
 var ShowFormats = []string{"prose", "steps", "full", "raw"}
 
 func (a *App) ShowAs(ctx context.Context, ref string, from, to int, format string, roles []string) (View, error) {
-	v, err := a.Show(ctx, ref, from, to, format != "prose", roles)
-	if err != nil {
+	v, err := showOp.read(ctx, a, showIn{ref, from, to, format != "prose", format == "steps", roles})
+	if err != nil || format != "raw" {
 		return v, err
 	}
-	switch format {
-	case "steps":
-		for i := range v.Messages {
-			v.Messages[i].Output = ""
-		}
-	case "raw":
-		err = a.uncut(v)
+	if v.Session.Host != a.Cfg.Host {
+		return v, i18n.Errorf("log gốc của phiên này nằm ở máy %s, máy này không đọc được; hãy dùng --format full", "the original log of this session is on %s and cannot be read here; use --format full", v.Session.Host)
 	}
-	return v, err
+	return v, a.uncut(v)
 }
 
 func (a *App) uncut(v View) error {
@@ -112,11 +147,16 @@ func (a *App) uncut(v View) error {
 }
 
 func (a *App) Outline(ctx context.Context, ref string, roles []string) (View, error) {
-	s, err := a.Session(ctx, ref)
+	return outlineOp.read(ctx, a, refIn{ref, roles})
+}
+
+func (a *App) outline(ctx context.Context, in refIn) (View, error) {
+	roles := in.Roles
+	s, err := a.session(ctx, in)
 	if err != nil {
 		return View{}, err
 	}
-	v, err := a.Show(ctx, s.UID, 0, 0, false, roles)
+	v, err := a.show(ctx, showIn{Ref: s.UID, Roles: roles})
 	if err != nil {
 		return v, err
 	}
@@ -161,7 +201,14 @@ type Node struct {
 }
 
 func (a *App) Tree(ctx context.Context, ref string) (Node, error) {
-	s, err := a.Session(ctx, ref)
+	return treeOp.read(ctx, a, refIn{Ref: ref})
+}
+
+func (a *App) tree(ctx context.Context, in refIn) (Node, error) {
+	if err := a.Refresh(ctx); err != nil {
+		return Node{}, err
+	}
+	s, err := a.session(ctx, in)
 	if err != nil {
 		return Node{}, err
 	}
@@ -199,7 +246,7 @@ func (a *App) node(ctx context.Context, s store.Session, seen map[string]bool) (
 	return n, nil
 }
 
-func (a *App) Blame(ctx context.Context, target string) ([]blame.Range, error) {
+func (a *App) source(ctx context.Context, target string) (blame.Source, error) {
 	path, from, to := target, 0, 0
 	if i := strings.LastIndex(target, ":"); i > 0 {
 		x, y, dash := strings.Cut(target[i+1:], "-")
@@ -207,22 +254,26 @@ func (a *App) Blame(ctx context.Context, target string) ([]blame.Range, error) {
 			path, from, to = target[:i], n, n
 			if dash {
 				if to, err = strconv.Atoi(y); err != nil {
-					return nil, i18n.Errorf("khoảng dòng %q không hợp lệ", "invalid line range %q", target[i+1:])
+					return blame.Source{}, i18n.Errorf("khoảng dòng %q không hợp lệ", "invalid line range %q", target[i+1:])
 				}
 			}
 		}
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
-		return nil, err
+		return blame.Source{}, err
 	}
+	root, _ := a.Roots.Resolve(filepath.Dir(abs))
+	return blame.Read(ctx, root, abs, from, to)
+}
+
+func (a *App) match(ctx context.Context, src blame.Source) ([]blame.Range, error) {
 	if err := a.Refresh(ctx); err != nil {
 		return nil, err
 	}
-	root, _ := a.Roots.Resolve(filepath.Dir(abs))
-	p, err := a.Store.Project(ctx, a.Cfg.Host, root)
+	p, err := a.Store.Project(ctx, a.place().Host, src.Root)
 	if err != nil {
 		return nil, err
 	}
-	return blame.File(ctx, a.Store, p, root, abs, from, to)
+	return blame.Match(ctx, a.Store, p, src)
 }

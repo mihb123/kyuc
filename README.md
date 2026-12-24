@@ -35,14 +35,14 @@ kyuc range v0.1.0..v0.2.0                     # mọi thứ giữa 2 commit
 kyuc web                                      # xem trực quan trong trình duyệt
 kyuc blame internal/store/store.go:40-60
 kyuc project merge ~/shop server2:/var/www/shop && kyuc sync server2
-kyuc install --central server2 && kyuc push    # gom lịch sử mọi máy về một server
+kyuc login                                    # dùng chung lịch sử của mọi máy qua server của bạn
 ```
 
 Mọi lệnh: `kyuc --help` hoặc [docs/cli.md](docs/cli.md).
 
 ## Quyền riêng tư
 
-Dữ liệu nằm ở `~/.local/share/kyuc`. Chỉ các lệnh sau dùng mạng: `ask` (gửi trích đoạn cho Claude), `sync`, `push`, `--central` (ssh tới máy bạn chọn), `update` và `model pull` (tải về). Secret được che theo mẫu nên có thể sót; xem [cách che](docs/feature/ingest.md#che-secret).
+Dữ liệu nằm ở `~/.local/share/kyuc`. Chỉ các lệnh sau dùng mạng: `ask` (gửi trích đoạn cho Claude), `sync`, `login` và mọi lệnh sau khi đăng nhập ([server của bạn](docs/feature/server.md)), `update` và `model pull` (tải về). Secret được che theo mẫu nên có thể sót; xem [cách che](docs/feature/ingest.md#che-secret).
 
 ## Phát triển
 

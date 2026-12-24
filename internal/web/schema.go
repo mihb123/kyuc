@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/mihb123/kyuc/internal/i18n"
+	"github.com/mihb123/kyuc/internal/store"
 )
 
 func TypeScript() (string, error) {
@@ -17,6 +18,8 @@ func TypeScript() (string, error) {
 	for _, path := range slices.Sorted(maps.Keys(all)) {
 		fmt.Fprintf(&api, "  %s: %s\n", path, g.name(all[path].out))
 	}
+	g.name(reflect.TypeFor[Me]())
+	g.name(reflect.TypeFor[store.Token]())
 	if g.err != nil {
 		return "", g.err
 	}

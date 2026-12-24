@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -23,7 +24,12 @@ import (
 	"github.com/mihb123/kyuc/internal/store"
 )
 
-const scanEvery = 15 * time.Second
+const (
+	scanEvery = 15 * time.Second
+	pushWait  = 4 * time.Second
+	pushRetry = 30 * time.Second
+	pushEvery = 10 * time.Minute
+)
 
 type server struct {
 	st   *store.Store
@@ -32,21 +38,30 @@ type server struct {
 	em   *embed.Engine
 	mu   sync.Mutex
 	wake chan struct{}
+
+	push    func(context.Context) error
+	pushing sync.Mutex
+	dirty   atomic.Bool
+	pushAt  time.Time
+	pushed  time.Time
 }
 
-func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ingester) error {
-	lock, err := os.OpenFile(filepath.Join(config.DataDir(), "run", "daemon.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+func Lock() (io.Closer, error) {
+	f, err := os.OpenFile(filepath.Join(config.DataDir(), "run", "daemon.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer lock.Close()
-	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return i18n.Errorf("kyuc serve đang chạy rồi", "kyuc serve is already running")
+	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+		return nil, errors.Join(i18n.Errorf("kyuc serve đang chạy rồi", "kyuc serve is already running"), f.Close())
 	}
+	return f, nil
+}
+
+func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ingester, push func(context.Context) error) error {
 	if err := os.MkdirAll(filepath.Join(config.DataDir(), "log"), 0o700); err != nil {
 		return err
 	}
-	s := &server{st: st, cfg: cfg, in: in, em: embed.New(config.DataDir(), cfg.Threads), wake: make(chan struct{}, 1)}
+	s := &server{st: st, cfg: cfg, in: in, em: embed.New(config.DataDir(), cfg.Threads), wake: make(chan struct{}, 1), push: push}
 	defer s.em.Close()
 	_ = os.Remove(config.Socket())
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "unix", config.Socket())
@@ -80,6 +95,9 @@ func (s *server) sync(ctx context.Context) (ingest.Stats, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, err := s.in.Run(ctx)
+	if st.Files > 0 || st.Linked > 0 {
+		s.dirty.Store(true)
+	}
 	if st.Messages > 0 {
 		slog.Info(i18n.T("nạp", "loaded"), "files", st.Files, "messages", st.Messages, "children", st.Linked)
 		select {
@@ -90,6 +108,26 @@ func (s *server) sync(ctx context.Context) (ingest.Stats, error) {
 	return st, err
 }
 
+func (s *server) send(ctx context.Context) {
+	if !s.pushing.TryLock() {
+		return
+	}
+	defer s.pushing.Unlock()
+	if time.Now().Before(s.pushAt) || !s.dirty.Load() && time.Since(s.pushed) < pushEvery {
+		return
+	}
+	s.dirty.Store(false)
+	if err := s.push(ctx); err != nil {
+		s.dirty.Store(true)
+		if ctx.Err() == nil {
+			slog.Warn(i18n.T("đẩy lên server trung tâm", "pushing to the central server failed"), "err", err)
+			s.pushAt = time.Now().Add(pushRetry)
+		}
+		return
+	}
+	s.pushed = time.Now()
+}
+
 func (s *server) scanLoop(ctx context.Context) {
 	tick := time.NewTicker(scanEvery)
 	defer tick.Stop()
@@ -98,6 +136,7 @@ func (s *server) scanLoop(ctx context.Context) {
 		if _, err := s.sync(ctx); err != nil && ctx.Err() == nil {
 			slog.Error(i18n.T("nạp log", "reading logs failed"), "err", err)
 		}
+		s.send(ctx)
 		if s.cfg.KeepDays > 0 && time.Since(pruned) > 24*time.Hour {
 			pruned = time.Now()
 			if err := s.st.Prune(ctx, pruned.AddDate(0, 0, -s.cfg.KeepDays).UnixMilli()); err != nil {
@@ -164,6 +203,9 @@ func (s *server) handleSync(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	limit, cancel := context.WithTimeout(r.Context(), pushWait)
+	defer cancel()
+	s.send(limit)
 	_ = json.NewEncoder(w).Encode(st)
 }
 

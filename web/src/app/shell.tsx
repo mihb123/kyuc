@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, Outlet, useNavigationType, useSearchParams } from 'react-router'
 import { LangPicker } from '@/app/lang-picker'
 import { PAGES } from '@/app/nav'
+import { Account } from '@/app/account'
 import { Palette } from '@/app/palette'
 import { ProjectPicker } from '@/app/project-picker'
 import { ThemePicker } from '@/app/theme-picker'
@@ -88,6 +89,7 @@ function Side() {
         <Recent close={close} />
       </SidebarContent>
       <SidebarFooter>
+        <Account compact={compact} close={close} />
         <LangPicker compact={compact} />
         <ThemePicker compact={compact} />
       </SidebarFooter>

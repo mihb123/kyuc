@@ -36,9 +36,13 @@ type SessionRow struct {
 	Messages []Message `json:"messages"`
 }
 
-func (s *Store) Manifest(ctx context.Context) (Manifest, error) {
-	rows, err := s.ro.QueryContext(ctx, `SELECT s.uid, (SELECT count(*) + coalesce(sum(m.done_ts > 0), 0) FROM messages m WHERE m.session_id = s.id) FROM sessions s
-		UNION ALL SELECT uid, -1 FROM deleted_sessions`)
+const manifestSQL = `SELECT uid, n FROM (SELECT s.uid, (SELECT count(*) + coalesce(sum(m.done_ts > 0), 0) FROM messages m WHERE m.session_id = s.id) AS n FROM sessions s
+	UNION ALL SELECT uid, -1 FROM deleted_sessions)`
+
+func (s *Store) Manifest(ctx context.Context) (Manifest, error) { return s.manifest(ctx, manifestSQL) }
+
+func (s *Store) manifest(ctx context.Context, query string, args ...any) (Manifest, error) {
+	rows, err := s.ro.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +69,51 @@ func (m Manifest) Missing(from Manifest) []string {
 	return out
 }
 
+func (s *Store) Counted(ctx context.Context, uids []string) (Manifest, error) {
+	list, err := json.Marshal(uids)
+	if err != nil {
+		return nil, err
+	}
+	return s.manifest(ctx, manifestSQL+` WHERE uid IN (SELECT value FROM json_each(?))`, string(list))
+}
+
+type Head struct {
+	Last int64
+	Meta string
+}
+
+func (s *Store) Heads(ctx context.Context) (map[string]Head, error) {
+	rows, err := s.ro.QueryContext(ctx, `SELECT s.uid, coalesce((SELECT max(m.id) FROM messages m WHERE m.session_id = s.id), 0),
+		s.title || char(31) || s.model || char(31) || s.branch || char(31) || s.parent_uid || char(31) || s.parent_key FROM sessions s`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]Head{}
+	for rows.Next() {
+		var uid string
+		var h Head
+		if err := rows.Scan(&uid, &h.Last, &h.Meta); err != nil {
+			return nil, err
+		}
+		out[uid] = h
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) Export(ctx context.Context, w io.Writer, uids []string) error {
+	if err := s.ExportMeta(ctx, w); err != nil {
+		return err
+	}
+	for _, uid := range uids {
+		if _, err := s.ExportSession(ctx, w, uid, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) ExportMeta(ctx context.Context, w io.Writer) error {
 	enc := json.NewEncoder(w)
 	if err := s.exportProjects(ctx, enc); err != nil {
 		return err
@@ -79,27 +127,34 @@ func (s *Store) Export(ctx context.Context, w io.Writer, uids []string) error {
 			return err
 		}
 	}
-	for _, uid := range uids {
-		v, err := s.Session(ctx, uid)
-		if err != nil {
-			return err
+	return nil
+}
+
+func (s *Store) ExportSession(ctx context.Context, w io.Writer, uid string, keep func(Message) bool) ([]int64, error) {
+	v, err := s.Session(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	all, err := s.Messages(ctx, v.ID, 0, 0, true)
+	if err != nil {
+		return nil, err
+	}
+	edits, err := s.sessionEdits(ctx, v.ID)
+	if err != nil {
+		return nil, err
+	}
+	var open []int64
+	msgs := []Message{}
+	for _, m := range all {
+		if m.Role == "tool" && m.DoneTS == 0 {
+			open = append(open, m.ID)
 		}
-		msgs, err := s.Messages(ctx, v.ID, 0, 0, true)
-		if err != nil {
-			return err
-		}
-		edits, err := s.sessionEdits(ctx, v.ID)
-		if err != nil {
-			return err
-		}
-		for i := range msgs {
-			msgs[i].Edits = edits[msgs[i].ID]
-		}
-		if err := enc.Encode(Record{Session: &SessionRow{v, msgs}}); err != nil {
-			return err
+		if keep == nil || keep(m) {
+			m.Edits = edits[m.ID]
+			msgs = append(msgs, m)
 		}
 	}
-	return nil
+	return open, json.NewEncoder(w).Encode(Record{Session: &SessionRow{v, msgs}})
 }
 
 func (s *Store) exportProjects(ctx context.Context, enc *json.Encoder) error {
@@ -147,25 +202,25 @@ func (s *Store) sessionEdits(ctx context.Context, session int64) (map[int64][]Ed
 	return out, rows.Err()
 }
 
-func (s *Store) Import(ctx context.Context, r io.Reader) (int, error) {
+func (s *Store) Import(ctx context.Context, r io.Reader) ([]string, error) {
 	dec := json.NewDecoder(r)
-	n := 0
+	uids := []string{}
 	for {
 		var rec Record
 		if err := dec.Decode(&rec); errors.Is(err, io.EOF) {
 			break
 		} else if err != nil {
-			return n, err
+			return uids, err
 		}
 		if rec.Session != nil {
-			n++
+			uids = append(uids, rec.Session.Session.UID)
 		}
 		if err := s.importRecord(ctx, rec); err != nil {
-			return n, err
+			return uids, err
 		}
 	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM projects WHERE uid NOT IN (SELECT project_uid FROM project_paths)`)
-	return n, err
+	return uids, err
 }
 
 func (s *Store) importRecord(ctx context.Context, rec Record) error {
@@ -191,6 +246,10 @@ func (s *Store) importRecord(ctx context.Context, rec Record) error {
 				rec.Path.Host, rec.Path.Path, rec.Path.Project, rec.Path.Remote, rec.Path.UpdatedAt)
 			return err
 		case rec.Decision != nil:
+			var dead int
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM deleted_sessions WHERE uid = ?`, rec.Decision.UID).Scan(&dead); err != nil || dead > 0 {
+				return err
+			}
 			if err := ensurePath(ctx, tx, rec.Decision.Host, rec.Decision.Root, ""); err != nil {
 				return err
 			}

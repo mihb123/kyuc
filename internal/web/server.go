@@ -105,21 +105,65 @@ func token(ctx context.Context, a *app.App) (string, error) {
 	return t, a.Store.SetMeta(ctx, tokenKey, t)
 }
 
+type Me struct {
+	Local    bool   `json:"local"`
+	SignedIn bool   `json:"signed_in"`
+	Central  string `json:"central"`
+	Name     string `json:"name"`
+	Owner    string `json:"owner"`
+	Token    string `json:"token"`
+	Guest    string `json:"guest"`
+	Allowed  bool   `json:"allowed"`
+}
+
 func handler(a *app.App, host, token string) (http.Handler, error) {
-	files, err := fs.Sub(dist, "dist")
+	files, err := Pages()
 	if err != nil {
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.Handle("GET /", pages(files))
-	mux.HandleFunc("GET /api/", http.NotFound)
+	mux.Handle("GET /", files)
+	mux.Handle("GET /api/", API(a))
+	mux.HandleFunc("GET /auth/me", func(w http.ResponseWriter, r *http.Request) {
+		me := Me{Local: true, SignedIn: true}
+		if a.Central != nil {
+			me.Central = a.Central.URL
+		}
+		Reply(w, r, me, nil)
+	})
+	return guard(mux, host, token), nil
+}
+
+func Pages() (http.Handler, error) {
+	files, err := fs.Sub(dist, "dist")
+	if err != nil {
+		return nil, err
+	}
+	return pages(files), nil
+}
+
+func API(a *app.App) http.Handler {
+	mux := http.NewServeMux()
 	for path, e := range routes(a) {
 		mux.HandleFunc("GET /api/"+path, func(w http.ResponseWriter, r *http.Request) {
+			if e.central {
+				if raw, err := a.Fetch(r.Context(), r.URL.Path, r.URL.RawQuery); err != nil || raw != nil {
+					Reply(w, r, raw, err)
+					return
+				}
+			}
 			v, err := e.run(r.Context(), r.URL.Query())
-			reply(w, r, v, err)
+			Reply(w, r, v, err)
 		})
 	}
-	return guard(mux, host, token), nil
+	return mux
+}
+
+func Secure(h http.Header) {
+	h.Set("Content-Security-Policy", policy)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Referrer-Policy", "no-referrer")
+	h.Set("Cache-Control", "no-store")
 }
 
 func pages(files fs.FS) http.Handler {
@@ -145,11 +189,7 @@ func pages(files fs.FS) http.Handler {
 func guard(next http.Handler, host, token string) http.Handler {
 	same := func(s string) bool { return subtle.ConstantTimeCompare([]byte(s), []byte(token)) == 1 }
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("Content-Security-Policy", policy)
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Cache-Control", "no-store")
+		Secure(w.Header())
 		if !trusted(r.Host, host) {
 			http.Error(w, i18n.T("tên miền không được phép", "host name not allowed"), http.StatusForbidden)
 			return
@@ -176,7 +216,7 @@ func trusted(header, host string) bool {
 	return name == "localhost" || name == host || net.ParseIP(name) != nil
 }
 
-func reply(w http.ResponseWriter, r *http.Request, v any, err error) {
+func Reply(w http.ResponseWriter, r *http.Request, v any, err error) {
 	if r.Context().Err() != nil {
 		return
 	}
@@ -187,7 +227,7 @@ func reply(w http.ResponseWriter, r *http.Request, v any, err error) {
 			code = http.StatusNotFound
 		}
 		w.WriteHeader(code)
-		v = map[string]string{"error": i18n.ErrorIn(err, language(r.URL.Query()))}
+		v = map[string]string{"error": i18n.ErrorIn(err, Language(r.URL.Query()))}
 	}
 	if err := json.NewEncoder(w).Encode(v); err != nil {
 		slog.Warn(i18n.T("trả lời web lỗi", "web reply failed"), "err", err)

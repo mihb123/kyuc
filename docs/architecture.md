@@ -10,7 +10,8 @@ flowchart LR
   C["CLI"] --> S["search, show, blame, decide"]
   M["MCP cho agent"] --> S
   S --> D
-  D <-->|"kyuc sync qua ssh"| K["kyuc máy khác"]
+  S <-->|"https trong mạng Tailscale"| K["server trung tâm"]
+  D <-->|"kyuc sync qua ssh"| O["kyuc máy khác"]
 ```
 
 ## Quyết định chính
@@ -20,6 +21,8 @@ flowchart LR
 | Đọc file log, không dùng hook | Không làm chậm hay chặn agent; nạp được cả lịch sử cũ; Codex không phải duyệt hook. `search`, `show`, `blame` tự nạp tin mới trước khi trả lời |
 | Một DB chung cho cả máy | Tìm được xuyên dự án; dự án là bộ lọc |
 | Dự án = `host:đường/dẫn gốc git` | Thư mục con và git worktree tính vào repo gốc. Gộp = trỏ nhiều đường dẫn vào một dự án, tách lại được |
+| Đã đăng nhập thì đọc ở server, mất kết nối thì đọc máy này | Một câu trả lời cho mọi máy; vẫn dùng được khi không có mạng |
+| Server mở qua `tailscale serve` | Có sẵn https và danh tính thiết bị, không mở cổng ra internet |
 | Vector quét thẳng, không dùng extension | Vài chục nghìn đoạn, mỗi đoạn 384 byte |
 | Embedding là tiến trình con | Binary Go thuần, không CGO; tự tắt sau 30 phút rảnh |
 
@@ -42,6 +45,9 @@ internal/accent     khôi phục dấu tiếng Việt
 internal/i18n       câu tiếng Việt và tiếng Anh, chọn ngôn ngữ
 internal/blame      dòng code → lần agent sinh ra nó
 internal/transfer   export, import, đồng bộ ssh
+internal/server     server trung tâm: đăng nhập, token, nhận dữ liệu
+internal/remote     client của server trung tâm
+internal/tailnet    gọi lệnh tailscale
 internal/setup      kết nối agent, systemd
 internal/update     tải bản mới từ GitHub
 ```
@@ -54,6 +60,8 @@ Ai được import ai: `test/arch/layout_test.go`. SQL chỉ nằm trong `intern
 |---|---|
 | Nạp log mới, nối phiên con | 15 giây, và ngay khi có lệnh đọc |
 | Tạo vector còn thiếu | Khi có tin mới; thử lại mỗi phút |
+| Đẩy phần mới lên server trung tâm | Sau mỗi lần nạp log, khi đã đăng nhập |
+| Phục vụ server trung tâm | Khi đã `kyuc server on` |
 | Học lại thống kê dấu | Khi số tin tăng 5%, hoặc sau khi xoá, che lại dữ liệu |
 | Xoá phiên quá `keep_days` | Mỗi ngày, chỉ khi `keep_days` > 0 |
 
@@ -65,6 +73,7 @@ Không có tiến trình nền thì lệnh vẫn chạy: tự nạp log và tìm
 - Mọi chữ đi qua `redact` trước khi ghi: [feature/ingest.md](feature/ingest.md#che-secret).
 - `kyuc sql` và mọi lệnh đọc dùng kết nối chỉ đọc.
 - `kyuc web` chỉ đọc, mặc định chỉ mở ở `127.0.0.1`, cần link có khoá: [feature/web.md](feature/web.md#quy-tắc--lưu-ý).
+- Server trung tâm chỉ mở trong mạng Tailscale, mọi yêu cầu cần token, database chỉ giữ sha256 của token: [feature/server.md](feature/server.md#quy-tắc--lưu-ý).
 - File tải về được kiểm sha256.
 
 Chi tiết từng tính năng: [index.md](index.md).

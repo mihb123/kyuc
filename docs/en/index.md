@@ -21,6 +21,7 @@ English · [Tiếng Việt](../index.md)
 | [feature/decisions-blame.md](feature/decisions-blame.md) | `decide`, `decisions`, `blame` | Done |
 | [feature/range.md](feature/range.md) | `range`: everything between 2 commits | Done |
 | [feature/web.md](feature/web.md) | `web`: browse visually | Done |
+| [feature/server.md](feature/server.md) | Central server: `server`, `login`, `token`, `push` | Done |
 | [feature/projects-sync.md](feature/projects-sync.md) | Projects, `sync`, export/import, archive, delete | Done; `sync` only tried with two simulated machines |
 | [feature/agents.md](feature/agents.md) | `install`, MCP, the `kyuc` skill, `update` | Done |
 | [feature/i18n.md](feature/i18n.md) | Vietnamese and English, `lang` | Done |

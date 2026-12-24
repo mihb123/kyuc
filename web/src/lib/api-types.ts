@@ -43,6 +43,17 @@ export interface Edit {
   Added: string
 }
 
+export interface Me {
+  local: boolean
+  signed_in: boolean
+  central: string
+  name: string
+  owner: string
+  token: string
+  guest: string
+  allowed: boolean
+}
+
 export interface Message {
   ID: number
   Key: string
@@ -166,6 +177,16 @@ export interface Summary {
   files: number
   decisions: number
   since: number
+}
+
+export interface Token {
+  id: string
+  name: string
+  kind: string
+  owner: string
+  created_at: number
+  used_at: number
+  expires_at: number
 }
 
 export interface View {

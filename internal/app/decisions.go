@@ -17,11 +17,27 @@ type DecisionSource struct {
 	Source   Origin         `json:"source"`
 }
 
+func (a *App) Decisions(ctx context.Context, s Scope, old bool, limit int) ([]store.Decision, error) {
+	return decisionsOp.read(ctx, a, decisionsIn{s, old, limit})
+}
+
+func (a *App) decisions(ctx context.Context, in decisionsIn) ([]store.Decision, error) {
+	f, err := a.Filter(ctx, in.Scope)
+	if err != nil {
+		return nil, err
+	}
+	return a.Store.Decisions(ctx, f.ProjectUID, in.Old, in.Limit)
+}
+
 func (a *App) DecisionSources(ctx context.Context, ds []store.Decision, roles []string) ([]DecisionSource, error) {
+	return sourcesOp.read(ctx, a, sourcesIn{ds, roles})
+}
+
+func (a *App) decisionSources(ctx context.Context, in sourcesIn) ([]DecisionSource, error) {
 	t := &tracer{app: a, chats: map[string]*chat{}}
 	var out []DecisionSource
-	for _, d := range ds {
-		o := Origin{terms: properNames.FindAllString(d.Title+" "+d.Choice, -1)}
+	for _, d := range in.Decisions {
+		o := Origin{Terms: properNames.FindAllString(d.Title+" "+d.Choice, -1)}
 		c, err := t.chat(ctx, d.Session)
 		switch {
 		case d.Session == "" || errors.Is(err, store.ErrNotFound):
@@ -37,7 +53,7 @@ func (a *App) DecisionSources(ctx context.Context, ds []store.Decision, roles []
 				return nil, err
 			}
 			t.notes(&o, c, turn, n)
-			o.keep(roles)
+			o.keep(in.Roles)
 		}
 		out = append(out, DecisionSource{d, o})
 	}
