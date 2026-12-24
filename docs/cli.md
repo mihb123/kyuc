@@ -25,6 +25,7 @@ Quyết định:
 Quản lý dữ liệu:
   project     Xem, gộp, tách, đổi tên dự án
   sync        Đồng bộ hai chiều với kyuc trên máy khác
+  push        Đẩy lịch sử máy này lên server trung tâm
   export      Xuất dữ liệu ra file .jsonl.gz
   import      Nạp file đã xuất
   archive     Ẩn một phiên khỏi tìm kiếm, vẫn giữ dữ liệu
@@ -371,12 +372,14 @@ Cách dùng: kyuc project [CỜ] [merge|split|rename] ...
 Tham số:
   (bỏ trống)            Liệt kê, gợi ý gộp khi cùng git remote
   merge <GIỮ> <GỘP>...  Gộp các dự án sau vào dự án đầu
+  merge --same-name     Gộp mọi dự án trùng tên; cùng tên mà khác git remote thì bỏ qua và báo
   split <ĐƯỜNG DẪN>     Tách một đường dẫn ra lại thành dự án riêng
   rename <DỰ ÁN> <TÊN>  Đổi tên hiển thị
 
 Cờ:
-      --json  In kết quả dạng JSON
-  -h, --help  In hướng dẫn này
+      --json       In kết quả dạng JSON
+      --same-name  Dùng với merge: gộp mọi dự án trùng tên, trừ khi khác git remote
+  -h, --help       In hướng dẫn này
 
 Dự án là tên, đường dẫn trên máy này, hoặc host:đường/dẫn của máy khác.
 
@@ -398,6 +401,26 @@ Cờ:
   -h, --help  In hướng dẫn này
 
 Chỉ gửi phiên còn thiếu. Xoá và lưu trữ không lan sang máy kia.
+```
+
+### kyuc push
+
+```text
+Đẩy lịch sử máy này lên server trung tâm
+
+Cách dùng: kyuc push [CỜ] [SSH HOST]
+
+Tham số:
+  [SSH HOST]  Bỏ trống thì dùng server đã đặt bằng kyuc install --central
+
+Cờ:
+  -h, --help  In hướng dẫn này
+
+Một chiều: chỉ gửi phiên còn thiếu và quyết định, dữ liệu trên máy này giữ nguyên. Gửi xong thì gộp các dự án trùng tên trên server, kể cả dự án từng tách ra mà chưa đổi tên.
+
+Ví dụ:
+  kyuc push
+  kyuc push myserver
 ```
 
 ### kyuc export
@@ -530,12 +553,17 @@ Kết nối với Claude, Codex, agy và chạy nền
 Cách dùng: kyuc install [CỜ]
 
 Cờ:
-      --agents <AGENT>  Chỉ các agent này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy
-      --no-model        Không tải model embedding
-      --no-service      Không cài tiến trình nền systemd
-  -h, --help            In hướng dẫn này
+      --agents <AGENT>      Chỉ các agent này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy
+      --central <SSH HOST>  Dùng kyuc ở ssh host này làm server trung tâm và đăng ký thêm MCP kyuc-central; none là bỏ
+      --no-model            Không tải model embedding
+      --no-service          Không cài tiến trình nền systemd
+  -h, --help                In hướng dẫn này
 
 Đăng ký MCP, cài skill kyuc (hướng dẫn sử dụng) và thêm lời dặn vào file chỉ dẫn của từng agent. Chạy lại được nhiều lần.
+
+Ví dụ:
+  kyuc install
+  kyuc install --central myserver
 ```
 
 ### kyuc uninstall
@@ -593,5 +621,8 @@ Chạy MCP server qua stdio cho agent
 Cách dùng: kyuc mcp [CỜ]
 
 Cờ:
-  -h, --help  In hướng dẫn này
+      --central  Phục vụ các máy khác qua ssh: chỉ đọc, mặc định tìm mọi dự án
+  -h, --help     In hướng dẫn này
+
+Có --central thì chỉ có công cụ tìm, đọc và liệt kê quyết định.
 ```

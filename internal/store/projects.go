@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 )
 
@@ -133,6 +134,62 @@ func (s *Store) MergeProjects(ctx context.Context, target Project, sources []Pro
 		}
 		return nil
 	})
+}
+
+type SameName struct {
+	Name     string
+	Paths    []string
+	Conflict []string
+}
+
+func (s *Store) MergeSameName(ctx context.Context) ([]SameName, error) {
+	all, err := s.Projects(ctx)
+	if err != nil {
+		return nil, err
+	}
+	groups := map[string][]Project{}
+	var order []string
+	for _, p := range all {
+		if !slices.ContainsFunc(p.Paths, func(x ProjectPath) bool { return x.Path != "" }) {
+			continue
+		}
+		k := strings.ToLower(p.Name)
+		if groups[k] == nil {
+			order = append(order, k)
+		}
+		groups[k] = append(groups[k], p)
+	}
+	var out []SameName
+	for _, k := range order {
+		g := groups[k]
+		if len(g) < 2 {
+			continue
+		}
+		target, most := g[0], -1
+		r := SameName{}
+		for _, p := range g {
+			n := 0
+			for _, x := range p.Paths {
+				n += x.Sessions
+				r.Paths = append(r.Paths, x.Host+":"+x.Path)
+				if x.Remote != "" && !slices.Contains(r.Conflict, x.Remote) {
+					r.Conflict = append(r.Conflict, x.Remote)
+				}
+			}
+			if n > most {
+				target, most = p, n
+			}
+		}
+		r.Name = target.Name
+		if len(r.Conflict) < 2 {
+			r.Conflict = nil
+			if err := s.MergeProjects(ctx, target, g); err != nil {
+				return out, err
+			}
+		}
+		out = append(out, r)
+	}
+	return out, nil
 }
 
 func (s *Store) SplitPath(ctx context.Context, host, path string) error {

@@ -35,6 +35,7 @@ Bản mới có thêm migration thì bản cũ không mở được database: sa
 | `redact_extra` | `[]` | Regex che thêm; đổi xong chạy `kyuc redact` |
 | `embedding` | `true` | Tắt thì chỉ tìm theo từ khoá |
 | `threads` | `2` | Số luồng CPU cho embedding |
+| `central` | trống | Host ssh của server trung tâm; đặt bằng `kyuc install --central <host>` |
 | `ask_command` | `claude -p …` | Lệnh nhận prompt qua stdin cho `kyuc ask` |
 
 Đổi xong: `systemctl --user restart kyuc`.

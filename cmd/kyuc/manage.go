@@ -22,11 +22,20 @@ import (
 func cmdProject(ctx context.Context, args []string) error {
 	fs := flags("project")
 	asJSON := jsonFlag(fs)
+	sameName := fs.Bool("same-name", false, "Dùng với merge: gộp mọi dự án trùng tên, trừ khi khác git remote")
 	pos, err := parse(fs, args)
 	if err != nil {
 		return err
 	}
 	return withApp(ctx, func(a *app.App) error {
+		if *sameName {
+			if len(pos) != 1 || pos[0] != "merge" {
+				return badUsage(fs.name, "--same-name chỉ dùng với: kyuc project merge --same-name")
+			}
+			gs, err := a.Store.MergeSameName(ctx)
+			fmt.Print(app.SameNameText(gs))
+			return err
+		}
 		if len(pos) == 0 {
 			ps, err := a.Store.Projects(ctx)
 			if err != nil {
@@ -119,6 +128,39 @@ func cmdSync(ctx context.Context, args []string) error {
 		if err == nil {
 			fmt.Printf("nhận %d phiên, gửi %d phiên\n", r.Pulled, r.Pushed)
 		}
+		return err
+	})
+}
+
+func push(ctx context.Context, a *app.App, host string) (string, error) {
+	if host == "" {
+		host = a.Cfg.Central
+	}
+	if host == "" {
+		return "", errors.New("chưa có server trung tâm, chạy: kyuc install --central <ssh host>")
+	}
+	if err := a.Refresh(ctx); err != nil {
+		return "", err
+	}
+	r, err := transfer.Push(ctx, a.Store, host)
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("đã gửi %d phiên lên %s\n%s", r.Pushed, host, r.Merged), nil
+}
+
+func cmdPush(ctx context.Context, args []string) error {
+	fs := flags("push")
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 1 {
+		return badUsage(fs.name, "thừa tham số %q", pos[1])
+	}
+	return withApp(ctx, func(a *app.App) error {
+		out, err := push(ctx, a, strings.Join(pos, ""))
+		fmt.Print(out)
 		return err
 	})
 }

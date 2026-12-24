@@ -18,6 +18,7 @@ type Config struct {
 	Embedding   *bool    `json:"embedding,omitempty"`
 	Threads     int      `json:"threads,omitempty"`
 	AskCommand  []string `json:"ask_command,omitempty"`
+	Central     string   `json:"central,omitempty"`
 }
 
 func DataDir() string {
@@ -67,6 +68,36 @@ func Load() (Config, error) {
 		c.AskCommand = []string{"claude", "-p", "--model", "claude-haiku-5-5", "--tools", "", "--no-session-persistence"}
 	}
 	return c, os.MkdirAll(filepath.Join(DataDir(), "run"), 0o700)
+}
+
+func SetCentral(host string) error {
+	raw := map[string]json.RawMessage{}
+	b, err := os.ReadFile(File())
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	if len(b) > 0 {
+		if err := json.Unmarshal(b, &raw); err != nil {
+			return fmt.Errorf("đọc %s: %w", File(), err)
+		}
+	}
+	delete(raw, "central")
+	if host != "" {
+		if raw["central"], err = json.Marshal(host); err != nil {
+			return err
+		}
+	}
+	if b, err = json.MarshalIndent(raw, "", "  "); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(File()), 0o700); err != nil {
+		return err
+	}
+	tmp := File() + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, File())
 }
 
 func (c Config) EmbeddingOn() bool { return c.Embedding == nil || *c.Embedding }

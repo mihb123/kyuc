@@ -14,6 +14,7 @@ import (
 	"github.com/mihb123/kyuc/internal/embed"
 	"github.com/mihb123/kyuc/internal/mcpsrv"
 	"github.com/mihb123/kyuc/internal/setup"
+	"github.com/mihb123/kyuc/internal/transfer"
 	"github.com/mihb123/kyuc/internal/update"
 )
 
@@ -89,10 +90,20 @@ func cmdServe(ctx context.Context, args []string) error {
 }
 
 func cmdMCP(ctx context.Context, args []string) error {
-	if err := none(flags("mcp"), args); err != nil {
+	fs := flags("mcp")
+	central := fs.Bool("central", false, "Phục vụ các máy khác qua ssh: chỉ đọc, mặc định tìm mọi dự án")
+	if err := none(fs, args); err != nil {
 		return err
 	}
-	return withApp(ctx, func(a *app.App) error { return mcpsrv.Run(ctx, a, version) })
+	return withApp(ctx, func(a *app.App) error {
+		if *central {
+			return mcpsrv.RunCentral(ctx, a, version)
+		}
+		if a.Cfg.Central == "" {
+			return mcpsrv.Run(ctx, a, version, nil)
+		}
+		return mcpsrv.Run(ctx, a, version, func(ctx context.Context) (string, error) { return push(ctx, a, "") })
+	})
 }
 
 func logf(s string) { fmt.Fprintln(os.Stderr, s) }
@@ -129,12 +140,31 @@ func cmdInstall(ctx context.Context, args []string) error {
 	agents := fs.String("agents", "", "Chỉ các `agent` này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy")
 	noService := fs.Bool("no-service", false, "Không cài tiến trình nền systemd")
 	noModel := fs.Bool("no-model", false, "Không tải model embedding")
+	central := fs.String("central", "", "Dùng kyuc ở `ssh host` này làm server trung tâm và đăng ký thêm MCP kyuc-central; none là bỏ")
 	if err := none(fs, args); err != nil {
 		return err
+	}
+	if *central != "" {
+		host := *central
+		if host == "none" {
+			host = ""
+		} else if err := transfer.CheckHost(host); err != nil {
+			return err
+		}
+		if err := config.SetCentral(host); err != nil {
+			return err
+		}
 	}
 	in, err := installer()
 	if err != nil {
 		return err
+	}
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.Central != "" {
+		in.Central = transfer.Command(cfg.Central, "mcp --central", "-T", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=30")
 	}
 	list := in.Agents()
 	if *agents != "" {
