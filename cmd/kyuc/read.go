@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -144,13 +145,14 @@ func refOrCurrent(fs *flagSet, pos []string, current bool) (string, error) {
 
 func cmdShow(ctx context.Context, args []string) error {
 	fs := flags("show")
-	format := fs.String("format", "prose", "`Kiểu` xem: prose, full hoặc outline")
+	format := fs.String("format", "prose", "`Kiểu` xem: prose, steps, full, raw hoặc outline")
 	span := fs.String("messages", "", "`Khoảng` tin, ví dụ 1-40")
 	fs.alias("m", "messages")
 	current := fs.Bool("current", false, "Phiên Claude Code đang chạy lệnh này")
 	role := roleFlag(fs, ", tool")
 	width := fs.Int("width", 0, "Cắt mỗi tin ở số `ký tự` này")
 	fs.alias("w", "width")
+	limit := fs.Int("max", 0, "Dừng trước khi vượt số `ký tự` này và in lệnh xem trang tiếp theo")
 	asJSON := jsonFlag(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -160,8 +162,11 @@ func cmdShow(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	if *format != "prose" && *format != "full" && *format != "outline" {
-		return badUsage(fs.name, "không có kiểu xem %q, chỉ có prose, full, outline", *format)
+	if !slices.Contains(app.ShowFormats, *format) && *format != "outline" {
+		return badUsage(fs.name, "không có kiểu xem %q, chỉ có %s, outline", *format, strings.Join(app.ShowFormats, ", "))
+	}
+	if *limit > 0 && (*asJSON || *format == "outline") {
+		return badUsage(fs.name, "--max không dùng được với --json hoặc --format outline")
 	}
 	roles, err := splitRoles(fs, *role, app.AllRoles)
 	if err != nil {
@@ -181,7 +186,7 @@ func cmdShow(ctx context.Context, args []string) error {
 		if *format == "outline" {
 			v, err = a.Outline(ctx, ref, roles)
 		} else {
-			v, err = a.Show(ctx, ref, from, to, *format == "full", roles)
+			v, err = a.ShowAs(ctx, ref, from, to, *format, roles)
 		}
 		if err != nil {
 			return err
@@ -192,7 +197,18 @@ func cmdShow(ctx context.Context, args []string) error {
 		case *format == "outline":
 			fmt.Print(app.OutlineText(v))
 		default:
-			fmt.Print(app.ViewText(v, *width))
+			s, next := app.PageText(v, app.Page{Steps: *format == "steps", Width: *width, Max: *limit})
+			fmt.Print(s)
+			if next > 0 {
+				more := fmt.Sprintf("kyuc show %s -m %d-%d --format %s --max %d", v.Session.UID, next, v.Messages[len(v.Messages)-1].N, *format, *limit)
+				if *role != "" {
+					more += " --role " + *role
+				}
+				if *width > 0 {
+					more += fmt.Sprintf(" -w %d", *width)
+				}
+				fmt.Fprintf(os.Stderr, "\nCòn tiếp, chạy: %s\n", more)
+			}
 		}
 		return nil
 	})
