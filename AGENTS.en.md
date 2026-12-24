@@ -17,6 +17,7 @@ scripts/ship.sh merge                  # wait for green CI, rebase and merge, wa
 - The commit title sets the version: `feat` bumps the middle number; `fix`, `perf`, `refactor`, `build` bump the last number; other types do not release.
 - When two sessions work at once: pass only your own files to `ship.sh pr`; do not commit, revert or stash the other session's changes.
 - When CI is red, fix it on that branch and run `ship.sh merge` again.
+- Merge and deploy without asking: once released, run `kyuc update` on the central server first, then on this machine, and check with `kyuc status`.
 
 ## Environment
 
