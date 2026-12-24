@@ -15,6 +15,7 @@ scripts/ship.sh merge                  # chờ CI xanh, rebase and merge, chờ 
 - Tiêu đề commit quyết định phiên bản: `feat` tăng số giữa; `fix`, `perf`, `refactor`, `build` tăng số cuối; loại khác không phát hành.
 - Hai session cùng làm: chỉ đưa file của mình vào `ship.sh pr`; không commit, revert, stash thay đổi của session khác.
 - CI đỏ thì sửa trên branch đó rồi `ship.sh merge` lại.
+- Merge và deploy không hỏi lại: phát hành xong thì tự chạy `kyuc update` trên server trung tâm trước, rồi máy này, và kiểm bằng `kyuc status`.
 
 ## Môi trường
 
