@@ -11,8 +11,9 @@ import { clock, day, dayLabel, short, time } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 const LONG = 1800
+const TALL = 24
 const trigger =
-  'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm outline-none pointer-coarse:min-h-10 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&>svg:first-child]:size-3.5 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-muted-foreground [&>svg:first-child]:transition-transform data-panel-open:[&>svg:first-child]:rotate-90'
+  'flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-[0.8125rem] outline-none pointer-coarse:min-h-10 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring [&>svg:first-child]:size-3.5 [&>svg:first-child]:shrink-0 [&>svg:first-child]:text-muted-foreground [&>svg:first-child]:transition-transform data-panel-open:[&>svg:first-child]:rotate-90'
 
 type Text = { kind: 'text'; message: Message; day: string; lead: boolean }
 type Tools = { kind: 'tools'; first: number; messages: Message[] }
@@ -59,8 +60,8 @@ function ToolCall({ message: m, open }: { message: Message; open: boolean }) {
       </CollapsibleTrigger>
       <CollapsiblePanel>
         <div className="flex flex-col gap-2 py-2 pr-2 pl-7">
-          <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-md border bg-muted p-3 text-xs leading-relaxed wrap-anywhere">{m.Input}</pre>
-          {m.Output && <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-md border p-3 text-muted-foreground text-xs leading-relaxed wrap-anywhere">{m.Output}</pre>}
+          <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-lg border bg-card p-3 text-xs leading-relaxed wrap-anywhere">{m.Input}</pre>
+          {m.Output && <pre className="max-h-[50dvh] overflow-auto whitespace-pre-wrap rounded-lg border p-3 text-muted-foreground text-xs leading-relaxed wrap-anywhere">{m.Output}</pre>}
         </div>
       </CollapsiblePanel>
     </Collapsible>
@@ -104,7 +105,7 @@ interface TextProps {
 
 export const TextMessage = memo(function TextMessage({ message: m, agent, day: label, lead, focused }: TextProps) {
   const asked = m.Role !== 'assistant'
-  const long = asked && m.Text.length > LONG
+  const long = asked && (m.Text.length > LONG || m.Text.split('\n').length > TALL)
   const [open, setOpen] = useState(focused)
   const mine = m.Role === 'user'
   const mark = mine ? <PersonMark /> : asked ? <AgentMark name="" /> : <AgentMark name={agent} />
@@ -123,14 +124,14 @@ export const TextMessage = memo(function TextMessage({ message: m, agent, day: l
             <header className="mb-1 flex h-6 items-center gap-2 text-sm">
               <span className="sm:hidden">{mark}</span>
               <strong className="font-medium">{who}</strong>
-              <time title={`#${m.N}, ${time(m.TS)}`} className="font-mono text-muted-foreground text-xs">
+              <time title={`#${m.N}, ${time(m.TS)}`} className="text-muted-foreground text-xs tabular-nums">
                 {m.TS > 0 && clock(m.TS)}
               </time>
             </header>
           )}
-          <div className={cn('min-w-0 text-[0.9375rem]', asked && 'rounded-lg border bg-muted px-3.5 py-2.5')}>
+          <div className={cn('min-w-0 text-[0.9375rem]', asked && 'w-fit max-w-full rounded-xl border bg-card px-3.5 py-2.5')}>
             <div className={cn(long && !open && 'max-h-64 overflow-hidden mask-b-from-60%')}>
-              <Markdown text={m.Text} />
+              <Markdown text={m.Text} breaks={asked} />
             </div>
             {long && (
               <Button variant="ghost" size="sm" className="mt-1 -ml-2" aria-expanded={open} onClick={() => setOpen(!open)}>

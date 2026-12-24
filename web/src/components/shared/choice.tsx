@@ -8,7 +8,7 @@ export interface ChoiceItem {
 
 export function Choice({ label, items, value, onChange }: { label: string; items: ChoiceItem[]; value: string; onChange: (value: string) => void }) {
   return (
-    <SegmentedControl render={<fieldset aria-label={label} />} className="min-w-0 max-w-full justify-start overflow-x-auto">
+    <SegmentedControl render={<fieldset aria-label={label} />} className="min-w-0 max-w-full scrollbar-none justify-start overflow-x-auto overflow-y-hidden">
       {items.map((item) => (
         <SegmentedControlItem
           key={item.value}
@@ -18,7 +18,7 @@ export function Choice({ label, items, value, onChange }: { label: string; items
           onClick={() => onChange(item.value)}
         >
           {item.label}
-          {item.count !== undefined && <span className="font-mono text-xs">{item.count}</span>}
+          {item.count !== undefined && <span className="text-xs tabular-nums opacity-70">{item.count}</span>}
         </SegmentedControlItem>
       ))}
     </SegmentedControl>

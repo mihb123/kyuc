@@ -70,7 +70,7 @@ function Body({ close }: { close: () => void }) {
               <CommandCollection>
                 {(entry: Entry) => (
                   <CommandItem key={entry.value} value={entry} onClick={() => open(entry)} className="gap-2.5 [&_svg]:size-4 [&_svg]:shrink-0">
-                    {entry.icon}
+                    <span className="flex size-5 shrink-0 items-center justify-center">{entry.icon}</span>
                     <span className="min-w-0 flex-1 truncate">{entry.label}</span>
                     {entry.hint && <span className="shrink-0 text-muted-foreground text-xs max-sm:hidden">{entry.hint}</span>}
                   </CommandItem>
@@ -80,7 +80,7 @@ function Body({ close }: { close: () => void }) {
           )}
         </CommandList>
       </CommandPanel>
-      <CommandFooter className="relative max-sm:hidden">
+      <CommandFooter className="relative justify-start gap-4 max-sm:hidden">
         <span className="flex items-center gap-1.5">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd> chọn
@@ -113,14 +113,14 @@ export function Palette() {
         type="button"
         aria-label="Tìm phiên, dự án, lịch sử"
         onClick={() => setOpen(true)}
-        className="flex size-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border bg-card text-muted-foreground text-sm outline-none hover:border-input hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-72 sm:justify-start sm:px-2.5"
+        className="flex size-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border bg-card text-muted-foreground text-[0.8125rem] outline-none hover:border-input hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:h-7.5 sm:w-64 sm:justify-start sm:px-2.5"
       >
         <SearchIcon className="size-4 shrink-0" />
         <span className="max-sm:hidden">Tìm phiên, dự án, lịch sử</span>
-        <Kbd className="ml-auto font-mono max-sm:hidden">Ctrl K</Kbd>
+        <Kbd className="ml-auto max-sm:hidden">Ctrl K</Kbd>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandDialogPopup aria-label="Tìm hoặc đi tới">
+        <CommandDialogPopup aria-label="Tìm hoặc đi tới" className="max-sm:overflow-hidden">
           <Body close={() => setOpen(false)} />
         </CommandDialogPopup>
       </CommandDialog>

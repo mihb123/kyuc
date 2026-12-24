@@ -42,7 +42,7 @@ export function ActivityChart({ rows, days }: { rows: Activity[]; days: number }
     <Panel
       title={`Tin mỗi ngày, ${shown} ngày qua`}
       action={
-        <div className="flex flex-wrap gap-x-4 text-muted-foreground text-sm">
+        <div className="flex flex-wrap gap-x-4 text-[0.8125rem] text-muted-foreground">
           {AGENTS.map((name) => (
             <Agent key={name} name={name} />
           ))}
@@ -50,7 +50,7 @@ export function ActivityChart({ rows, days }: { rows: Activity[]; days: number }
       }
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-        <div aria-hidden className="flex h-44 flex-col justify-between text-right font-mono text-muted-foreground text-xs *:-translate-y-1/2 *:last:translate-y-1/2">
+        <div aria-hidden className="flex h-44 flex-col justify-between text-right text-muted-foreground text-xs tabular-nums *:-translate-y-1/2 *:last:translate-y-1/2">
           <span>{count(top)}</span>
           <span>{count(top / 2)}</span>
           <span>0</span>
@@ -88,7 +88,7 @@ export function ActivityChart({ rows, days }: { rows: Activity[]; days: number }
             ))}
           </div>
         </div>
-        <div aria-hidden className="col-start-2 flex font-mono text-muted-foreground text-xs">
+        <div aria-hidden className="col-start-2 flex text-muted-foreground text-xs tabular-nums">
           {list
             .filter((_, i) => i % step === 0)
             .map((column) => (

@@ -4,7 +4,10 @@ export const fold = (text: string): string =>
     .toLowerCase()
     .replace(/./gu, (ch) => (ch === 'đ' ? 'd' : (ch.normalize('NFD')[0] ?? ch)))
 
-export const plain = (text: string): string => text.replace(/\*\*|__|`|^#+ /g, '')
+export function plain(text: string): string {
+  const flat = text.includes('|--') ? text.replace(/\s*\|[\s|:-]*/g, ' · ').replace(/^ · | · $/g, '') : text
+  return flat.replace(/\*\*|__|`|^#+ /g, '')
+}
 
 export function terms(query: string): string[] {
   const quoted = [...query.matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? '')

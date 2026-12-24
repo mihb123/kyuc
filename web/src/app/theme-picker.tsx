@@ -25,16 +25,18 @@ export function ThemePicker({ compact }: { compact: boolean }) {
     )
   }
   return (
-    <SegmentedControl render={<fieldset aria-label="Giao diện" />} size="sm" className="w-full min-w-0 bg-sidebar-accent">
-      {THEMES.map((name) => {
-        const { label, icon: Icon } = LOOK[name]
-        return (
-          <SegmentedControlItem key={name} className="flex-1 text-muted-foreground hover:text-foreground" aria-pressed={theme === name} data-pressed={theme === name ? '' : undefined} onClick={() => setTheme(name)}>
-            <Icon />
-            {label}
-          </SegmentedControlItem>
-        )
-      })}
-    </SegmentedControl>
+    <div className="flex items-center justify-between gap-2 pl-2">
+      <span className="text-[0.8125rem]">Giao diện</span>
+      <SegmentedControl render={<fieldset aria-label="Giao diện" />} size="sm" className="bg-sidebar-accent">
+        {THEMES.map((name) => {
+          const { label, icon: Icon } = LOOK[name]
+          return (
+            <SegmentedControlItem key={name} className="w-8 px-0 text-muted-foreground hover:text-foreground pointer-coarse:h-9 pointer-coarse:w-11" title={label} aria-label={label} aria-pressed={theme === name} data-pressed={theme === name ? '' : undefined} onClick={() => setTheme(name)}>
+              <Icon />
+            </SegmentedControlItem>
+          )
+        })}
+      </SegmentedControl>
+    </div>
   )
 }

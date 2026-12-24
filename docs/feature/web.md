@@ -25,7 +25,7 @@ Nhìn toàn bộ lịch sử bằng mắt: ngày nào làm gì, giữa 2 commit 
 - `internal/web/api.go` — các đường dẫn `/api/*`
 - `internal/app/title.go` — tên hiển thị cho phiên không có tiêu đề
 - `internal/web/schema.go` — sinh `web/src/lib/api-types.ts` từ kiểu Go
-- `web/src/index.css`, `web/src/fonts.css` — màu, font
+- `web/src/index.css` — màu, font, thanh cuộn
 - `web/src/app/` — khung trang, chọn dự án, điều hướng, `Ctrl K` (`palette.tsx`); `web/src/features/<trang>/` — từng trang
 - `web/src/components/ui/` — component [coss ui](https://coss.com/ui) (shadcn trên Base UI); `components/shared/` — phần dùng chung của kyuc
 - `internal/app/repo.go`, `internal/store/activity.go` — danh sách commit, diff, số liệu theo ngày
@@ -47,7 +47,7 @@ Nhìn toàn bộ lịch sử bằng mắt: ngày nào làm gì, giữa 2 commit 
 - Chỉ nhận GET. Thiếu khoá trả 401; tên miền lạ trả 403 để chặn DNS rebinding.
 - Chữ từ lịch sử chat hiện qua React và `react-markdown`, không dùng `dangerouslySetInnerHTML`; ảnh trong chat chỉ hiện tên, không tải.
 - Phiên không có tiêu đề (mọi phiên Codex, agy) hiện bằng câu yêu cầu đầu tiên; lọc theo tên cũng tìm trong câu này. Dữ liệu đã lưu không đổi.
-- Màu chỉ lấy từ token trong `index.css`. Font phải có bộ ký tự tiếng Việt.
-- CSP cấm script và thẻ style viết thẳng trong trang.
+- Giao diện theo style [Linear](https://www.shadcn.io/design/linear); bản sáng tự suy ra vì style gốc chỉ có bản tối. Màu chỉ lấy từ token trong `index.css`. Font phải có bộ ký tự tiếng Việt.
+- CSP cấm script và thẻ style viết thẳng trong trang. CSS mà Base UI tự chèn (như `.base-ui-disable-scrollbar`) phải có sẵn trong `index.css`, nếu không sẽ hiện thanh cuộn thô.
 - `go build` khi chưa `make web` vẫn chạy, nhưng `kyuc web` sẽ báo thiếu giao diện.
 - Chỉ xem được commit của repo nằm trên máy đang chạy lệnh.

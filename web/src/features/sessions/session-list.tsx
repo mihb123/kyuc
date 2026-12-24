@@ -11,22 +11,22 @@ const SessionRow = memo(function SessionRow({ session: s, grouped }: { session: 
   const links = useLinks()
   const showProject = !links.project
   return (
-    <li className="relative flex min-w-0 items-start gap-3 px-4 py-2.5 has-[a:hover]:bg-accent">
-      <AgentMark name={s.Agent} className="mt-px" />
+    <li className="relative flex min-w-0 items-start gap-3 rounded-lg px-2.5 py-2 has-[a:hover]:bg-accent">
+      <AgentMark name={s.Agent} />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-4">
         <Link
           to={links.session(s.UID)}
           title={s.Title || s.UID}
-          className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-[0.9375rem] outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset sm:line-clamp-1"
+          className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-sm leading-6 outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset sm:line-clamp-1"
         >
           {s.Title || s.UID}
         </Link>
-        <span className="flex shrink-0 gap-3 text-muted-foreground text-sm tabular-nums">
+        <span className="flex shrink-0 gap-3 text-[0.8125rem] text-muted-foreground tabular-nums">
           {showProject && <span className="max-w-40 truncate">{s.Project}</span>}
           <span className="sm:w-16 sm:text-right">{count(s.Messages)} tin</span>
         </span>
       </div>
-      <time dateTime={new Date(s.UpdatedAt).toISOString()} className={cn('shrink-0 pt-1 text-right font-mono text-muted-foreground text-xs', !grouped && 'sm:w-24')}>
+      <time dateTime={new Date(s.UpdatedAt).toISOString()} className={cn('min-w-10 shrink-0 text-right text-muted-foreground text-xs leading-6 tabular-nums', !grouped && 'sm:w-24')}>
         {grouped ? clock(s.UpdatedAt) : when(s.UpdatedAt)}
       </time>
     </li>
@@ -35,7 +35,7 @@ const SessionRow = memo(function SessionRow({ session: s, grouped }: { session: 
 
 export function SessionList({ sessions }: { sessions: Session[] }) {
   return (
-    <ul className="flex flex-col divide-y">
+    <ul className="flex flex-col">
       {sessions.map((s) => (
         <SessionRow key={s.UID} session={s} grouped={false} />
       ))}
@@ -45,11 +45,11 @@ export function SessionList({ sessions }: { sessions: Session[] }) {
 
 export function SessionDays({ sessions }: { sessions: Session[] }) {
   return (
-    <div className="overflow-hidden rounded-lg border bg-card [&>section+section]:border-t">
+    <div className="flex flex-col gap-4">
       {groupByDay(sessions, (s) => s.UpdatedAt).map((group) => (
-        <section key={group.key}>
+        <section key={group.key} className="flex flex-col gap-1">
           <DayRule label={group.label} count={count(group.items.length)} />
-          <ul className="flex flex-col divide-y">
+          <ul className="flex flex-col">
             {group.items.map((s) => (
               <SessionRow key={s.UID} session={s} grouped />
             ))}

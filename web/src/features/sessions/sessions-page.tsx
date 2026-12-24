@@ -36,7 +36,7 @@ export function SessionsPage() {
   }
   return (
     <>
-      <PageHeader title="Phiên chat" description={query.data ? `${count(query.data.total)} phiên, ${name || 'mọi dự án'}` : name || 'Mọi dự án'} />
+      <PageHeader title="Phiên chat" description={[query.data && `${count(query.data.total)} phiên`, project ? name : 'mọi dự án'].filter(Boolean).join(', ')} />
       <div className="flex flex-wrap items-center gap-3">
         <Choice label="Lọc theo agent" items={agents} value={agent} onChange={(next) => set({ agent: next, page: undefined })} />
         <InputGroup className="w-full sm:ml-auto sm:w-72">

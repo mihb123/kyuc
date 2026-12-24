@@ -21,7 +21,7 @@ function Navigation({ close }: { close: () => void }) {
   const links = useLinks()
   const path = usePath()
   return (
-    <SidebarMenu>
+    <SidebarMenu className="gap-0.5">
       {PAGES.map((item) => {
         const active = path === item.path || path === item.also
         return (
@@ -29,7 +29,7 @@ function Navigation({ close }: { close: () => void }) {
             <SidebarMenuButton
               isActive={active}
               tooltip={item.label}
-              className="pointer-coarse:h-10 data-[active=true]:[&>svg]:text-primary"
+              className="h-7.5 text-[0.8125rem] font-medium pointer-coarse:h-10 pointer-coarse:text-sm data-[active=true]:[&>svg]:text-link"
               render={<Link to={links.to(item.path)} aria-current={active ? 'page' : undefined} onClick={close} />}
             >
               <item.icon />
@@ -50,12 +50,12 @@ function Recent({ close }: { close: () => void }) {
   if (!data?.items.length) return null
   return (
     <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-      <SidebarGroupLabel>Phiên gần đây</SidebarGroupLabel>
-      <SidebarMenu className="gap-0.5">
+      <SidebarGroupLabel className="h-7 text-muted-foreground">Phiên gần đây</SidebarGroupLabel>
+      <SidebarMenu className="gap-px">
         {data.items.map((s) => (
           <SidebarMenuItem key={s.UID}>
-            <SidebarMenuButton size="sm" isActive={open === s.UID} className="text-[0.8125rem] pointer-coarse:h-10" render={<Link to={links.session(s.UID)} title={s.Title || s.UID} onClick={close} />}>
-              <span aria-hidden title={agentName(s.Agent)} className={cn('size-1.5 shrink-0 rounded-full', agentFill(s.Agent))} />
+            <SidebarMenuButton size="sm" isActive={open === s.UID} className="gap-2.5 text-[0.8125rem] pointer-coarse:h-10 data-[active=true]:font-normal" render={<Link to={links.session(s.UID)} title={s.Title || s.UID} onClick={close} />}>
+              <span aria-hidden title={agentName(s.Agent)} className={cn('mx-1 size-1.5 shrink-0 rounded-full', agentFill(s.Agent))} />
               <span>{s.Title || s.UID}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -72,10 +72,10 @@ function Side() {
   const close = () => setOpenMobile(false)
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="gap-3 pb-1">
-        <Link to={links.to('/')} onClick={close} className="flex h-9 items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <img src="/icon.svg" alt="" className="size-6 shrink-0" />
-          <span className="font-heading font-medium text-lg text-sidebar-accent-foreground leading-none group-data-[collapsible=icon]:hidden">kyuc</span>
+      <SidebarHeader className="gap-2 pb-1">
+        <Link to={links.to('/')} onClick={close} className="flex h-9 items-center gap-2 rounded-lg px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <img src="/icon.svg" alt="" className="size-5 shrink-0" />
+          <span className="font-semibold text-[0.9375rem] text-sidebar-accent-foreground leading-none tracking-tight group-data-[collapsible=icon]:hidden">kyuc</span>
         </Link>
         {!compact && <ProjectPicker onPick={close} />}
       </SidebarHeader>
@@ -85,7 +85,7 @@ function Side() {
         </SidebarGroup>
         <Recent close={close} />
       </SidebarContent>
-      <SidebarFooter className="border-t">
+      <SidebarFooter>
         <ThemePicker compact={compact} />
       </SidebarFooter>
     </Sidebar>
@@ -98,9 +98,9 @@ function Crumbs() {
   const name = useProjectName()
   const page = PAGES.find((p) => p.path === path || p.also === path)
   return (
-    <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1.5 text-sm">
+    <nav aria-label="Vị trí" className="flex min-w-0 items-center gap-1 text-[0.8125rem] max-sm:text-sm">
       <Link to={links.to('/')} className="truncate py-2 text-muted-foreground hover:text-foreground">
-        {name || 'Mọi dự án'}
+        {name || (links.project ? '…' : 'Mọi dự án')}
       </Link>
       {page && page.path !== '/' && (
         <>
@@ -136,14 +136,14 @@ export function Shell() {
     <SidebarProvider open={open} onOpenChange={change}>
       <Side />
       <SidebarInset className="min-w-0">
-        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background px-3 sm:h-12 sm:px-4">
+        <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur-md sm:h-12 sm:px-4">
           <SidebarTrigger aria-label="Đóng mở thanh bên" className="shrink-0 pointer-coarse:size-10" />
           <Crumbs />
           <div className="ml-auto">
             <Palette />
           </div>
         </header>
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 pt-6 pb-[calc(3rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-8">
+        <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-6 px-4 pt-6 pb-[calc(3rem+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-8">
           <Outlet />
         </div>
       </SidebarInset>

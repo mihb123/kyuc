@@ -36,10 +36,10 @@ export function DecisionItem({ decision: d, inFeed = false }: { decision: Decisi
           )}
         </dl>
       )}
-      <p className="flex flex-wrap gap-x-3 pl-6 text-muted-foreground text-sm">
+      <p className="flex flex-wrap items-center gap-x-3 pl-6 text-[0.8125rem] text-muted-foreground">
         {!inFeed && (
           <>
-            <span className="font-mono text-xs leading-5">{clock(d.CreatedAt)}</span>
+            <span className="leading-5 tabular-nums">{clock(d.CreatedAt)}</span>
             <span>{d.Project}</span>
           </>
         )}
@@ -52,13 +52,13 @@ export function DecisionItem({ decision: d, inFeed = false }: { decision: Decisi
 export function DecisionBrief({ decision: d }: { decision: Decision }) {
   const links = useLinks()
   return (
-    <li className="relative flex min-w-0 flex-col gap-0.5 px-4 py-3 has-[a:hover]:bg-accent">
+    <li className="relative flex min-w-0 flex-col gap-0.5 rounded-lg px-2.5 py-2 has-[a:hover]:bg-accent">
       <div className="flex items-baseline justify-between gap-3 text-muted-foreground text-xs">
         <span className="truncate">{d.Title}</span>
-        <span className="shrink-0 font-mono">{when(d.CreatedAt)}</span>
+        <span className="shrink-0 tabular-nums">{when(d.CreatedAt)}</span>
       </div>
       {d.Session ? (
-        <Link to={links.session(origin(d))} className="line-clamp-2 text-sm outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset">
+        <Link to={links.session(origin(d))} className="line-clamp-2 text-sm outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset">
           {d.Choice}
         </Link>
       ) : (

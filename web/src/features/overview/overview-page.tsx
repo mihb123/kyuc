@@ -3,6 +3,7 @@ import { DecisionBrief } from '@/components/shared/decision-item'
 import { PageHeader, Panel, Stat, Stats } from '@/components/shared/page'
 import { TextLink } from '@/components/shared/ref-link'
 import { Loaded, Nothing } from '@/components/shared/state'
+import { Skeleton } from '@/components/ui/skeleton'
 import { ActivityChart } from '@/features/overview/activity-chart'
 import { SessionList } from '@/features/sessions/session-list'
 import { useApi } from '@/hooks/use-api'
@@ -13,16 +14,25 @@ import { url, useLinks } from '@/lib/links'
 
 function ProjectRow({ project: p }: { project: ProjectItem }) {
   return (
-    <li className="relative flex min-w-0 items-baseline gap-3 px-4 py-2.5 has-[a:hover]:bg-accent">
+    <li className="relative flex min-w-0 items-baseline gap-3 rounded-lg px-2.5 py-2 has-[a:hover]:bg-accent">
       <Link
         to={url('/', { p: p.uid })}
-        className="min-w-0 flex-1 truncate text-[0.9375rem] outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+        className="min-w-0 flex-1 truncate text-sm outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
       >
         {p.name}
       </Link>
-      <span className="shrink-0 text-muted-foreground text-sm tabular-nums">{count(p.sessions)} phiên</span>
-      <span className="w-22 shrink-0 text-right font-mono text-muted-foreground text-xs">{when(p.last_at)}</span>
+      <span className="shrink-0 text-[0.8125rem] text-muted-foreground tabular-nums">{count(p.sessions)} phiên</span>
+      <span className="w-22 shrink-0 text-right text-muted-foreground text-xs tabular-nums">{when(p.last_at)}</span>
     </li>
+  )
+}
+
+function Waiting() {
+  return (
+    <output aria-label="Đang tải" className="flex flex-col gap-6">
+      <Skeleton className="h-57 w-full rounded-xl sm:h-19" />
+      <Skeleton className="h-69 w-full rounded-xl" />
+    </output>
   )
 }
 
@@ -37,8 +47,8 @@ export function OverviewPage() {
   const since = overview.data?.summary.since ?? 0
   return (
     <>
-      <PageHeader title={name || 'Mọi dự án'} description={since > 0 ? `Lịch sử từ ${day(since)} đến nay` : 'Lịch sử chat của Claude, Codex và agy'} />
-      <Loaded query={overview}>
+      <PageHeader title={name || (project ? '…' : 'Mọi dự án')} description={since > 0 ? `Lịch sử từ ${day(since)} đến nay` : 'Lịch sử chat của Claude, Codex và agy'} />
+      <Loaded query={overview} loading={<Waiting />}>
         {({ summary, activity, days }) => (
           <>
             <Stats>
@@ -62,7 +72,7 @@ export function OverviewPage() {
             <Panel title="Dự án vừa làm" flush>
               <Loaded query={projects}>
                 {(items) => (
-                  <ul className="flex flex-col divide-y">
+                  <ul className="flex flex-col">
                     {items
                       .toSorted((a, b) => b.last_at - a.last_at)
                       .slice(0, 5)
@@ -78,7 +88,7 @@ export function OverviewPage() {
             <Loaded query={decisions}>
               {(items) =>
                 items.length > 0 ? (
-                  <ul className="flex flex-col divide-y">
+                  <ul className="flex flex-col">
                     {items.slice(0, project ? 6 : 4).map((d) => (
                       <DecisionBrief key={d.UID} decision={d} />
                     ))}

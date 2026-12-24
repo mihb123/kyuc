@@ -35,20 +35,20 @@ function Hit({ result: r, query }: { result: Result; query: string }) {
   const links = useLinks()
   const title = r.role === 'decision' ? 'Quyết định đã chốt' : r.title || r.ref
   return (
-    <li className="relative flex min-w-0 gap-3 px-4 py-3 has-[a:hover]:bg-accent">
+    <li className="relative flex min-w-0 gap-3 rounded-lg px-2.5 py-3 has-[a:hover]:bg-accent">
       <AgentMark name={r.agent ?? ''} className="mt-px" />
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex min-w-0 items-baseline justify-between gap-3">
           {r.ref ? (
-            <Link to={links.session(r.ref)} className="line-clamp-1 min-w-0 font-medium text-sm wrap-anywhere outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset">
+            <Link to={links.session(r.ref)} className="line-clamp-1 min-w-0 font-medium text-sm wrap-anywhere outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset">
               {title}
             </Link>
           ) : (
             <span className="font-medium text-sm">{title}</span>
           )}
-          <span className="shrink-0 font-mono text-muted-foreground text-xs">{when(r.at)}</span>
+          <span className="shrink-0 text-muted-foreground text-xs tabular-nums">{when(r.at)}</span>
         </div>
-        <p className="text-[0.9375rem] leading-relaxed wrap-anywhere">
+        <p className="text-body text-sm leading-relaxed wrap-anywhere">
           <Marked text={r.snippet} query={query} />
         </p>
         <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
@@ -72,8 +72,8 @@ function Results({ results, note, query }: { results: Result[]; note: string; qu
   return (
     <div className="flex flex-col gap-3">
       {roles.length > 1 && <Choice label="Lọc theo người nói" items={items} value={current} onChange={setRole} />}
-      {note && <p className="text-muted-foreground text-sm">{note}</p>}
-      <ul className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
+      {note && <p className="text-muted-foreground text-sm first-letter:uppercase">{note}</p>}
+      <ul className="flex flex-col">
         {shown.map((r) => (
           <Hit key={`${r.ref}${r.decision ?? ''}`} result={r} query={query} />
         ))}
@@ -115,7 +115,7 @@ export function SearchPage() {
   const query = useApi('search', { q, project, limit: LIMIT }, { enabled: q !== '' })
   return (
     <>
-      <PageHeader title="Tìm kiếm" description={`Trong ${name || 'mọi dự án'}`} />
+      <PageHeader title="Tìm kiếm" description={project && !name ? '…' : `Trong ${name || 'mọi dự án'}`} />
       <SearchForm key={q} initial={q} />
       {q ? (
         <Loaded query={query}>
