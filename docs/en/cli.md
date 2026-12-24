@@ -8,7 +8,8 @@ Save and search the chats and decisions of every agent on this machine
 Usage: kyuc <COMMAND> [FLAGS]
 
 Search and read:
-  search      Search chats and decisions
+  search      Search chats, commits and decisions
+  find        Fast keyword search with Meilisearch
   ask         Answer a question from the history, with refs to the source chat
   show        Open the chat around a ref, or a whole session
   sessions    List sessions, newest first
@@ -44,7 +45,7 @@ Set up and run:
   uninstall   Remove the connections and the background service, keep the data
   update      Check for or install a new version from GitHub
   lang        Show or change the language of kyuc
-  model       Download the embedding model
+  model       Download the embedding model and Meilisearch
   serve       Run the background service in this window
   mcp         Run the MCP server over stdio for agents
 
@@ -61,7 +62,7 @@ Exit codes: 0 success, 1 runtime error, 2 wrong usage.
 ### kyuc search
 
 ```text
-Search chats and decisions
+Search chats, commits and decisions
 
 Usage: kyuc search [FLAGS] <QUERY>...
 
@@ -77,18 +78,18 @@ Flags:
   -n, --limit <N>          At most n results, up to 100 [default: 10]
       --local              Only read the data on this machine, skip the central server
   -p, --project <PROJECT>  In this project (name or path); defaults to the project of the current folder
-      --role <WHO>         Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, tool; defaults to everything except tool
+      --role <WHO>         Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, commit, tool; defaults to everything except tool
       --session <SESSION>  Only in this session
       --to <TIME>          Up to the end of this time
   -h, --help               Print this help
 
-Searches the project of the current folder by default. Passages that match more words come first. A query with Vietnamese diacritics is also ranked by meaning; for any other query, passages that are only close in meaning come after the keyword matches. Case does not matter.
+Searches the project of the current folder by default. Passages that match more words come first; decisions, your own words and commit messages rank above what agents said. A query with Vietnamese diacritics is also ranked by meaning; for any other query, passages that are only close in meaning come after the keyword matches. Case does not matter.
 
   "exact phrase"        must contain this phrase, in this order
   -"phrase"             skip passages with this phrase
   project:NAME          in this project
   agent:claude          claude, codex or agy
-  role:user             user (you), agent (everything agents said), assistant, decision, tool; separate several with commas
+  role:user             user (you), agent (everything agents said), assistant, decision, commit, tool; separate several with commas
   title:WORD            the session or decision title has this word
   file:PATH             sessions that edited this file
   wrote:FILE#L10-L20    sessions that wrote these current lines of the file
@@ -104,6 +105,41 @@ Examples:
   kyuc search "why did we drop squash merge"
   kyuc search --all '"tailscale" after:3mo'
   kyuc search 'wrote:scripts/ship.sh#L20-L40'
+```
+
+### kyuc find
+
+```text
+Fast keyword search with Meilisearch
+
+Usage: kyuc find [FLAGS] <KEYWORDS>...
+
+Arguments:
+  <KEYWORDS>...  Words to find, "phrases", and every filter of kyuc search
+
+Flags:
+      --agent <AGENT>      Only this agent: claude, codex or agy
+      --all                In every project
+      --file <FILE>        Only sessions that edited this file
+      --from <TIME>        From this time: 2026-11-01, 7d, yesterday
+      --json               Print the result as JSON
+  -n, --limit <N>          At most n results, up to 100 [default: 10]
+      --local              Only read the data on this machine, skip the central server
+  -p, --project <PROJECT>  In this project (name or path); defaults to the project of the current folder
+      --role <WHO>         Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, commit, tool; defaults to everything except tool
+      --session <SESSION>  Only in this session
+      --to <TIME>          Up to the end of this time
+  -h, --help               Print this help
+
+Use it when you know the words: names, codes, file names, error messages. Tolerates typos, missing diacritics and an unfinished last word. It does not search by meaning; for a question use kyuc search.
+
+Searches the project of the current folder by default. Passages that match more words come first; between equal matches, decisions, then your own words and commit messages, then what agents said. New messages show up after about 15 seconds. When Meilisearch is not installed, is off, or the service is not running, it searches with SQLite and says so.
+
+Examples:
+  kyuc find tailscale serve
+  kyuc find "deploi oracel"
+  kyuc find --all '"not found" role:user after:1mo'
+  kyuc find role:commit invoice
 ```
 
 ### kyuc ask
@@ -124,7 +160,7 @@ Flags:
   -n, --limit <N>          Answer from at most n chat excerpts [default: 12]
       --local              Only read the data on this machine, skip the central server
   -p, --project <PROJECT>  In this project (name or path); defaults to the project of the current folder
-      --role <WHO>         Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, tool; defaults to everything except tool
+      --role <WHO>         Only what who said, comma separated: user (you), agent (everything agents said), assistant (only agent replies), decision, commit, tool; defaults to everything except tool
       --session <SESSION>  Only in this session
       --to <TIME>          Up to the end of this time
   -h, --help               Print this help
@@ -568,7 +604,7 @@ Usage: kyuc install [FLAGS]
 
 Flags:
       --agents <AGENTS>  Only these agents, comma separated; defaults to every agent on this machine
-      --no-model         Do not download the embedding model
+      --no-model         Do not download the embedding model and Meilisearch
       --no-service       Do not install the systemd service
   -h, --help             Print this help
 
@@ -704,7 +740,7 @@ Examples:
 ### kyuc model
 
 ```text
-Download the embedding model
+Download the embedding model and Meilisearch
 
 Usage: kyuc model [FLAGS] pull
 

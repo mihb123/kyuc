@@ -9,6 +9,7 @@
 | `00003_accents.sql` | `accent_words`, `accent_pairs` |
 | `00004_shell_edits.sql` | Clears `files` so the logs are read once more, picking up shell commands that write files |
 | `00005_tokens.sql` | `tokens` |
+| `00006_find_queue.sql` | `find_queue` and its triggers; removes from search the tool refusals that were stored as user messages |
 
 Schema changes: add a new `0000N_*.sql` file; `PRAGMA user_version` holds the last one applied.
 
@@ -23,6 +24,7 @@ Schema changes: add a new `0000N_*.sql` file; `PRAGMA user_version` holds the la
 | `decisions` | Decisions; a non-empty `replaced_by` means it was replaced |
 | `chunks`, `chunks_fts` | Chunks of ≤ 1,200 bytes for search; `raw` keeps diacritics, `folded` drops them; `vec` is a 384-dimension int8 vector, empty until created |
 | `files` | How far each log file has been read |
+| `find_queue` | Chunks waiting to go to Meilisearch |
 | `deleted_sessions` | Deleted sessions and decisions, never loaded again |
 | `tokens` | Tokens of the [central server](feature/server.md), sha256 only; `kind` is `device` or `browser`; `parent` is the token that opened a browser session |
 | `accent_words`, `accent_pairs` | How often each word and word pair occurs, used to restore diacritics; cleared and relearned when a session is deleted |

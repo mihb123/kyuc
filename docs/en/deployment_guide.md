@@ -34,6 +34,7 @@ If the new version added a migration, the old one cannot open the database: back
 | `ignore` | `[]` | Folders not to save, besides `/tmp` |
 | `redact_extra` | `[]` | Extra redaction regexes; run `kyuc redact` after changing them |
 | `embedding` | `true` | When off, search uses keywords only |
+| `meilisearch` | `true` | When off, Meilisearch is not downloaded or run; `kyuc find` uses SQLite |
 | `threads` | `2` | CPU threads for embedding |
 | `central` | empty | Address of the [central server](feature/server.md); written by `kyuc login` |
 | `auto_push` | `true` | Push new data to the central server automatically |

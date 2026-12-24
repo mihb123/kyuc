@@ -23,6 +23,8 @@ func roleName(role string) string {
 		return "agent"
 	case "decision":
 		return i18n.T("QUYẾT ĐỊNH", "DECISION")
+	case "commit":
+		return "commit"
 	}
 	return role
 }
@@ -49,7 +51,10 @@ func SearchText(rs []search.Result, note string) string {
 	}
 	for i, r := range rs {
 		who := roleName(r.Role)
-		if r.Agent != "" {
+		if r.Commit != "" {
+			who += " " + r.Commit
+		}
+		if r.Agent != "" && r.Agent != "git" {
 			who += " · " + r.Agent
 		}
 		fmt.Fprintf(&b, "%d. [%s] %s · %s", i+1, Time(r.At), r.Project, who)
@@ -128,7 +133,11 @@ func PageText(v View, p Page) (string, int) {
 
 func messageText(m store.Message, p Page) string {
 	if m.Role != "tool" {
-		return fmt.Sprintf("#%d [%s] %s\n%s\n", m.N, Time(m.TS), roleName(m.Role), clip(m.Text, p.Width))
+		who := roleName(m.Role)
+		if m.Role == "commit" {
+			who += " " + m.Output
+		}
+		return fmt.Sprintf("#%d [%s] %s\n%s\n", m.N, Time(m.TS), who, clip(m.Text, p.Width))
 	}
 	mark := ""
 	if m.Failed {

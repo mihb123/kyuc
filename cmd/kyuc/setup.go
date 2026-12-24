@@ -14,6 +14,7 @@ import (
 	"github.com/mihb123/kyuc/internal/embed"
 	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/mcpsrv"
+	"github.com/mihb123/kyuc/internal/meili"
 	"github.com/mihb123/kyuc/internal/server"
 	"github.com/mihb123/kyuc/internal/setup"
 	"github.com/mihb123/kyuc/internal/update"
@@ -30,6 +31,9 @@ type status struct {
 	Vectors   int    `json:"vectors"`
 	Pending   int    `json:"pending"`
 	Model     bool   `json:"model_installed"`
+	Commits   int    `json:"commits"`
+	Find      bool   `json:"meilisearch_installed"`
+	FindLeft  int    `json:"meilisearch_pending"`
 	KeepDays  int    `json:"keep_days"`
 	Database  string `json:"database"`
 	Bytes     int64  `json:"bytes"`
@@ -48,7 +52,7 @@ func cmdStatus(ctx context.Context, args []string) error {
 			return err
 		}
 		st := status{Version: version, Daemon: i18n.T("đang chạy", "running"), Sessions: c.Sessions, Messages: c.Messages, Decisions: c.Decisions, Edits: c.Edits,
-			Vectors: c.Vectors, Pending: c.Pending, Model: embed.Installed(config.DataDir()), KeepDays: a.Cfg.KeepDays, Database: config.DB(), Config: config.File()}
+			Vectors: c.Vectors, Pending: c.Pending, Model: embed.Installed(config.DataDir()), Commits: c.Commits, Find: meili.Installed(config.DataDir()), FindLeft: c.FindPending, KeepDays: a.Cfg.KeepDays, Database: config.DB(), Config: config.File()}
 		for _, s := range []string{"", "-wal"} {
 			if f, err := os.Stat(config.DB() + s); err == nil {
 				st.Bytes += f.Size()
@@ -73,8 +77,17 @@ func cmdStatus(ctx context.Context, args []string) error {
 		} else if !st.Model {
 			vec += i18n.T(" (chưa cài model: kyuc model pull)", " (model not installed: kyuc model pull)")
 		}
-		fmt.Printf(i18n.T("phiên bản  %s\nnền        %s\nserver     %s\nphiên      %d\ntin        %d\nquyết định %d\nlần sửa    %d\nembedding  %s\ngiữ        %s\ndatabase   %s (%.1f MB)\ncấu hình   %s\n", "version    %s\nservice    %s\nserver     %s\nsessions   %d\nmessages   %d\ndecisions  %d\nedits      %d\nembedding  %s\nkeep       %s\ndatabase   %s (%.1f MB)\nconfig     %s\n"),
-			st.Version, st.Daemon, st.Central, st.Sessions, st.Messages, st.Decisions, st.Edits, vec, keep, st.Database, float64(st.Bytes)/1e6, st.Config)
+		quick := "Meilisearch"
+		switch {
+		case !a.Cfg.FindOn():
+			quick = i18n.T("SQLite (Meilisearch đang tắt trong cấu hình)", "SQLite (Meilisearch is off in the config)")
+		case !st.Find:
+			quick = i18n.T("SQLite (chưa cài Meilisearch: kyuc model pull)", "SQLite (Meilisearch not installed: kyuc model pull)")
+		case st.FindLeft > 0:
+			quick += fmt.Sprintf(i18n.T(", còn %d đoạn chờ nạp", ", %d chunks left to index"), st.FindLeft)
+		}
+		fmt.Printf(i18n.T("phiên bản  %s\nnền        %s\nserver     %s\nphiên      %d\ntin        %d\ncommit     %d\nquyết định %d\nlần sửa    %d\nembedding  %s\ntìm nhanh  %s\ngiữ        %s\ndatabase   %s (%.1f MB)\ncấu hình   %s\n", "version    %s\nservice    %s\nserver     %s\nsessions   %d\nmessages   %d\ncommits    %d\ndecisions  %d\nedits      %d\nembedding  %s\nfind       %s\nkeep       %s\ndatabase   %s (%.1f MB)\nconfig     %s\n"),
+			st.Version, st.Daemon, st.Central, st.Sessions, st.Messages, st.Commits, st.Decisions, st.Edits, vec, quick, keep, st.Database, float64(st.Bytes)/1e6, st.Config)
 		return nil
 	})
 }
@@ -150,7 +163,21 @@ func cmdModel(ctx context.Context, args []string) error {
 	if len(pos) != 1 || pos[0] != "pull" {
 		return badUsage(fs.name, "chỉ có: kyuc model pull", "the only form is: kyuc model pull")
 	}
-	return embed.Install(ctx, config.DataDir(), logf)
+	return pullModels(ctx)
+}
+
+func pullModels(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	if cfg.EmbeddingOn() {
+		err = embed.Install(ctx, config.DataDir(), logf)
+	}
+	if cfg.FindOn() {
+		err = errors.Join(err, meili.Install(ctx, config.DataDir(), logf))
+	}
+	return err
 }
 
 func installer() (setup.Installer, error) {
@@ -205,7 +232,7 @@ func cmdInstall(ctx context.Context, args []string) error {
 	fs := flags("install")
 	agents := fs.String("agents", "", i18n.T("Chỉ các `agent` này, cách nhau dấu phẩy; bỏ trống là mọi agent có trên máy", "Only these `agents`, comma separated; defaults to every agent on this machine"))
 	noService := fs.Bool("no-service", false, i18n.T("Không cài tiến trình nền systemd", "Do not install the systemd service"))
-	noModel := fs.Bool("no-model", false, i18n.T("Không tải model embedding", "Do not download the embedding model"))
+	noModel := fs.Bool("no-model", false, i18n.T("Không tải model embedding và Meilisearch", "Do not download the embedding model and Meilisearch"))
 	if err := none(fs, args); err != nil {
 		return err
 	}
@@ -221,8 +248,8 @@ func cmdInstall(ctx context.Context, args []string) error {
 		list = strings.Split(*agents, ",")
 	}
 	if !*noModel {
-		if err := embed.Install(ctx, config.DataDir(), logf); err != nil {
-			fmt.Fprintln(os.Stderr, "embedding:", err)
+		if err := pullModels(ctx); err != nil {
+			fmt.Fprintln(os.Stderr, i18n.T("tải model, Meilisearch:", "downloading the model and Meilisearch:"), err)
 		}
 	}
 	if err := in.Install(ctx, list); err != nil {

@@ -123,6 +123,9 @@ func (claude) Parse(f File, offset int64, state json.RawMessage) (Batch, error) 
 					b.Results = append(b.Results, Result{Key: bl.ToolUseID, Output: out, Failed: bl.IsError, TS: ts})
 					if st.Asks[bl.ToolUseID] {
 						delete(st.Asks, bl.ToolUseID)
+						if bl.IsError {
+							continue
+						}
 						b.Messages = append(b.Messages, Message{Key: bl.ToolUseID + ".answer", Role: RoleUser, Text: out, TS: ts})
 					}
 				}

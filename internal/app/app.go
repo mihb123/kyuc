@@ -109,7 +109,7 @@ func (a *App) Search(ctx context.Context, q string, s Scope, limit int) ([]searc
 	if err != nil {
 		return nil, i18n.Text{}, err
 	}
-	out, err := searchOp.read(ctx, a, searchIn{q, s, limit, files})
+	out, err := searchOp.read(ctx, a, searchIn{q, a.inRepo(s), limit, files})
 	return out.Results, out.Note, err
 }
 
@@ -134,7 +134,45 @@ func (a *App) search(ctx context.Context, in searchIn) (searchOut, error) {
 		in.Limit = 10
 	}
 	out.Results, out.Note, err = search.Run(ctx, a.Store, mean, parsed, f, min(in.Limit, 100))
+	out.Note = a.scoped(ctx, in.Scope, f, len(out.Results), out.Note)
 	return out, err
+}
+
+func (a *App) Find(ctx context.Context, q string, s Scope, limit int) ([]search.Result, i18n.Text, error) {
+	files, err := a.wrote(ctx, q)
+	if err != nil {
+		return nil, i18n.Text{}, err
+	}
+	out, err := findOp.read(ctx, a, searchIn{q, a.inRepo(s), limit, files})
+	return out.Results, out.Note, err
+}
+
+func (a *App) find(ctx context.Context, in searchIn) (searchOut, error) {
+	var out searchOut
+	parsed, f, err := a.query(ctx, in)
+	if err != nil {
+		return out, err
+	}
+	if in.Limit <= 0 {
+		in.Limit = 10
+	}
+	out.Results, out.Note, err = search.Quick(ctx, a.Store, a.Client, parsed, f, min(in.Limit, 100))
+	out.Note = a.scoped(ctx, in.Scope, f, len(out.Results), out.Note)
+	return out, err
+}
+
+func (a *App) scoped(ctx context.Context, s Scope, f store.Filter, found int, note i18n.Text) i18n.Text {
+	switch {
+	case f.ProjectUID != "" && found == 0:
+		p, err := a.Store.Project(ctx, a.place().Host, f.ProjectUID)
+		if err != nil {
+			return note
+		}
+		return note.And(i18n.Textf("đã tìm trong dự án %s, chưa tìm ở dự án khác", "searched project %s only, not the others", p.Name))
+	case f.ProjectUID == "" && !s.All && s.Session == "" && f.SessionUID == "" && f.Sessions == nil:
+		return note.And(i18n.Textf("thư mục hiện tại chưa thuộc dự án nào nên đang tìm mọi dự án", "the current folder is not in a known project, so every project was searched"))
+	}
+	return note
 }
 
 func SplitRef(ref string) (string, int, error) {

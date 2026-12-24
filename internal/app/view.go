@@ -98,8 +98,10 @@ func (a *App) show(ctx context.Context, in showIn) (View, error) {
 	}
 	v.Messages = only(v.Messages, roles)
 	if in.Short {
-		for i := range v.Messages {
-			v.Messages[i].Output = ""
+		for i, m := range v.Messages {
+			if m.Role == "tool" {
+				v.Messages[i].Output = ""
+			}
 		}
 	}
 	if v.Session.ParentUID != "" {

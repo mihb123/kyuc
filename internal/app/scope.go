@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -34,7 +35,7 @@ func (a *App) Filter(ctx context.Context, s Scope) (store.Filter, error) {
 		return f, i18n.Errorf("agent %q phải là %s", "agent %q must be one of: %s", s.Agent, strings.Join(agents, ", "))
 	}
 	var err error
-	if f.Roles, err = ExpandRoles(s.Roles, AllRoles); err != nil {
+	if f.Roles, err = ExpandRoles(s.Roles, FindRoles); err != nil {
 		return f, err
 	}
 	if f.From, err = since(s.From); err != nil {
@@ -82,6 +83,20 @@ func (a *App) project(ctx context.Context, in refIn) (store.Project, error) {
 		ref = strings.TrimSuffix(ref, "/")
 	}
 	return a.Store.Project(ctx, at.Host, ref)
+}
+
+func (a *App) inRepo(s Scope) Scope {
+	dir := s.Project
+	if strings.HasPrefix(dir, "~/") {
+		dir = filepath.Join(a.Home, dir[2:])
+	}
+	if !filepath.IsAbs(dir) {
+		return s
+	}
+	if _, err := os.Stat(dir); err == nil {
+		s.Project, _ = a.Roots.Resolve(dir)
+	}
+	return s
 }
 
 func (a *App) Projects(ctx context.Context) ([]store.Project, error) {

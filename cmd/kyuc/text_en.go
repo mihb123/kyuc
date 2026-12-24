@@ -5,15 +5,15 @@ var refEN = [][2]string{{"<REF>", "claude:75ad04d0#112 is message 112, claude:75
 var english = map[string]help{
 	"search": {
 		args:   "<QUERY>...",
-		short:  "Search chats and decisions",
+		short:  "Search chats, commits and decisions",
 		params: [][2]string{{"<QUERY>...", "Words to find, \"phrases\", and filters such as agent:claude"}},
-		long: `Searches the project of the current folder by default. Passages that match more words come first. A query with Vietnamese diacritics is also ranked by meaning; for any other query, passages that are only close in meaning come after the keyword matches. Case does not matter.
+		long: `Searches the project of the current folder by default. Passages that match more words come first; decisions, your own words and commit messages rank above what agents said. A query with Vietnamese diacritics is also ranked by meaning; for any other query, passages that are only close in meaning come after the keyword matches. Case does not matter.
 
   "exact phrase"        must contain this phrase, in this order
   -"phrase"             skip passages with this phrase
   project:NAME          in this project
   agent:claude          claude, codex or agy
-  role:user             user (you), agent (everything agents said), assistant, decision, tool; separate several with commas
+  role:user             user (you), agent (everything agents said), assistant, decision, commit, tool; separate several with commas
   title:WORD            the session or decision title has this word
   file:PATH             sessions that edited this file
   wrote:FILE#L10-L20    sessions that wrote these current lines of the file
@@ -25,6 +25,15 @@ var english = map[string]help{
 
 Put - before a filter to exclude it, for example -agent:codex (time filters cannot be excluded). Quote values that contain spaces: title:"billing page". With filters only and no words, the newest messages are printed first.`,
 		examples: []string{`kyuc search "why did we drop squash merge"`, `kyuc search --all '"tailscale" after:3mo'`, `kyuc search 'wrote:scripts/ship.sh#L20-L40'`},
+	},
+	"find": {
+		args:   "<KEYWORDS>...",
+		short:  "Fast keyword search with Meilisearch",
+		params: [][2]string{{"<KEYWORDS>...", "Words to find, \"phrases\", and every filter of kyuc search"}},
+		long: `Use it when you know the words: names, codes, file names, error messages. Tolerates typos, missing diacritics and an unfinished last word. It does not search by meaning; for a question use kyuc search.
+
+Searches the project of the current folder by default. Passages that match more words come first; between equal matches, decisions, then your own words and commit messages, then what agents said. New messages show up after about 15 seconds. When Meilisearch is not installed, is off, or the service is not running, it searches with SQLite and says so.`,
+		examples: []string{"kyuc find tailscale serve", `kyuc find "deploi oracel"`, `kyuc find --all '"not found" role:user after:1mo'`, "kyuc find role:commit invoice"},
 	},
 	"ask": {
 		args:     "<QUESTION>...",
@@ -220,7 +229,7 @@ With --role it prints only the commits and what the chosen side said, without th
 	},
 	"model": {
 		args:  "pull",
-		short: "Download the embedding model",
+		short: "Download the embedding model and Meilisearch",
 	},
 	"serve": {short: "Run the background service in this window"},
 	"mcp": {

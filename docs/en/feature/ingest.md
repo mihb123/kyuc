@@ -10,6 +10,7 @@ Save every session, old ones included, without the agent doing anything.
 |---|---|
 | Claude Code | `~/.claude/projects/**/*.jsonl` |
 | Codex | `~/.codex/sessions`, `~/.codex/archived_sessions` |
+| Commits | `git log` of every repo kyuc knows on this machine: all local branches, no merge commits, the newest 5,000 at most |
 | agy | `~/.gemini/{antigravity-cli,antigravity,antigravity-ide}/brain/*/.system_generated/logs/` |
 
 ## Code map
@@ -29,6 +30,8 @@ Save every session, old ones included, without the agent doing anything.
 5. When there are new messages, link child sessions from the last 6 hours.
 
 `search`, `show`, `sessions`, `tree` and `blame` load new messages before answering.
+
+The commits of each repo live in their own session `git:<name>-<code>`, as messages with `role=commit` and the hash in `output`; `git log` only runs when a branch changes. That session is pushed and synced like a chat, but is hidden from `sessions`, `range` and statistics, and `prune` keeps it. A rebased commit is stored once, with its latest hash.
 
 ## Redacting secrets
 

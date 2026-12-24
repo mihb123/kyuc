@@ -34,6 +34,7 @@ Bản mới có thêm migration thì bản cũ không mở được database: sa
 | `ignore` | `[]` | Thư mục không lưu, ngoài `/tmp` |
 | `redact_extra` | `[]` | Regex che thêm; đổi xong chạy `kyuc redact` |
 | `embedding` | `true` | Tắt thì chỉ tìm theo từ khoá |
+| `meilisearch` | `true` | Tắt thì không tải, không chạy Meilisearch; `kyuc find` dùng SQLite |
 | `threads` | `2` | Số luồng CPU cho embedding |
 | `central` | trống | Địa chỉ [server trung tâm](feature/server.md); ghi bởi `kyuc login` |
 | `auto_push` | `true` | Tự đẩy phần mới lên server trung tâm |

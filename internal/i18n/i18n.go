@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -79,6 +80,13 @@ func (t *Text) UnmarshalJSON(b []byte) error {
 	}
 	*t = Text{vi: strings.ReplaceAll(v[0], "%", "%%"), en: strings.ReplaceAll(v[1], "%", "%%")}
 	return nil
+}
+
+func (t Text) And(more Text) Text {
+	if t.vi == "" {
+		return more
+	}
+	return Text{t.vi + "; " + more.vi, t.en + "; " + more.en, slices.Concat(t.args, more.args)}
 }
 
 func (t Text) String() string { return t.In(current) }

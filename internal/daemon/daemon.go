@@ -21,6 +21,7 @@ import (
 	"github.com/mihb123/kyuc/internal/embed"
 	"github.com/mihb123/kyuc/internal/i18n"
 	"github.com/mihb123/kyuc/internal/ingest"
+	"github.com/mihb123/kyuc/internal/meili"
 	"github.com/mihb123/kyuc/internal/store"
 )
 
@@ -36,8 +37,10 @@ type server struct {
 	cfg  config.Config
 	in   *ingest.Ingester
 	em   *embed.Engine
+	find *meili.Engine
 	mu   sync.Mutex
-	wake chan struct{}
+
+	wake, wakeFind chan struct{}
 
 	push    func(context.Context) error
 	pushing sync.Mutex
@@ -62,8 +65,10 @@ func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ing
 	if err := os.MkdirAll(filepath.Join(config.DataDir(), "log"), 0o700); err != nil {
 		return err
 	}
-	s := &server{st: st, cfg: cfg, in: in, em: embed.New(config.DataDir(), cfg.Threads), wake: make(chan struct{}, 1), asked: make(chan chan struct{}), push: push}
+	s := &server{st: st, cfg: cfg, in: in, em: embed.New(config.DataDir(), cfg.Threads), find: meili.New(config.DataDir()),
+		wake: make(chan struct{}, 1), wakeFind: make(chan struct{}, 1), asked: make(chan chan struct{}), push: push}
 	defer s.em.Close()
+	defer s.find.Close()
 	_ = os.Remove(config.Socket())
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "unix", config.Socket())
 	if err != nil {
@@ -80,9 +85,11 @@ func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ing
 	if cfg.EmbeddingOn() {
 		wg.Go(func() { s.embedLoop(ctx) })
 	}
+	wg.Go(func() { s.findLoop(ctx) })
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /sync", s.handleSync)
 	mux.HandleFunc("POST /embed", s.handleEmbed)
+	mux.HandleFunc("POST /find", s.handleFind)
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, BaseContext: func(net.Listener) context.Context { return ctx }}
 	stop := context.AfterFunc(ctx, func() { _ = srv.Close() })
 	defer stop()
@@ -102,9 +109,11 @@ func (s *server) sync(ctx context.Context) (ingest.Stats, error) {
 	}
 	if st.Messages > 0 {
 		slog.Info(i18n.T("nạp", "loaded"), "files", st.Files, "messages", st.Messages, "children", st.Linked)
-		select {
-		case s.wake <- struct{}{}:
-		default:
+		for _, c := range []chan struct{}{s.wake, s.wakeFind} {
+			select {
+			case c <- struct{}{}:
+			default:
+			}
 		}
 	}
 	return st, err

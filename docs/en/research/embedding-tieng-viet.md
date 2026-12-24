@@ -2,6 +2,23 @@
 
 Measured on real chat history, on an i5-9500T using only the CPU. Each question is worded differently from the original text and has one target chunk. The sample is small: one question is worth about 0.03 within each group. Higher MRR is better, 1 means always first.
 
+## Round 3: the user's words first, commits added (2026-12-25)
+
+68 questions written before looking at any result, searched inside each project, over about 23,000 chunks with vectors including 11,000 commits. Targets: 26 user messages, 14 agent messages, 8 decisions, 20 commits.
+
+| MRR (R@5) | User's words | Decisions | Commits | Agent's words | All |
+|---|---|---|---|---|---|
+| Before | 0.614 (0.85) | 0.893 (0.88) | 0 (0) | 0.712 (0.71) | 0.486 (0.57) |
+| **`kyuc search`** | **0.781 (0.88)** | 0.875 (1.00) | **0.817 (0.95)** | 0.350 (0.64) | **0.714 (0.87)** |
+| `kyuc find` | 0.445 (0.50) | 0.656 (0.75) | 0.654 (0.85) | 0.330 (0.57) | 0.508 (0.65) |
+
+On 81 queries agents really ran, the share of agent messages in the top 5 fell from 74% to 32% (`find`: 53%).
+
+- **Trade-off:** when the answer is in an agent message, it drops from first to about third, still usually in the top 5. To get exactly those, filter with `role:assistant`.
+- Both halves of the question set show the same trend. The decision group has only 8 questions, so a 0.02 difference is noise.
+- **Rejected:** ranking each group separately and then mixing: agent messages fall much further (MRR 0.16–0.33) with no gain for the user's words. A commit weight of 1.6: pushes down even decisions (0.677).
+- `kyuc find` doing worse on reworded questions is by design: it only matches words. In exchange its median is 22–29 ms, p95 45–56 ms, against about 200 ms for `search` before this change.
+
 ## Round 2: lighter, faster, understands queries without diacritics
 
 62 questions (30 with diacritics, 32 without), 1,263 chunks, mixed with keywords:

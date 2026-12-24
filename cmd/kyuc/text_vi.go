@@ -3,15 +3,15 @@ package main
 var vietnamese = map[string]help{
 	"search": {
 		args:   "<CÂU HỎI>...",
-		short:  "Tìm trong lịch sử chat và quyết định",
+		short:  "Tìm trong lịch sử chat, commit và quyết định",
 		params: [][2]string{{"<CÂU HỎI>...", "Từ cần tìm, \"cụm\", và bộ lọc như agent:claude"}},
-		long: `Mặc định tìm trong dự án của thư mục hiện tại, đoạn khớp nhiều từ và gần nghĩa hơn đứng trước. Viết có dấu thì mới tìm theo ngữ nghĩa; không phân biệt hoa thường.
+		long: `Mặc định tìm trong dự án của thư mục hiện tại, đoạn khớp nhiều từ và gần nghĩa hơn đứng trước; quyết định, lời bạn và commit message được ưu tiên hơn lời agent. Viết có dấu thì mới tìm theo ngữ nghĩa; không phân biệt hoa thường.
 
   "nguyên cụm"          phải có đúng cụm này, theo thứ tự
   -"cụm"                bỏ đoạn có cụm này
   project:TÊN           trong dự án này
   agent:claude          claude, codex hoặc agy
-  role:user             user (bạn), agent (mọi lời agent), assistant, decision, tool; nhiều loại cách nhau dấu phẩy
+  role:user             user (bạn), agent (mọi lời agent), assistant, decision, commit, tool; nhiều loại cách nhau dấu phẩy
   title:TỪ              tiêu đề phiên hoặc quyết định có từ này
   file:ĐƯỜNG_DẪN        phiên từng sửa file này
   wrote:FILE#L10-L20    phiên đã viết ra các dòng hiện có của file
@@ -23,6 +23,15 @@ var vietnamese = map[string]help{
 
 Thêm - trước bộ lọc để loại trừ, ví dụ -agent:codex (trừ bộ lọc thời gian). Giá trị có dấu cách thì đặt trong ngoặc kép: title:"hoá đơn". Chỉ có bộ lọc, không có từ nào, thì in tin mới nhất trước.`,
 		examples: []string{`kyuc search "vì sao bỏ squash merge"`, `kyuc search --all '"tailscale" after:3mo'`, `kyuc search 'wrote:scripts/ship.sh#L20-L40'`},
+	},
+	"find": {
+		args:   "<TỪ KHOÁ>...",
+		short:  "Tìm nhanh theo từ khoá bằng Meilisearch",
+		params: [][2]string{{"<TỪ KHOÁ>...", "Từ cần tìm, \"cụm\", và mọi bộ lọc của kyuc search"}},
+		long: `Dùng khi biết từ cần tìm: tên riêng, mã, tên file, thông báo lỗi. Chấp nhận gõ sai, thiếu dấu, gõ dở từ cuối. Không tìm theo nghĩa; hỏi theo ý thì dùng kyuc search.
+
+Mặc định tìm trong dự án của thư mục hiện tại. Đoạn khớp nhiều từ hơn đứng trước; khớp ngang nhau thì quyết định, rồi lời bạn và commit message, rồi lời agent. Tin mới có mặt sau khoảng 15 giây. Meilisearch chưa cài, đang tắt hoặc tiến trình nền không chạy thì tìm bằng SQLite và báo rõ.`,
+		examples: []string{"kyuc find tailscale serve", `kyuc find "deploi oracel"`, `kyuc find --all '"không tìm thấy" role:user after:1mo'`, "kyuc find role:commit hoá đơn"},
 	},
 	"ask": {
 		args:     "<CÂU HỎI>...",
@@ -212,7 +221,7 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 	},
 	"model": {
 		args:  "pull",
-		short: "Tải model embedding",
+		short: "Tải model embedding và Meilisearch",
 	},
 	"serve": {
 		short: "Chạy tiến trình nền ở cửa sổ này",

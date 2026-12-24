@@ -14,3 +14,4 @@
 | `kyuc blame`: từ dòng code về yêu cầu của bạn và quyết định của agent, tính cả code ghi bằng lệnh shell | xong 23/12/2026 |
 | Tiếng Anh cho CLI, MCP, hướng dẫn agent, trang web và tài liệu | xong 25/12/2026 |
 | Đọc trọn một phiên (`show --format steps`, `raw`, chia trang), skill `kyuc` tự tiếp tục phiên theo id | xong 24/12/2026 |
+| Tìm trong commit message, ưu tiên lời người dùng, `kyuc find` bằng Meilisearch | xong 25/12/2026 |

@@ -50,6 +50,7 @@ func commands() []command {
 	}
 	list := []command{
 		{group: groupFind, name: "search", run: cmdSearch},
+		{group: groupFind, name: "find", run: cmdFind},
 		{group: groupFind, name: "ask", run: cmdAsk},
 		{group: groupFind, name: "show", run: cmdShow},
 		{group: groupFind, name: "sessions", run: cmdSessions},

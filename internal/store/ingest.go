@@ -199,7 +199,7 @@ func (s *Store) LinkChildren(ctx context.Context, since int64) (int64, error) {
 		res, err := tx.ExecContext(ctx, `
 			WITH c AS (
 			  SELECT id, uid, agent, host, started_at, CASE agent WHEN 'codex' THEN '*codex*' WHEN 'agy' THEN '*agy*' ELSE '*claude*-p*' END AS pat
-			  FROM sessions WHERE parent_uid = '' AND child = 0 AND started_at > ?1
+			  FROM sessions WHERE parent_uid = '' AND child = 0 AND agent <> 'git' AND started_at > ?1
 			), hit AS MATERIALIZED (
 			  SELECT c.id, (
 			    SELECT m.id FROM messages m JOIN sessions p ON p.id = m.session_id

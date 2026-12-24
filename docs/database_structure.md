@@ -9,6 +9,7 @@
 | `00003_accents.sql` | `accent_words`, `accent_pairs` |
 | `00004_shell_edits.sql` | Xoá `files` để đọc lại log một lần, lấy lệnh shell có ghi file |
 | `00005_tokens.sql` | `tokens` |
+| `00006_find_queue.sql` | `find_queue` và trigger; bỏ khỏi tìm kiếm các câu từ chối tool bị lưu nhầm là lời người dùng |
 
 Đổi schema: thêm file `0000N_*.sql` mới; `PRAGMA user_version` giữ số đã chạy.
 
@@ -23,6 +24,7 @@
 | `decisions` | Quyết định; `replaced_by` khác rỗng là đã bị thay |
 | `chunks`, `chunks_fts` | Đoạn ≤ 1.200 byte để tìm; `raw` có dấu, `folded` bỏ dấu; `vec` là vector int8 384 chiều, rỗng là chưa tạo |
 | `files` | Vị trí đã đọc của từng file log |
+| `find_queue` | Đoạn chờ nạp sang Meilisearch |
 | `deleted_sessions` | Phiên và quyết định đã xoá, không nạp lại |
 | `tokens` | Token của [server trung tâm](feature/server.md), chỉ giữ sha256; `kind` là `device` hoặc `browser`; `parent` là token đã mở phiên trình duyệt |
 | `accent_words`, `accent_pairs` | Số lần gặp mỗi từ và cặp từ, dùng để khôi phục dấu; xoá sạch rồi học lại khi có phiên bị xoá |

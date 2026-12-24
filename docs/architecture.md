@@ -5,7 +5,10 @@ flowchart LR
   A["log Claude, Codex, agy"] -->|"đọc phần mới, 15 giây/lần"| P["source: phân tích"]
   P --> R["redact: che secret"]
   R --> D[("kyuc.db: SQLite + FTS5")]
+  G["git log của từng repo"] --> P
   D --> E["embed: llama-server, Bekko a25m"]
+  D --> Q["meili: Meilisearch"]
+  Q --> S
   E -->|"vector int8"| D
   C["CLI"] --> S["search, show, blame, decide"]
   M["MCP cho agent"] --> S
@@ -41,6 +44,8 @@ internal/redact     che secret
 internal/store      SQLite, migration, mọi câu SQL
 internal/search     tách câu tìm, xếp hạng
 internal/embed      model embedding
+internal/meili      chạy Meilisearch cho kyuc find
+internal/fetch      tải file, kiểm sha256
 internal/accent     khôi phục dấu tiếng Việt
 internal/i18n       câu tiếng Việt và tiếng Anh, chọn ngôn ngữ
 internal/blame      dòng code → lần agent sinh ra nó
@@ -52,7 +57,7 @@ internal/setup      kết nối agent, systemd
 internal/update     tải bản mới từ GitHub
 ```
 
-Ai được import ai: `test/arch/layout_test.go`. SQL chỉ nằm trong `internal/store`; `internal/embed`, `internal/source`, `internal/setup` không phụ thuộc package nào khác của dự án, trừ `internal/i18n` (mọi package đều dùng được).
+Ai được import ai: `test/arch/layout_test.go`. SQL chỉ nằm trong `internal/store`; `internal/source`, `internal/setup` không phụ thuộc package nào khác của dự án, trừ `internal/i18n` (mọi package đều dùng được).
 
 ## Tiến trình nền
 

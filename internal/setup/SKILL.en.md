@@ -52,6 +52,8 @@ In your answer, say what changed, why and who asked for it, with hashes and refs
 | Need | Command | MCP |
 |---|---|---|
 | What was decided and why | `kyuc search "why did we drop squash merge"` | `kyuc_search` |
+| You know the exact words (name, code, file, error message) | `kyuc find tailscale serve` | `kyuc_find` |
+| Which commit did this | `kyuc search --role commit "print invoice"` | `kyuc_search` with `roles: ["commit"]` |
 | Find a proper name in every project | `kyuc search --all '"tailscale" after:3mo'` | `kyuc_search` |
 | Open a chat | `kyuc show <ref>` | `kyuc_show` |
 | Where a line of code came from: what the user asked, what the agent decided | `kyuc blame file:40-60` (only the user's words: `--role user`; only the agent side: `--role agent,decision`) | `kyuc_blame` |
@@ -63,5 +65,7 @@ In your answer, say what changed, why and who asked for it, with hashes and refs
 
 - Filter by speaker: `--role user` (the user), `--role agent` (everything agents said), add `,decision` to include recorded decisions. Works with `search`, `ask`, `show`, `range`, `blame`, `decisions`; in MCP it is `roles`.
 - After `kyuc login` every read command uses the central server, which covers every machine, and new work on this machine is pushed there by itself. For the data of this machine alone add `--local` (MCP: `local: true`). A line `note: cannot reach the central server` means the results are from this machine only. When the user wants this machine to use the server: `kyuc login`.
+- `search` and `find` only look in the project of the current folder by default; decisions, the user's words and commits rank above what agents said. Another project: `--project <name or repo path>`; every project: `--all`.
+- `find` is a fast keyword search that tolerates typos and missing diacritics but does not understand meaning. For a question use `search`.
 - Search in the language the chat was in; write Vietnamese with diacritics; put proper names and codes in quotes. If nothing comes up, use other words or add `--all`.
 - Do not run `forget`, `prune`, `redact`, `sync`, `login`, `logout`, `token`, `server` or `uninstall` unless the user asked for it.

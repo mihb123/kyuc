@@ -8,7 +8,7 @@ Agents look up the history before asking, and record decisions themselves.
 
 `kyuc install` (safe to run again):
 
-1. Downloads the embedding model and checks its sha256. Skip: `--no-model`.
+1. Downloads the embedding model and Meilisearch and checks their sha256. Skip: `--no-model`.
 2. Registers the `kyuc` MCP server for Claude, Codex, agy and removes the `kyuc-central` server of v0.10.0.
 3. Adds a section between `KYUC_START` and `KYUC_END` to `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`.
 4. Writes the usage guide [SKILL.en.md](../../../internal/setup/SKILL.en.md) as the `kyuc` skill in `~/.claude/skills`, `~/.codex/skills` (or `~/.agents/skills` when that is missing), `~/.gemini/config/skills`. Folders that point to the same place are written once. Steps 3 and 4 use [the chosen language](i18n.md).
@@ -18,13 +18,14 @@ Agents look up the history before asking, and record decisions themselves.
 
 | MCP tool | Does |
 |---|---|
-| `kyuc_search` | Search, accepts every CLI filter |
+| `kyuc_search` | Search by meaning and keyword, accepts every CLI filter |
+| `kyuc_find` | [Fast keyword search](search.md#fast-search-with-meilisearch), same parameters as `kyuc_search` |
 | `kyuc_show` | Open a chat, or read a whole session in pages of 25,000 characters |
 | `kyuc_decide`, `kyuc_decisions` | Record and list decisions |
 | `kyuc_blame` | Which request and decision a line of code came from |
 | `kyuc_range` | Everything between 2 commits |
 | `kyuc_push` | Push to the central server; only present when signed in |
-| `local: true` on `kyuc_search`, `kyuc_show`, `kyuc_decisions` | Read only this machine, skip the [central server](server.md) |
+| `local: true` on `kyuc_search`, `kyuc_find`, `kyuc_show`, `kyuc_decisions` | Read only this machine, skip the [central server](server.md) |
 
 ## Continue a session
 

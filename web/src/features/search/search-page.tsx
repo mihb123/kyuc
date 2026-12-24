@@ -16,7 +16,7 @@ import { t } from '@/lib/i18n'
 import { useLinks, useParamSetter } from '@/lib/links'
 import { marks, plain } from '@/lib/text'
 
-const ROLE: Record<string, string> = { user: t.you, agent: t.otherAgent, assistant: 'Agent', tool: t.tool, decision: t.oneDecision }
+const ROLE: Record<string, string> = { user: t.you, agent: t.otherAgent, assistant: 'Agent', tool: t.tool, decision: t.oneDecision, commit: 'Commit' }
 const LIMIT = 40
 
 function Marked({ text, query }: { text: string; query: string }) {
@@ -34,7 +34,7 @@ function Marked({ text, query }: { text: string; query: string }) {
 
 function Hit({ result: r, query }: { result: Result; query: string }) {
   const links = useLinks()
-  const title = r.role === 'decision' ? t.find.decision : r.title || r.ref
+  const title = r.role === 'decision' ? t.find.decision : r.commit ? `Commit ${r.commit}` : r.title || r.ref
   return (
     <li className="relative flex min-w-0 gap-3 rounded-lg px-2.5 py-3 has-[a:hover]:bg-accent">
       <AgentMark name={r.agent ?? ''} className="mt-px" />
@@ -53,7 +53,7 @@ function Hit({ result: r, query }: { result: Result; query: string }) {
           <Marked text={r.snippet} query={query} />
         </p>
         <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
-          <Badge variant={r.role === 'decision' ? 'warning' : r.role === 'user' ? 'info' : 'secondary'}>{ROLE[r.role] ?? r.role}</Badge>
+          <Badge variant={r.role === 'decision' ? 'warning' : r.role === 'user' || r.role === 'commit' ? 'info' : 'secondary'}>{ROLE[r.role] ?? r.role}</Badge>
           <span>{r.project}</span>
         </div>
       </div>
@@ -76,7 +76,7 @@ function Results({ results, note, query }: { results: Result[]; note: string; qu
       {note && <p className="text-muted-foreground text-sm first-letter:uppercase">{note}</p>}
       <ul className="flex flex-col">
         {shown.map((r) => (
-          <Hit key={`${r.ref}${r.decision ?? ''}`} result={r} query={query} />
+          <Hit key={`${r.ref}${r.decision ?? r.commit ?? ''}`} result={r} query={query} />
         ))}
       </ul>
       {results.length === LIMIT && <p className="text-muted-foreground text-sm">{t.find.limit(LIMIT)}</p>}

@@ -212,6 +212,7 @@ type (
 
 var (
 	searchOp    = op[searchIn, searchOut]{"search", true, (*App).search}
+	findOp      = op[searchIn, searchOut]{"find", false, (*App).find}
 	showOp      = op[showIn, View]{"show", true, (*App).show}
 	outlineOp   = op[refIn, View]{"outline", true, (*App).outline}
 	treeOp      = op[refIn, Node]{"tree", true, (*App).tree}
@@ -238,7 +239,7 @@ var (
 
 func servants() map[string]servant {
 	return map[string]servant{
-		searchOp.name: searchOp, showOp.name: showOp, outlineOp.name: outlineOp, treeOp.name: treeOp, sessionOp.name: sessionOp, childrenOp.name: childrenOp,
+		searchOp.name: searchOp, findOp.name: findOp, showOp.name: showOp, outlineOp.name: outlineOp, treeOp.name: treeOp, sessionOp.name: sessionOp, childrenOp.name: childrenOp,
 		sessionsOp.name: sessionsOp, titlesOp.name: titlesOp, decisionsOp.name: decisionsOp, sourcesOp.name: sourcesOp, whyOp.name: whyOp, rangeOp.name: rangeOp,
 		projectOp.name: projectOp, projectsOp.name: projectsOp, decideOp.name: decideOp, mergeOp.name: mergeOp, sameNameOp.name: sameNameOp,
 		splitOp.name: splitOp, renameOp.name: renameOp, archiveOp.name: archiveOp, forgetOp.name: forgetOp, undecideOp.name: undecideOp,
