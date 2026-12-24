@@ -26,7 +26,7 @@ import (
 
 const (
 	scanEvery = 15 * time.Second
-	pushWait  = 4 * time.Second
+	pushWait  = time.Second
 	pushRetry = 30 * time.Second
 	pushEvery = 10 * time.Minute
 )
@@ -41,6 +41,7 @@ type server struct {
 
 	push    func(context.Context) error
 	pushing sync.Mutex
+	asked   chan chan struct{}
 	dirty   atomic.Bool
 	pushAt  time.Time
 	pushed  time.Time
@@ -61,7 +62,7 @@ func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ing
 	if err := os.MkdirAll(filepath.Join(config.DataDir(), "log"), 0o700); err != nil {
 		return err
 	}
-	s := &server{st: st, cfg: cfg, in: in, em: embed.New(config.DataDir(), cfg.Threads), wake: make(chan struct{}, 1), push: push}
+	s := &server{st: st, cfg: cfg, in: in, em: embed.New(config.DataDir(), cfg.Threads), wake: make(chan struct{}, 1), asked: make(chan chan struct{}), push: push}
 	defer s.em.Close()
 	_ = os.Remove(config.Socket())
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "unix", config.Socket())
@@ -75,6 +76,7 @@ func Run(ctx context.Context, st *store.Store, cfg config.Config, in *ingest.Ing
 	var wg sync.WaitGroup
 	defer func() { cancel(); wg.Wait() }()
 	wg.Go(func() { s.scanLoop(ctx) })
+	wg.Go(func() { s.sendLoop(ctx) })
 	if cfg.EmbeddingOn() {
 		wg.Go(func() { s.embedLoop(ctx) })
 	}
@@ -197,15 +199,40 @@ func (s *server) embedPending(ctx context.Context) error {
 	return ctx.Err()
 }
 
+func (s *server) sendLoop(ctx context.Context) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case done := <-s.asked:
+			s.send(ctx)
+			close(done)
+		}
+	}
+}
+
+func (s *server) awaitSend(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, pushWait)
+	defer cancel()
+	done := make(chan struct{})
+	select {
+	case s.asked <- done:
+	case <-ctx.Done():
+		return
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+}
+
 func (s *server) handleSync(w http.ResponseWriter, r *http.Request) {
 	st, err := s.sync(context.WithoutCancel(r.Context()))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	limit, cancel := context.WithTimeout(r.Context(), pushWait)
-	defer cancel()
-	s.send(limit)
+	s.awaitSend(r.Context())
 	_ = json.NewEncoder(w).Encode(st)
 }
 
