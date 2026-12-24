@@ -2,7 +2,7 @@
 
 ## Mục tiêu
 
-Hỏi bằng tiếng Việt tự nhiên, ra đúng đoạn chat hoặc quyết định, kể cả khi dùng từ khác lúc chat.
+Hỏi bằng tiếng Việt hoặc tiếng Anh tự nhiên, ra đúng đoạn chat hoặc quyết định, kể cả khi dùng từ khác lúc chat.
 
 ## Phạm vi hiện tại
 
@@ -27,6 +27,8 @@ Hỏi bằng tiếng Việt tự nhiên, ra đúng đoạn chat hoặc quyết �
 3. Song song, nếu không có `"cụm"`: câu không dấu được khôi phục dấu, rồi lấy 200 đoạn gần nghĩa nhất, tương đồng từ 0,30.
 4. Trộn theo thứ hạng (RRF, k = 20); quyết định còn hiệu lực nhân 1,3.
 5. Bỏ đoạn trùng, cắt trích đoạn 320 ký tự.
+
+Câu sau bước 3 vẫn không có dấu tiếng Việt, ví dụ câu tiếng Anh, thì xếp theo từ khoá; đoạn chỉ gần nghĩa nối vào sau.
 
 ## Ngữ nghĩa
 

@@ -1,5 +1,7 @@
 # kyuc
 
+[English](README.en.md) · Tiếng Việt
+
 Lưu lại mọi đoạn chat giữa bạn và agent, giữa agent với agent (Claude Code, Codex, Antigravity `agy`), để tìm lại **đã quyết định gì, vì sao**. Chạy trên máy bạn, một file SQLite, không cần tài khoản.
 
 ```bash
@@ -8,7 +10,7 @@ kyuc install          # kết nối Claude, Codex, agy và chạy nền
 kyuc search "vì sao bỏ squash merge"
 ```
 
-Hỗ trợ Linux amd64, arm64. Cập nhật bằng `kyuc update`.
+Hỗ trợ Linux amd64, arm64. Cập nhật bằng `kyuc update`. Đổi ngôn ngữ bằng `kyuc lang vi` hoặc `kyuc lang en`.
 
 ## Tính năng
 

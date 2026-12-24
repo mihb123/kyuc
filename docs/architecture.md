@@ -39,13 +39,14 @@ internal/store      SQLite, migration, mọi câu SQL
 internal/search     tách câu tìm, xếp hạng
 internal/embed      model embedding
 internal/accent     khôi phục dấu tiếng Việt
+internal/i18n       câu tiếng Việt và tiếng Anh, chọn ngôn ngữ
 internal/blame      dòng code → lần agent sinh ra nó
 internal/transfer   export, import, đồng bộ ssh
 internal/setup      kết nối agent, systemd
 internal/update     tải bản mới từ GitHub
 ```
 
-Ai được import ai: `test/arch/layout_test.go`. SQL chỉ nằm trong `internal/store`; `internal/embed`, `internal/source`, `internal/setup` không phụ thuộc package nào khác của dự án.
+Ai được import ai: `test/arch/layout_test.go`. SQL chỉ nằm trong `internal/store`; `internal/embed`, `internal/source`, `internal/setup` không phụ thuộc package nào khác của dự án, trừ `internal/i18n` (mọi package đều dùng được).
 
 ## Tiến trình nền
 

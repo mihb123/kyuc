@@ -1,0 +1,70 @@
+# Architecture
+
+```mermaid
+flowchart LR
+  A["Claude, Codex, agy logs"] -->|"read what is new, every 15 s"| P["source: parse"]
+  P --> R["redact: hide secrets"]
+  R --> D[("kyuc.db: SQLite + FTS5")]
+  D --> E["embed: llama-server, Bekko a25m"]
+  E -->|"int8 vectors"| D
+  C["CLI"] --> S["search, show, blame, decide"]
+  M["MCP for agents"] --> S
+  S --> D
+  D <-->|"kyuc sync over ssh"| K["kyuc on another machine"]
+```
+
+## Main decisions
+
+| Choice | Why |
+|---|---|
+| Read log files, no hooks | Never slows or blocks an agent; old history can be loaded too; Codex users do not have to approve a hook. `search`, `show` and `blame` load new messages before answering |
+| One DB for the whole machine | Search across projects; the project is a filter |
+| Project = `host:/path/of/git/root` | Subfolders and git worktrees count as the main repo. Merging points several paths at one project, and can be undone |
+| Scan vectors directly, no extension | A few tens of thousands of chunks, 384 bytes each |
+| Embedding runs as a child process | The Go binary stays pure, no CGO; it stops after 30 idle minutes |
+
+## Packages
+
+```text
+cmd/kyuc            commands, flags, help
+internal/app        puts the parts together for the CLI and MCP
+internal/mcpsrv     MCP tools
+internal/web        API for the web page, embeds the built page
+web/                the page, React and TypeScript
+internal/daemon     background service and its client (unix socket)
+internal/source     reads each agent's logs
+internal/ingest     redacts, cuts, loads into the DB
+internal/redact     hides secrets
+internal/store      SQLite, migrations, every SQL statement
+internal/search     parses queries, ranks results
+internal/embed      the embedding model
+internal/accent     restores Vietnamese diacritics
+internal/i18n       Vietnamese and English text, language choice
+internal/blame      line of code → the agent edit that wrote it
+internal/transfer   export, import, sync over ssh
+internal/setup      agent connections, systemd
+internal/update     downloads new versions from GitHub
+```
+
+Who may import whom: `test/arch/layout_test.go`. SQL lives only in `internal/store`; `internal/embed`, `internal/source` and `internal/setup` depend on no other package of the project except `internal/i18n`, which every package may use.
+
+## Background service
+
+| Job | How often |
+|---|---|
+| Load new log lines, link child sessions | Every 15 seconds, and right away when a read command runs |
+| Create missing vectors | When new messages arrive; retried every minute |
+| Relearn diacritics statistics | When messages grow by 5%, or after data is deleted or redacted again |
+| Delete sessions older than `keep_days` | Daily, only when `keep_days` > 0 |
+
+Commands still work without the service: they load the logs themselves and search by keyword.
+
+## Security
+
+- The data folder is `0700`, the database and socket are `0600`.
+- All text goes through `redact` before it is stored: [feature/ingest.md](feature/ingest.md#redacting-secrets).
+- `kyuc sql` and every read command use a read-only connection.
+- `kyuc web` is read-only, listens on `127.0.0.1` by default and needs the link with its key: [feature/web.md](feature/web.md#rules-and-notes).
+- Downloaded files are checked against a sha256.
+
+Details of each feature: [index.md](index.md).
