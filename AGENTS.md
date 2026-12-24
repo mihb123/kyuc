@@ -18,7 +18,7 @@ scripts/ship.sh merge                  # chờ CI xanh, rebase and merge, chờ 
 
 ## Môi trường
 
-- **Repo công khai.** Không đưa vào code, docs, commit, PR: đoạn chat thật, tên khách hàng, hostname, đường dẫn riêng, secret. CI chỉ chạy trên runner của GitHub, không dùng máy cá nhân.
+- **Repo công khai.** Không đưa vào code, docs, commit, PR: đoạn chat thật, tên khách hàng, hostname, đường dẫn riêng, secret, tên thật, email. Commit bằng email `…@users.noreply.github.com` (`git config user.email`). CI chỉ chạy trên runner của GitHub, không dùng máy cá nhân.
 - **Phát hành ở GitHub Releases, không deploy lên máy này.** Bản đang dùng (`~/.local/bin/kyuc`, `~/.local/share/kyuc`, service `kyuc`) chỉ lên bản mới bằng `kyuc update`. Thử nghiệm thì đặt `KYUC_HOME` sang thư mục khác (`make dev`).
 - `kyuc.db` giữ cả những phiên Claude Code đã tự xoá sau 30 ngày: không xoá, không `rm` để "nạp lại cho sạch".
 
