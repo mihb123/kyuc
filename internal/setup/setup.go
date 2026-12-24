@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"strings"
 )
@@ -257,7 +258,18 @@ func (i Installer) Service(ctx context.Context) error {
 		return err
 	}
 	i.Log("systemd: %s", path)
+	i.warnLinger()
 	return i.Restart(ctx)
+}
+
+func (i Installer) warnLinger() {
+	u, err := user.Current()
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(filepath.Join("/var/lib/systemd/linger", u.Username)); errors.Is(err, fs.ErrNotExist) {
+		i.Log("systemd: kyuc sẽ dừng khi bạn thoát hết phiên đăng nhập; để chạy liên tục: sudo loginctl enable-linger %s", u.Username)
+	}
 }
 
 func (i Installer) Restart(ctx context.Context) error { return systemctl(ctx, "restart", "kyuc") }
