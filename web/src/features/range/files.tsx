@@ -36,6 +36,7 @@ interface RowProps {
 const FileRow = memo(function FileRow({ file, most, open, project, range }: RowProps) {
   const added = lines(file.added)
   const deleted = lines(file.deleted)
+  const width = (part: number) => `${(part / Math.sqrt(most * Math.max(1, added + deleted))) * 100}%`
   return (
     <li>
       <Collapsible defaultOpen={open}>
@@ -43,9 +44,9 @@ const FileRow = memo(function FileRow({ file, most, open, project, range }: RowP
           <ChevronRightIcon />
           <PathName path={file.path} />
           <span className="text-right text-sm">{file.added === '-' ? 'Nhị phân' : <Lines added={count(added)} deleted={count(deleted)} />}</span>
-          <span aria-hidden className="flex h-1.5 overflow-hidden rounded-full bg-muted max-md:hidden">
-            <span className="bg-success" style={{ width: `${(added / most) * 100}%` }} />
-            <span className="bg-destructive" style={{ width: `${(deleted / most) * 100}%` }} />
+          <span aria-hidden className="flex h-1 gap-px *:rounded-full max-md:hidden">
+            <span className="bg-success" style={{ width: width(added) }} />
+            <span className="bg-destructive" style={{ width: width(deleted) }} />
           </span>
         </CollapsibleTrigger>
         <CollapsiblePanel>
@@ -64,7 +65,7 @@ export function Files({ files, project, range }: { files: RangeFile[]; project: 
   const most = Math.max(1, ...files.map((f) => lines(f.added) + lines(f.deleted)))
   if (files.length === 0) return <Nothing title="Không có file nào thay đổi" />
   return (
-    <ul className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
+    <ul className="flex flex-col divide-y overflow-hidden rounded-xl border bg-card">
       {files.map((file) => (
         <FileRow key={file.path} file={file} most={most} open={files.length <= OPEN_UP_TO} project={project} range={range} />
       ))}

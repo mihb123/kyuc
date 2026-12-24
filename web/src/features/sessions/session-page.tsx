@@ -97,20 +97,19 @@ function Chat({ uid, focus }: { uid: string; focus: number }) {
             {head.Parent && <RefLink to={head.Parent}>Phiên đã gọi phiên này</RefLink>}
           </span>
         }
-      />
-      <div className="grid min-w-0 grid-cols-1 items-start gap-6 border-t pt-6 xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-10">
+      >
+        <Toggle
+          label="Hiện lệnh đã chạy"
+          checked={tools}
+          onChange={(next) => {
+            setTools(next)
+            write(TOOLS, next ? 'shown' : 'hidden')
+          }}
+        />
+      </PageHeader>
+      <div className="grid min-w-0 grid-cols-1 items-start gap-6 border-t pt-6 xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-12">
         {!wide && !empty && <AsideFold>{aside}</AsideFold>}
         <div className="flex min-w-0 max-w-[50rem] flex-col gap-4">
-          <div className="flex justify-end">
-            <Toggle
-              label="Hiện lệnh đã chạy"
-              checked={tools}
-              onChange={(next) => {
-                setTools(next)
-                write(TOOLS, next ? 'shown' : 'hidden')
-              }}
-            />
-          </div>
           {query.isError && <Failed error={query.error} retry={() => void query.refetch()} />}
           {query.hasPreviousPage && (
             <Button variant="outline" className="self-center" loading={query.isFetchingPreviousPage} onClick={() => void query.fetchPreviousPage()}>

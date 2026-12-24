@@ -24,16 +24,16 @@ function events(view: RangeView): Event[] {
   return all.toSorted((a, b) => a.at - b.at)
 }
 
-const node = 'inline-flex size-6 items-center justify-center rounded-md border [&>svg]:size-3.5'
+const node = 'inline-flex size-6 items-center justify-center rounded-md [&>svg]:size-3.5'
 
 function Ask({ message: m, session: s }: { message: Message; session: Session }) {
   const links = useLinks()
   return (
     <>
-      <Link to={links.session(s.UID, m.N)} className="line-clamp-3 text-[0.9375rem] wrap-anywhere outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+      <Link to={links.session(s.UID, m.N)} className="line-clamp-3 text-sm wrap-anywhere outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
         {short(m.Text, 400)}
       </Link>
-      <span className="text-muted-foreground text-sm">
+      <span className="text-[0.8125rem] text-muted-foreground">
         {m.Role === 'user' ? 'Bạn nói với' : 'Agent khác giao cho'} {agentName(s.Agent)}, phiên “{short(s.Title || s.UID, 60)}”
       </span>
     </>
@@ -44,10 +44,10 @@ function Made({ commit: c }: { commit: RangeCommit }) {
   const links = useLinks()
   return (
     <>
-      <Link to={links.range(`${c.hash}^`, c.hash)} className="font-medium text-[0.9375rem] wrap-anywhere outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+      <Link to={links.range(`${c.hash}^`, c.hash)} className="font-medium text-sm wrap-anywhere outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
         <Subject text={c.subject} />
       </Link>
-      <span className="flex flex-wrap items-baseline gap-x-3 text-muted-foreground text-sm">
+      <span className="flex flex-wrap items-baseline gap-x-3 text-[0.8125rem] text-muted-foreground">
         <code className="text-xs">{c.hash}</code>
         <span>{c.author}</span>
         {c.ref ? <RefLink to={c.ref}>{c.guess ? 'Đoạn chat đã commit (đoán theo giờ)' : 'Đoạn chat đã commit'}</RefLink> : <span>Không có agent nào chạy lệnh commit này</span>}
@@ -61,7 +61,7 @@ function look(event: Event): { mark: ReactNode; body: ReactNode } {
     case 'commit':
       return {
         mark: (
-          <span title="Commit" className={`${node} border-foreground bg-foreground text-background`}>
+          <span title="Commit" className={`${node} bg-foreground text-background`}>
             <GitCommitHorizontalIcon aria-hidden />
             <span className="sr-only">Commit</span>
           </span>
@@ -71,7 +71,7 @@ function look(event: Event): { mark: ReactNode; body: ReactNode } {
     case 'decision':
       return {
         mark: (
-          <span title="Quyết định" className={`${node} border-warning bg-warning/20 text-warning-foreground`}>
+          <span title="Quyết định" className={`${node} bg-warning/20 text-warning-foreground`}>
             <GavelIcon aria-hidden />
             <span className="sr-only">Quyết định</span>
           </span>
@@ -90,18 +90,18 @@ export function Feed({ view }: { view: RangeView }) {
     <Panel title="Diễn biến" count={count(total)} flush>
       {total === 0 && <p className="p-4 text-muted-foreground text-sm">Không có commit, yêu cầu hay quyết định nào trong khoảng này.</p>}
       {days.map((d) => (
-        <section key={d.key} className="not-first:border-t">
-          <h3 className="px-4 pt-3 font-medium text-muted-foreground text-xs">{dayLabel(d.items[0]?.at ?? 0)}</h3>
+        <section key={d.key} className="not-first:mt-1.5 not-first:border-t">
+          <h3 className="px-2.5 pt-3 font-medium text-muted-foreground text-xs">{dayLabel(d.items[0]?.at ?? 0)}</h3>
           <ol className="flex flex-col py-2">
             {d.items.map((event) => {
               const { mark, body } = look(event)
               return (
-                <li key={event.key} className="group/event relative flex min-w-0 gap-3 px-4 py-2.5">
-                  <span aria-hidden className="absolute top-0 bottom-0 left-7 w-px bg-border group-first/event:top-3 group-last/event:bottom-auto group-last/event:h-3 sm:left-[5.5rem]" />
-                  <time className="w-12 shrink-0 pt-1 font-mono text-muted-foreground text-xs max-sm:hidden">{clock(event.at)}</time>
+                <li key={event.key} className="group/event relative flex min-w-0 gap-3 px-2.5 py-2.5">
+                  <span aria-hidden className="absolute top-0 bottom-0 left-[1.375rem] w-px bg-border group-first/event:top-3 group-last/event:bottom-auto group-last/event:h-3 sm:left-[5.125rem]" />
+                  <time className="w-12 shrink-0 pt-1 text-muted-foreground text-xs tabular-nums max-sm:hidden">{clock(event.at)}</time>
                   <span className="relative h-6 shrink-0 rounded-md bg-card">{mark}</span>
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <time className="font-mono text-muted-foreground text-xs sm:hidden">{clock(event.at)}</time>
+                    <time className="text-muted-foreground text-xs tabular-nums sm:hidden">{clock(event.at)}</time>
                     {body}
                   </div>
                 </li>

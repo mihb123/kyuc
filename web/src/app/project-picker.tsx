@@ -23,7 +23,7 @@ export function ProjectPicker({ onPick }: { onPick: () => void }) {
     () => [ALL, ...(data ?? []).toSorted((a, b) => b.last_at - a.last_at).map((p) => ({ value: p.uid, label: p.name, hint: p.paths[0] ?? '' }))],
     [data],
   )
-  const current = options.find((o) => o.value === project) ?? ALL
+  const current = options.find((o) => o.value === project) ?? { value: project, label: data ? project : '…', hint: '' }
   return (
     <Combobox
       items={options}

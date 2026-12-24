@@ -24,7 +24,7 @@ function Hint({ trigger, children }: { trigger: ReactElement; children: ReactNod
 
 function Lane({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <li className="grid min-w-0 grid-cols-1 gap-x-5 px-4 py-1.5 md:grid-cols-[17rem_minmax(0,1fr)] md:items-center">
+    <li className="grid min-w-0 grid-cols-1 gap-x-5 px-2.5 py-1 md:grid-cols-[17rem_minmax(0,1fr)] md:items-center">
       <div className="min-w-0">{label}</div>
       <div className="relative h-8 min-w-0">{children}</div>
     </li>
@@ -41,7 +41,7 @@ function SessionLane({ entry, scale }: { entry: RangeSession; scale: Scale }) {
   return (
     <Lane
       label={
-        <Link to={open} className="flex min-w-0 items-center gap-2 text-sm hover:underline pointer-coarse:min-h-8">
+        <Link to={open} className="flex min-w-0 items-center gap-2 text-[0.8125rem] hover:underline pointer-coarse:min-h-8">
           <AgentMark name={s.Agent} className="size-5" />
           <span className="truncate" title={title}>
             {title}
@@ -108,13 +108,13 @@ export function Timeline({ view }: { view: RangeView }) {
       description="Thanh ngang là phiên chat, vạch đậm là yêu cầu. Phiên lấy theo thời gian nên có thể có phiên không liên quan."
       action={canFold && <Toggle label="Thu gọn lúc nghỉ" checked={fold} onChange={setFold} />}
     >
-      <ol className="flex flex-col divide-y">
+      <ol className="flex flex-col">
         <Lane label={<span className="text-muted-foreground text-xs">{canFold && fold ? 'Khoảng nghỉ đã thu gọn' : 'Đúng tỉ lệ thời gian'}</span>}>
           {scale.ticks.map((tick, i) => (
             <span
               key={tick.left}
               className={cn(
-                'absolute top-2 whitespace-nowrap font-mono text-muted-foreground text-xs',
+                'absolute top-2 whitespace-nowrap text-muted-foreground text-xs tabular-nums',
                 i > 0 && i < scale.ticks.length - 1 && '-translate-x-1/2 max-sm:hidden',
                 i === scale.ticks.length - 1 && '-translate-x-full',
               )}

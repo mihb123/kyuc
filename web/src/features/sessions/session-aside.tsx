@@ -12,15 +12,15 @@ function Block({ title, total, children }: { title: string; total: number; child
   if (total === 0) return null
   return (
     <section className="flex min-w-0 flex-col gap-1">
-      <h2 className="flex items-baseline gap-2 px-2 font-medium text-sm">
-        {title} <span className="font-mono font-normal text-muted-foreground text-xs">{count(total)}</span>
+      <h2 className="flex items-baseline gap-2 px-2 font-medium text-[0.8125rem]">
+        {title} <span className="font-normal text-muted-foreground text-xs tabular-nums">{count(total)}</span>
       </h2>
       {children}
     </section>
   )
 }
 
-const row = 'flex min-w-0 items-baseline gap-2 rounded-md px-2 py-1.5 text-muted-foreground text-sm outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-10'
+const row = 'flex min-w-0 items-baseline gap-2 rounded-md px-2 py-1.5 text-[0.8125rem] text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-10'
 
 export function SessionAside({ view, asks, active, jump }: { view: View; asks: Message[]; active: number; jump: (n: number) => void }) {
   const links = useLinks()
@@ -33,7 +33,7 @@ export function SessionAside({ view, asks, active, jump }: { view: View; asks: M
           {asks.map((m) => (
             <li key={m.ID}>
               <button type="button" onClick={() => jump(m.N)} aria-current={active === m.N ? 'true' : undefined} className={cn(row, 'w-full cursor-pointer text-left', active === m.N && 'bg-accent text-foreground')}>
-                <span className="shrink-0 font-mono text-xs">{clock(m.TS)}</span>
+                <span className="shrink-0 text-xs tabular-nums">{clock(m.TS)}</span>
                 <span className="line-clamp-2 min-w-0 wrap-anywhere">{short(m.Text, 90)}</span>
               </button>
             </li>
@@ -79,7 +79,7 @@ export function SessionAside({ view, asks, active, jump }: { view: View; asks: M
 
 export function AsideFold({ children }: { children: ReactNode }) {
   return (
-    <Collapsible className="rounded-lg border bg-card">
+    <Collapsible className="rounded-xl border bg-card">
       <CollapsibleTrigger className="flex min-h-11 w-full cursor-pointer items-center gap-2 px-3 text-left font-medium text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring data-panel-open:[&>svg]:rotate-90">
         <ChevronRightIcon className="size-4 text-muted-foreground transition-transform" />
         Mục lục phiên

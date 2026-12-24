@@ -28,10 +28,10 @@ function SessionItem({ entry }: { entry: RangeSession }) {
       <AgentMark name={s.Agent} className="mt-px" />
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex min-w-0 flex-col gap-0.5">
-          <Link to={links.session(s.UID, entry.from)} className="line-clamp-2 font-medium wrap-anywhere hover:underline">
+          <Link to={links.session(s.UID, entry.from)} className="line-clamp-2 font-medium text-sm wrap-anywhere hover:underline">
             {s.Title || s.UID}
           </Link>
-          <span className="flex flex-wrap gap-x-3 text-muted-foreground text-sm tabular-nums">
+          <span className="flex flex-wrap gap-x-3 text-[0.8125rem] text-muted-foreground tabular-nums">
             <span>{s.Project}</span>
             <span>{span(entry.first_at, entry.last_at)}</span>
             <span>
@@ -46,7 +46,7 @@ function SessionItem({ entry }: { entry: RangeSession }) {
             {entry.messages.map((m) => (
               <li key={m.ID}>
                 <Link to={links.session(s.UID, m.N)} className="flex gap-3 rounded-r-md px-3 py-1.5 text-sm hover:bg-accent">
-                  <span className="shrink-0 font-mono text-muted-foreground text-xs leading-5">{clock(m.TS)}</span>
+                  <span className="shrink-0 text-muted-foreground text-xs leading-5 tabular-nums">{clock(m.TS)}</span>
                   <span className="min-w-0 wrap-anywhere">
                     {m.N < entry.from && <span className="text-muted-foreground">(Trước khoảng này) </span>}
                     {short(m.Text, 240)}
@@ -57,7 +57,7 @@ function SessionItem({ entry }: { entry: RangeSession }) {
           </ul>
         )}
         {files.length > 0 && (
-          <p className="text-muted-foreground text-sm wrap-anywhere">
+          <p className="text-[0.8125rem] text-muted-foreground wrap-anywhere">
             Đã sửa <span className="font-mono text-xs">{files.join(', ')}</span>
           </p>
         )}
@@ -69,7 +69,7 @@ function SessionItem({ entry }: { entry: RangeSession }) {
 function TabLabel({ children, total }: { children: ReactNode; total: number }) {
   return (
     <>
-      {children} <span className="font-mono font-normal text-muted-foreground text-xs">{count(total)}</span>
+      {children} <span className="font-normal text-muted-foreground text-xs tabular-nums">{count(total)}</span>
     </>
   )
 }
@@ -86,13 +86,13 @@ function RangeBody({ view: v, project }: { view: RangeView; project: string }) {
     <>
       <Stats>
         <Stat label="Commit" value={count(v.commits.length)} />
-        <Stat label={`Dòng trong ${count(v.files.length)} file`} value={<span className="[&_span]:text-base sm:[&_span]:text-xl"><Lines added={count(added)} deleted={count(deleted)} /></span>} />
+        <Stat label={`Dòng trong ${count(v.files.length)} file`} value={<span className="[&_span]:text-lg sm:[&_span]:text-xl"><Lines added={count(added)} deleted={count(deleted)} /></span>} />
         <Stat label="Yêu cầu của bạn" value={count(asks)} />
         <Stat label="Quyết định" value={count(decisions.length)} />
         <Stat label="Phiên chat" value={count(v.sessions.length)} />
       </Stats>
       <Tabs value={tab} onValueChange={(next: string) => set({ tab: next === 'story' ? undefined : next })} className="gap-6">
-        <div className="overflow-x-auto border-b">
+        <div className="scrollbar-none overflow-x-auto overflow-y-hidden border-b pb-px">
           <TabsList variant="underline">
             <TabsTab value="story" className="pointer-coarse:h-10">
               Diễn biến
@@ -114,7 +114,7 @@ function RangeBody({ view: v, project }: { view: RangeView; project: string }) {
         </TabsPanel>
         <TabsPanel value="sessions" className="min-w-0">
           {v.sessions.length > 0 ? (
-            <ul className="flex flex-col divide-y rounded-lg border bg-card">
+            <ul className="flex flex-col divide-y rounded-xl border bg-card">
               {v.sessions.map((entry) => (
                 <SessionItem key={entry.session.UID} entry={entry} />
               ))}
@@ -142,7 +142,7 @@ export function RangePage() {
   const heading = only ? (
     <Subject text={only.subject} />
   ) : (
-    <span className="flex flex-wrap items-center gap-x-2.5 font-mono text-xl sm:text-2xl">
+    <span className="flex flex-wrap items-center gap-x-2.5 font-mono text-lg sm:text-xl">
       {from}
       <ArrowRightIcon aria-hidden className="size-5 text-muted-foreground" />
       <span className="sr-only">đến</span>
@@ -152,7 +152,7 @@ export function RangePage() {
   const where = only ? `${only.hash}, ${only.author}, ` : v && (v.from !== from || v.to !== to) ? `${v.from} đến ${v.to}, ` : ''
   return (
     <>
-      <PageHeader title={only ? only.subject : `${from} đến ${to}`} heading={heading} description={v ? `${where}${name}, ${span(v.start, v.end)}` : name}>
+      <PageHeader title={only ? only.subject : `${from} đến ${to}`} heading={heading} description={v ? `${where}${name && `${name}, `}${span(v.start, v.end)}` : name}>
         <RangeForm key={`${from}..${to}`} from={from} to={to} />
       </PageHeader>
       <Loaded query={query}>{(view) => <RangeBody view={view} project={project} />}</Loaded>
