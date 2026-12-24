@@ -98,6 +98,7 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 			[][2]string{
 				{"(bỏ trống)", "Liệt kê, gợi ý gộp khi cùng git remote"},
 				{"merge <GIỮ> <GỘP>...", "Gộp các dự án sau vào dự án đầu"},
+				{"merge --same-name", "Gộp mọi dự án trùng tên; cùng tên mà khác git remote thì bỏ qua và báo"},
 				{"split <ĐƯỜNG DẪN>", "Tách một đường dẫn ra lại thành dự án riêng"},
 				{"rename <DỰ ÁN> <TÊN>", "Đổi tên hiển thị"},
 			},
@@ -105,6 +106,10 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 			[]string{"kyuc project merge ~/shop server2:/var/www/shop"}},
 		{groupManage, "sync", "<SSH HOST>", "Đồng bộ hai chiều với kyuc trên máy khác", cmdSync,
 			[][2]string{{"<SSH HOST>", "Host ssh; máy đó cũng cần cài kyuc"}}, "Chỉ gửi phiên còn thiếu. Xoá và lưu trữ không lan sang máy kia.", nil},
+		{groupManage, "push", "[SSH HOST]", "Đẩy lịch sử máy này lên server trung tâm", cmdPush,
+			[][2]string{{"[SSH HOST]", "Bỏ trống thì dùng server đã đặt bằng kyuc install --central"}},
+			"Một chiều: chỉ gửi phiên còn thiếu và quyết định, dữ liệu trên máy này giữ nguyên. Gửi xong thì gộp các dự án trùng tên trên server, kể cả dự án từng tách ra mà chưa đổi tên.",
+			[]string{"kyuc push", "kyuc push myserver"}},
 		{groupManage, "export", "[FILE]", "Xuất dữ liệu ra file .jsonl.gz", cmdExport,
 			[][2]string{{"[FILE]", "Mặc định kyuc-<ngày giờ>.jsonl.gz; không ghi đè file có sẵn"}}, "", nil},
 		{groupManage, "import", "<FILE>", "Nạp file đã xuất", cmdImport,
@@ -121,13 +126,13 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 			"Chạy sau khi thêm redact_extra vào cấu hình. Phần đã che không khôi phục được.", nil},
 
 		{groupSetup, "status", "", "Xem số liệu, dung lượng, tình trạng nền", cmdStatus, nil, "", nil},
-		{groupSetup, "install", "", "Kết nối với Claude, Codex, agy và chạy nền", cmdInstall, nil, "Đăng ký MCP, cài skill kyuc (hướng dẫn sử dụng) và thêm lời dặn vào file chỉ dẫn của từng agent. Chạy lại được nhiều lần.", nil},
+		{groupSetup, "install", "", "Kết nối với Claude, Codex, agy và chạy nền", cmdInstall, nil, "Đăng ký MCP, cài skill kyuc (hướng dẫn sử dụng) và thêm lời dặn vào file chỉ dẫn của từng agent. Chạy lại được nhiều lần.", []string{"kyuc install", "kyuc install --central myserver"}},
 		{groupSetup, "uninstall", "", "Gỡ kết nối và tiến trình nền, giữ dữ liệu", cmdUninstall, nil, "", nil},
 		{groupSetup, "update", "", "Kiểm tra hoặc cài bản mới từ GitHub", cmdUpdate, nil,
 			"Tải bản mới nhất, kiểm sha256, thay binary, cài lại hướng dẫn cho các agent đã kết nối rồi khởi động lại tiến trình nền. Bản cũ giữ ở kyuc.old.", nil},
 		{groupSetup, "model", "pull", "Tải model embedding", cmdModel, nil, "", nil},
 		{groupSetup, "serve", "", "Chạy tiến trình nền ở cửa sổ này", cmdServe, nil, "", nil},
-		{groupSetup, "mcp", "", "Chạy MCP server qua stdio cho agent", cmdMCP, nil, "", nil},
+		{groupSetup, "mcp", "", "Chạy MCP server qua stdio cho agent", cmdMCP, nil, "Có --central thì chỉ có công cụ tìm, đọc và liệt kê quyết định.", nil},
 
 		{name: "manifest", short: "Danh sách phiên cho kyuc sync", run: cmdManifest},
 	}

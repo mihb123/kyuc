@@ -7,14 +7,26 @@ Giữ chat theo dự án, gộp được dự án nằm ở nhiều nơi, và t�
 ## Phạm vi hiện tại
 
 - Dự án = `host:đường/dẫn gốc git`. Gộp nhiều đường dẫn, nhiều máy; tách lại được.
+- `kyuc push` một chiều lên server trung tâm, xem [dưới](#server-trung-tâm).
 - `kyuc sync <ssh-host>` hai chiều, hoặc `export` / `import` bằng file.
 - Mặc định giữ mãi. Giới hạn bằng `keep_days`, `archive`, `forget`, `prune`.
 
+## Server trung tâm
+
+Một máy giữ lịch sử của mọi máy. Mỗi máy cần kyuc và ssh được vào server:
+
+```bash
+kyuc install --central myserver   # một lần; thêm MCP kyuc-central, chạy trên server qua ssh, chỉ đọc
+kyuc push                         # đẩy phần server còn thiếu, giữ nguyên dữ liệu máy này
+```
+
+Đẩy xong, server gộp các dự án trùng tên (`kyuc project merge --same-name`). Trùng tên mà khác git remote thì không gộp, chỉ báo. Dự án đã tách (`split`) thì đổi tên để lần sau không bị gộp lại.
+
 ## Code map
 
-- `internal/store/projects.go` — gộp, tách, đổi tên
+- `internal/store/projects.go` — gộp, tách, đổi tên; `MergeSameName`
 - `internal/store/transfer.go` — `Manifest`, `Export`, `Import`
-- `internal/transfer/ssh.go` — `Sync`
+- `internal/transfer/ssh.go` — `Sync`, `Push`
 - `internal/store/read.go` — `SetArchived`, `DeleteSession`, `Prune`
 
 ## Luồng đồng bộ

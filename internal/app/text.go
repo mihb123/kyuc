@@ -183,6 +183,18 @@ func clip(s string, width int) string {
 	return textx.Truncate(s, width, 0)
 }
 
+func SameNameText(gs []store.SameName) string {
+	var b strings.Builder
+	for _, g := range gs {
+		if g.Conflict != nil {
+			fmt.Fprintf(&b, "chưa gộp %s vì khác repo: %s\n", g.Name, strings.Join(g.Conflict, ", "))
+			continue
+		}
+		fmt.Fprintf(&b, "đã gộp %s: %s\n", g.Name, strings.Join(g.Paths, ", "))
+	}
+	return b.String()
+}
+
 func DecisionsText(ds []store.Decision) string {
 	if len(ds) == 0 {
 		return "Chưa có quyết định nào được ghi.\n"

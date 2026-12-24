@@ -62,5 +62,6 @@ Khi trả lời, nói đã đổi gì, vì sao, ai yêu cầu, kèm hash và ref
 | Ghi điều người dùng vừa chốt | `kyuc decide "<vấn đề>" --choice "…" --why "…" --rejected "…"` | `kyuc_decide` |
 
 - Lọc theo người nói: `--role user` (người dùng), `--role agent` (mọi lời agent), thêm `,decision` để kèm quyết định đã ghi. Dùng được với `search`, `ask`, `show`, `range`, `blame`, `decisions`; MCP là `roles`.
+- Việc đã làm ở máy khác: MCP `kyuc-central` (`kyuc_central_search`, `kyuc_central_show`, `kyuc_central_decisions`), có khi máy đã đặt server trung tâm. Người dùng bảo đẩy, đồng bộ hoặc merge lịch sử lên server: `kyuc push`, MCP `kyuc_push`.
 - Viết câu tìm tiếng Việt có dấu; tên riêng, mã đặt trong ngoặc kép. Không ra thì đổi cách diễn đạt hoặc thêm `--all`.
-- Không tự chạy `forget`, `prune`, `redact`, `sync`, `uninstall` khi người dùng chưa yêu cầu.
+- Không tự chạy `forget`, `prune`, `redact`, `sync`, `push`, `uninstall` khi người dùng chưa yêu cầu.

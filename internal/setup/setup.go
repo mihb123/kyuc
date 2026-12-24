@@ -38,9 +38,10 @@ const (
 )
 
 type Installer struct {
-	Home string
-	Bin  string
-	Log  func(format string, args ...any)
+	Home    string
+	Bin     string
+	Central []string
+	Log     func(format string, args ...any)
 }
 
 func (i Installer) Agents() []string {
@@ -79,32 +80,40 @@ func (i Installer) Uninstall(ctx context.Context, agents []string) error {
 }
 
 func (i Installer) mcp(ctx context.Context, agent string, add bool) error {
-	if agent == "agy" {
-		return i.agyMCP(add)
+	if err := i.server(ctx, agent, "kyuc", []string{i.Bin, "mcp"}, add); err != nil {
+		return err
 	}
-	args := []string{"mcp", "remove", "kyuc"}
+	return i.server(ctx, agent, "kyuc-central", i.Central, add && len(i.Central) > 0)
+}
+
+func (i Installer) server(ctx context.Context, agent, name string, argv []string, add bool) error {
+	if agent == "agy" {
+		return i.agyMCP(name, argv, add)
+	}
+	args := []string{"mcp", "remove", name}
 	if agent == "claude" {
-		args = []string{"mcp", "remove", "-s", "user", "kyuc"}
+		args = []string{"mcp", "remove", "-s", "user", name}
 	}
 	err := exec.CommandContext(ctx, agent, args...).Run()
 	if !add {
-		if err != nil {
+		if err != nil && name == "kyuc" {
 			i.Log("%s: chưa đăng ký MCP kyuc", agent)
 		}
 		return nil
 	}
-	args = []string{"mcp", "add", "kyuc", "--", i.Bin, "mcp"}
+	args = []string{"mcp", "add", name, "--"}
 	if agent == "claude" {
-		args = []string{"mcp", "add", "-s", "user", "kyuc", "--", i.Bin, "mcp"}
+		args = []string{"mcp", "add", "-s", "user", name, "--"}
 	}
+	args = append(args, argv...)
 	if out, err := exec.CommandContext(ctx, agent, args...).CombinedOutput(); err != nil {
 		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
 	}
-	i.Log("%s: đã đăng ký MCP kyuc", agent)
+	i.Log("%s: đã đăng ký MCP %s", agent, name)
 	return nil
 }
 
-func (i Installer) agyMCP(add bool) error {
+func (i Installer) agyMCP(name string, argv []string, add bool) error {
 	path := filepath.Join(i.Home, ".gemini", "config", "mcp_config.json")
 	cfg := map[string]any{}
 	raw, err := os.ReadFile(path)
@@ -121,16 +130,18 @@ func (i Installer) agyMCP(add bool) error {
 		servers = map[string]any{}
 	}
 	if add {
-		servers["kyuc"] = map[string]any{"command": i.Bin, "args": []string{"mcp"}}
+		servers[name] = map[string]any{"command": argv[0], "args": argv[1:]}
+	} else if _, ok := servers[name]; ok {
+		delete(servers, name)
 	} else {
-		delete(servers, "kyuc")
+		return nil
 	}
 	cfg["mcpServers"] = servers
 	b, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return err
 	}
-	i.Log("agy: %s", path)
+	i.Log("agy: MCP %s trong %s", name, path)
 	return write(path, append(b, '\n'))
 }
 
