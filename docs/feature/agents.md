@@ -12,7 +12,7 @@ Agent tự tra lại lịch sử trước khi hỏi, và tự ghi quyết địn
 2. Đăng ký MCP `kyuc` cho Claude, Codex, agy.
 3. Thêm mục giữa `KYUC_START` và `KYUC_END` vào `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.gemini/GEMINI.md`.
 4. Ghi hướng dẫn sử dụng [SKILL.md](../../internal/setup/SKILL.md) thành skill `kyuc` ở `~/.claude/skills`, `~/.codex/skills` (không có thì `~/.agents/skills`), `~/.gemini/config/skills`. Các thư mục cùng trỏ về một chỗ thì chỉ ghi một lần.
-5. Bật service `kyuc`. Bỏ qua: `--no-service`.
+5. Bật service `kyuc`, nhắc `loginctl enable-linger` nếu máy chưa bật. Bỏ qua: `--no-service`.
 
 `kyuc uninstall` gỡ bước 2–5, giữ dữ liệu.
 

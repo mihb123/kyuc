@@ -8,6 +8,8 @@ kyuc install
 kyuc status
 ```
 
+Server: chạy thêm `sudo loginctl enable-linger "$USER"` để kyuc không dừng khi thoát ssh. Máy arm64 cài kyuc từ trước khi có embedding cho arm64: `kyuc update && kyuc model pull`.
+
 Các bước của `kyuc install`: [feature/agents.md](feature/agents.md). Lần đầu nạp toàn bộ lịch sử mất vài phút.
 
 Kiểm nguồn gốc gói (tuỳ chọn): `gh attestation verify kyuc_linux_amd64.tar.gz -R mihb123/kyuc`.
