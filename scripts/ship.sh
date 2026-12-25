@@ -55,7 +55,7 @@ cmd_merge() {
   local dir; dir=$(git rev-parse --show-toplevel)
   for _ in $(seq 30); do gh pr checks "$br" >/dev/null 2>&1 && break; [ "$(gh pr checks "$br" 2>&1 | grep -c "no checks")" = 0 ] && break; sleep 10; done
   gh pr checks "$br" --watch --fail-fast || die "CI đỏ, sửa rồi chạy lại"
-  [ "$(gh pr checks "$br" --json bucket -q '[.[] | select(.bucket != "pass" and .bucket != "skipping")] | length')" = 0 ] || die "CI chưa xanh hết (có check bị huỷ), chạy lại CI rồi merge"
+  [ "$(gh pr checks "$br" | awk -F'\t' '$2 != "pass" && $2 != "skipping" {n++} END {print NR ? n+0 : 1}')" = 0 ] || die "CI chưa xanh hết (có check bị huỷ), chạy lại CI rồi merge"
   gh pr merge "$br" --rebase --delete-branch=false
   git push -q origin --delete "$br" 2>/dev/null || true
   git fetch -q origin main
