@@ -41,6 +41,7 @@ func section() string { return startMark + "\n" + i18n.T(guideVI, guideEN) + end
 type Installer struct {
 	Home string
 	Bin  string
+	GPU  bool
 	Log  func(format string, args ...any)
 }
 
@@ -266,7 +267,11 @@ func write(path string, b []byte) error {
 
 func (i Installer) Service(ctx context.Context) error {
 	path := filepath.Join(i.Home, ".config", "systemd", "user", "kyuc.service")
-	if err := write(path, []byte(strings.NewReplacer("__BIN__", i.Bin, "__ABOUT__", i18n.T("lưu và lập chỉ mục lịch sử chat của agent", "save and index agent chat history")).Replace(unit))); err != nil {
+	memory := "1200M"
+	if i.GPU {
+		memory = "6G"
+	}
+	if err := write(path, []byte(strings.NewReplacer("__BIN__", i.Bin, "__MEMORY__", memory, "__ABOUT__", i18n.T("lưu và lập chỉ mục lịch sử chat của agent", "save and index agent chat history")).Replace(unit))); err != nil {
 		return err
 	}
 	if err := systemctl(ctx, "daemon-reload"); err != nil {

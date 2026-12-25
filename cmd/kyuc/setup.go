@@ -202,10 +202,14 @@ func setGPU(ctx context.Context, on any) error {
 		return err
 	}
 	in, err := installer()
-	if err != nil {
+	if err != nil || !serviceActive(ctx) {
 		return err
 	}
-	return restart(ctx, in)
+	return in.Service(ctx)
+}
+
+func serviceActive(ctx context.Context) bool {
+	return exec.CommandContext(ctx, "systemctl", "--user", "is-active", "-q", "kyuc").Run() == nil
 }
 
 func pullModels(ctx context.Context) error {
@@ -237,7 +241,11 @@ func installer() (setup.Installer, error) {
 	if p, err := exec.LookPath("kyuc"); err == nil {
 		bin = p
 	}
-	return setup.Installer{Home: home, Bin: bin, Log: func(f string, a ...any) { logf(fmt.Sprintf(f, a...)) }}, nil
+	cfg, err := config.Load()
+	if err != nil {
+		return setup.Installer{}, err
+	}
+	return setup.Installer{Home: home, Bin: bin, GPU: cfg.GPU, Log: func(f string, a ...any) { logf(fmt.Sprintf(f, a...)) }}, nil
 }
 
 func cmdLang(_ context.Context, args []string) error {
@@ -360,7 +368,7 @@ func cmdUpdate(ctx context.Context, args []string) error {
 }
 
 func restart(ctx context.Context, in setup.Installer) error {
-	if exec.CommandContext(ctx, "systemctl", "--user", "is-active", "-q", "kyuc").Run() != nil {
+	if !serviceActive(ctx) {
 		return nil
 	}
 	return in.Restart(ctx)
