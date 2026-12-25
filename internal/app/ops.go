@@ -203,7 +203,11 @@ type (
 	}
 	pathIn   struct{ Host, Path string }
 	renameIn struct{ Ref, Name string }
-	setIn    struct {
+	rulesIn  struct {
+		Project string
+		Folders []string
+	}
+	setIn struct {
 		UID string
 		On  bool
 	}
@@ -232,6 +236,8 @@ var (
 	sameNameOp = op[done, []store.SameName]{"project-same-name", false, (*App).mergeSameName}
 	splitOp    = op[pathIn, done]{"project-split", false, (*App).splitPath}
 	renameOp   = op[renameIn, done]{"project-rename", false, (*App).renameProject}
+	rulesOp    = op[done, []store.Rule]{"project-rules", false, (*App).rules}
+	setRulesOp = op[rulesIn, []store.Rule]{"project-rules-set", false, (*App).setRules}
 	archiveOp  = op[setIn, done]{"archive", false, (*App).setArchived}
 	forgetOp   = op[refIn, done]{"forget", false, (*App).forgetSession}
 	undecideOp = op[refIn, done]{"undecide", false, (*App).forgetDecision}
@@ -243,6 +249,7 @@ func servants() map[string]servant {
 		sessionsOp.name: sessionsOp, titlesOp.name: titlesOp, decisionsOp.name: decisionsOp, sourcesOp.name: sourcesOp, whyOp.name: whyOp, rangeOp.name: rangeOp,
 		projectOp.name: projectOp, projectsOp.name: projectsOp, decideOp.name: decideOp, mergeOp.name: mergeOp, sameNameOp.name: sameNameOp,
 		splitOp.name: splitOp, renameOp.name: renameOp, archiveOp.name: archiveOp, forgetOp.name: forgetOp, undecideOp.name: undecideOp,
+		rulesOp.name: rulesOp, setRulesOp.name: setRulesOp,
 	}
 }
 

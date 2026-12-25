@@ -25,6 +25,7 @@ Quyết định:
 
 Quản lý dữ liệu:
   project     Xem, gộp, tách, đổi tên dự án
+  config      Ghi nhớ thư mục nào thuộc dự án nào, tự gộp trên mọi máy
   sync        Đồng bộ hai chiều với kyuc trên máy khác
   push        Đẩy lịch sử máy này lên server trung tâm
   export      Xuất dữ liệu ra file .jsonl.gz
@@ -435,6 +436,30 @@ Dự án là tên, đường dẫn trên máy này, hoặc host:đường/dẫn 
 
 Ví dụ:
   kyuc project merge ~/shop server2:/var/www/shop
+```
+
+### kyuc config
+
+```text
+Ghi nhớ thư mục nào thuộc dự án nào, tự gộp trên mọi máy
+
+Cách dùng: kyuc config [CỜ] [project [<DỰ ÁN> <THƯ MỤC>...]]
+
+Tham số:
+  (bỏ trống)                     In các luật đang có
+  project <DỰ ÁN> <THƯ MỤC>...   Thư mục có tên này, và mọi thứ bên trong, luôn thuộc dự án đó
+  project --remove <THƯ MỤC>...  Bỏ luật; phần đã gộp giữ nguyên, tách bằng kyuc project split
+
+Cờ:
+      --json    In kết quả dạng JSON
+      --remove  Bỏ luật của các thư mục này
+  -h, --help    In hướng dẫn này
+
+Luật áp dụng cho thư mục đã có lẫn thư mục mới. Tên không phân biệt hoa thường, dùng được * và ? (đặt trong ngoặc đơn). Đã kyuc login thì luật nằm trên server trung tâm, máy khác tự nhận ở lần đẩy kế tiếp.
+
+Ví dụ:
+  kyuc config project shop shop-old 'shop-wt*'
+  kyuc config project --remove shop-old
 ```
 
 ### kyuc sync

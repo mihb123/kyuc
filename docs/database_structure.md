@@ -18,6 +18,7 @@
 | `v_messages` | View để tra: project, session, n, role, text, tool, input, output, at |
 | `v_decisions` | View quyết định kèm tên dự án |
 | `projects`, `project_paths` | Dự án và các `(host, path)` thuộc về nó |
+| `project_rules` | Luật tên thư mục → tên dự án; `project` rỗng là luật đã bỏ |
 | `sessions` | Phiên; `child`, `parent_uid`, `parent_key` trỏ về lệnh gọi ở phiên cha; `archived` = 1 là ẩn khỏi tìm kiếm |
 | `messages` | Tin và lệnh tool; `n` là số trong ref `claude:…#n`. Input cắt ở 5.000 ký tự, output ở 2.000 |
 | `edits` | Các dòng agent đã thêm vào từng file, dùng cho `blame`; `path` rỗng là nguyên lệnh shell có ghi file |

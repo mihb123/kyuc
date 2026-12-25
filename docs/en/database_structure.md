@@ -18,6 +18,7 @@ Schema changes: add a new `0000N_*.sql` file; `PRAGMA user_version` holds the la
 | `v_messages` | View for lookups: project, session, n, role, text, tool, input, output, at |
 | `v_decisions` | View of decisions with the project name |
 | `projects`, `project_paths` | Projects and the `(host, path)` pairs that belong to them |
+| `project_rules` | Rules from folder name to project name; an empty `project` is a dropped rule |
 | `sessions` | Sessions; `child`, `parent_uid`, `parent_key` point at the call in the parent session; `archived` = 1 hides it from search |
 | `messages` | Messages and tool calls; `n` is the number in the ref `claude:…#n`. Input is cut at 5,000 characters, output at 2,000 |
 | `edits` | Lines an agent added to each file, used by `blame`; an empty `path` is a whole shell command that writes files |

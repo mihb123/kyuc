@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -30,6 +31,22 @@ func roleName(role string) string {
 }
 
 func MessageCount(n int) string { return i18n.N(n, "%d tin", "%d message", "%d messages") }
+
+func RulesText(rs []store.Rule) string {
+	if len(rs) == 0 {
+		return i18n.T("Chưa có luật nào. Thêm bằng: kyuc config project <DỰ ÁN> <THƯ MỤC>...\n", "No rules yet. Add one with: kyuc config project <PROJECT> <FOLDER>...\n")
+	}
+	folders := map[string][]string{}
+	for _, r := range rs {
+		folders[r.Project] = append(folders[r.Project], r.Folder)
+	}
+	var b strings.Builder
+	for _, p := range slices.Sorted(maps.Keys(folders)) {
+		slices.Sort(folders[p])
+		fmt.Fprintf(&b, "%s  <-  %s\n", p, strings.Join(folders[p], ", "))
+	}
+	return b.String()
+}
 
 func SessionCount(n int) string { return i18n.N(n, "%d phiên", "%d session", "%d sessions") }
 

@@ -147,6 +147,25 @@ func (a *App) RenameProject(ctx context.Context, ref, name string) error {
 	return err
 }
 
+func (a *App) rules(ctx context.Context, _ done) ([]store.Rule, error) { return a.Store.Rules(ctx) }
+
+func (a *App) Rules(ctx context.Context) ([]store.Rule, error) { return rulesOp.read(ctx, a, done{}) }
+
+func (a *App) setRules(ctx context.Context, in rulesIn) ([]store.Rule, error) {
+	if err := a.Store.SetRules(ctx, in.Project, in.Folders); err != nil {
+		return nil, err
+	}
+	return a.Store.Rules(ctx)
+}
+
+func (a *App) SetRules(ctx context.Context, project string, folders []string) ([]store.Rule, error) {
+	rs, err := setRulesOp.write(ctx, a, rulesIn{project, folders})
+	if err != nil || a.Central == nil {
+		return rs, err
+	}
+	return rs, a.Store.PutRules(ctx, rs)
+}
+
 func (a *App) both(ctx context.Context, central func(*App) error) error {
 	if a.Central != nil {
 		if err := central(a); err != nil && !errors.Is(err, store.ErrNotFound) {

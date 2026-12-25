@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 type Manifest map[string]int
 
 type Record struct {
+	Rule     *Rule       `json:"rule,omitempty"`
 	Project  *ProjectRow `json:"project,omitempty"`
 	Path     *PathRow    `json:"path,omitempty"`
 	Session  *SessionRow `json:"session,omitempty"`
@@ -115,7 +117,7 @@ func (s *Store) Export(ctx context.Context, w io.Writer, uids []string) error {
 
 func (s *Store) ExportMeta(ctx context.Context, w io.Writer) error {
 	enc := json.NewEncoder(w)
-	if err := s.exportProjects(ctx, enc); err != nil {
+	if err := errors.Join(s.exportRules(ctx, enc), s.exportProjects(ctx, enc)); err != nil {
 		return err
 	}
 	ds, err := s.Decisions(ctx, "", true, -1)
@@ -219,8 +221,7 @@ func (s *Store) Import(ctx context.Context, r io.Reader) ([]string, error) {
 			return uids, err
 		}
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM projects WHERE uid NOT IN (SELECT project_uid FROM project_paths)`)
-	return uids, err
+	return uids, s.tx(ctx, func(tx *sql.Tx) error { return dropEmpty(ctx, tx) })
 }
 
 func (s *Store) importRecord(ctx context.Context, rec Record) error {
@@ -233,6 +234,9 @@ func (s *Store) importRecord(ctx context.Context, rec Record) error {
 		}
 		return s.Apply(ctx, "", FileState{}, v.Session, "", v.Messages, results)
 	}
+	if rec.Rule != nil {
+		return s.PutRules(ctx, []Rule{*rec.Rule})
+	}
 	return s.tx(ctx, func(tx *sql.Tx) error {
 		switch {
 		case rec.Project != nil:
@@ -241,6 +245,17 @@ func (s *Store) importRecord(ctx context.Context, rec Record) error {
 				rec.Project.UID, rec.Project.Name, rec.Project.UpdatedAt)
 			return err
 		case rec.Path != nil:
+			var known int
+			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM project_paths WHERE host = ? AND path = ?`, rec.Path.Host, rec.Path.Path).Scan(&known); err != nil {
+				return err
+			}
+			if known == 0 {
+				uid, err := ruledProject(ctx, tx, rec.Path.Path)
+				if err != nil {
+					return err
+				}
+				rec.Path.Project = cmp.Or(uid, rec.Path.Project)
+			}
 			_, err := tx.ExecContext(ctx, `INSERT INTO project_paths(host, path, project_uid, remote, updated_at) VALUES (?, ?, ?, ?, ?)
 				ON CONFLICT(host, path) DO UPDATE SET project_uid = excluded.project_uid, remote = excluded.remote, updated_at = excluded.updated_at WHERE excluded.updated_at > project_paths.updated_at`,
 				rec.Path.Host, rec.Path.Path, rec.Path.Project, rec.Path.Remote, rec.Path.UpdatedAt)
