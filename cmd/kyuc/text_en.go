@@ -129,6 +129,17 @@ With --role it prints only the commits and what the chosen side said, without th
 		long:     "A project is a name, a path on this machine, or host:path of another machine.",
 		examples: []string{"kyuc project merge ~/shop server2:/var/www/shop"},
 	},
+	"config": {
+		args:  "[project [<PROJECT> <FOLDER>...]]",
+		short: "Remember which folders belong to a project, merged on every machine",
+		params: [][2]string{
+			{"(nothing)", "Print the current rules"},
+			{"project <PROJECT> <FOLDER>...", "A folder with this name, and everything inside it, always belongs to that project"},
+			{"project --remove <FOLDER>...", "Drop the rule; what is already merged stays, split it with kyuc project split"},
+		},
+		long:     "Rules cover existing folders and new ones. Names ignore case and accept * and ? (in single quotes). After kyuc login the rules live on the central server and other machines pick them up on their next push.",
+		examples: []string{"kyuc config project shop shop-old 'shop-wt*'", "kyuc config project --remove shop-old"},
+	},
 	"sync": {
 		args:   "<SSH HOST>",
 		short:  "Sync both ways with kyuc on another machine",

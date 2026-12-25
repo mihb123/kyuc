@@ -125,6 +125,17 @@ Có --role thì chỉ in commit và lời của người được chọn, bỏ d
 		long:     "Dự án là tên, đường dẫn trên máy này, hoặc host:đường/dẫn của máy khác.",
 		examples: []string{"kyuc project merge ~/shop server2:/var/www/shop"},
 	},
+	"config": {
+		args:  "[project [<DỰ ÁN> <THƯ MỤC>...]]",
+		short: "Ghi nhớ thư mục nào thuộc dự án nào, tự gộp trên mọi máy",
+		params: [][2]string{
+			{"(bỏ trống)", "In các luật đang có"},
+			{"project <DỰ ÁN> <THƯ MỤC>...", "Thư mục có tên này, và mọi thứ bên trong, luôn thuộc dự án đó"},
+			{"project --remove <THƯ MỤC>...", "Bỏ luật; phần đã gộp giữ nguyên, tách bằng kyuc project split"},
+		},
+		long:     "Luật áp dụng cho thư mục đã có lẫn thư mục mới. Tên không phân biệt hoa thường, dùng được * và ? (đặt trong ngoặc đơn). Đã kyuc login thì luật nằm trên server trung tâm, máy khác tự nhận ở lần đẩy kế tiếp.",
+		examples: []string{"kyuc config project shop shop-old 'shop-wt*'", "kyuc config project --remove shop-old"},
+	},
 	"sync": {
 		args:   "<SSH HOST>",
 		short:  "Đồng bộ hai chiều với kyuc trên máy khác",

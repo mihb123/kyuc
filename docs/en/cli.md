@@ -25,6 +25,7 @@ Decisions:
 
 Manage data:
   project     List, merge, split or rename projects
+  config      Remember which folders belong to a project, merged on every machine
   sync        Sync both ways with kyuc on another machine
   push        Push this machine's history to the central server
   export      Export the data to a .jsonl.gz file
@@ -435,6 +436,30 @@ A project is a name, a path on this machine, or host:path of another machine.
 
 Examples:
   kyuc project merge ~/shop server2:/var/www/shop
+```
+
+### kyuc config
+
+```text
+Remember which folders belong to a project, merged on every machine
+
+Usage: kyuc config [FLAGS] [project [<PROJECT> <FOLDER>...]]
+
+Arguments:
+  (nothing)                      Print the current rules
+  project <PROJECT> <FOLDER>...  A folder with this name, and everything inside it, always belongs to that project
+  project --remove <FOLDER>...   Drop the rule; what is already merged stays, split it with kyuc project split
+
+Flags:
+      --json    Print the result as JSON
+      --remove  Drop the rules of these folders
+  -h, --help    Print this help
+
+Rules cover existing folders and new ones. Names ignore case and accept * and ? (in single quotes). After kyuc login the rules live on the central server and other machines pick them up on their next push.
+
+Examples:
+  kyuc config project shop shop-old 'shop-wt*'
+  kyuc config project --remove shop-old
 ```
 
 ### kyuc sync

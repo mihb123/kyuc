@@ -22,6 +22,7 @@ const (
 type Receipt struct {
 	Counts store.Manifest   `json:"counts"`
 	Merged []store.SameName `json:"merged"`
+	Rules  []store.Rule     `json:"rules"`
 }
 
 func Receive(ctx context.Context, st *store.Store, r io.Reader) (Receipt, error) {
@@ -45,6 +46,9 @@ func Receive(ctx context.Context, st *store.Store, r io.Reader) (Receipt, error)
 		if out.Merged, err = st.MergeSameName(ctx, fresh); err != nil {
 			return out, err
 		}
+	}
+	if out.Rules, err = st.Rules(ctx); err != nil {
+		return out, err
 	}
 	out.Counts, err = st.Counted(ctx, uids)
 	return out, err
@@ -106,7 +110,7 @@ func (p *Pusher) Push(ctx context.Context, st *store.Store, c *remote.Client, pr
 				return rep, err
 			}
 		}
-		again, err := p.flush(ctx, c, b, ours, &rep)
+		again, err := p.flush(ctx, st, c, b, ours, &rep)
 		if err != nil {
 			return rep, err
 		}
@@ -164,7 +168,7 @@ func (p *Pusher) add(ctx context.Context, st *store.Store, b *batch, uid string,
 	return err
 }
 
-func (p *Pusher) flush(ctx context.Context, c *remote.Client, b *batch, ours store.Manifest, rep *Report) ([]string, error) {
+func (p *Pusher) flush(ctx context.Context, st *store.Store, c *remote.Client, b *batch, ours store.Manifest, rep *Report) ([]string, error) {
 	if b.gz == nil {
 		return nil, nil
 	}
@@ -173,6 +177,9 @@ func (p *Pusher) flush(ctx context.Context, c *remote.Client, b *batch, ours sto
 	}
 	var got Receipt
 	if err := c.Do(ctx, http.MethodPost, "/rpc/push", &b.buf, &got); err != nil {
+		return nil, err
+	}
+	if err := st.PutRules(ctx, got.Rules); err != nil {
 		return nil, err
 	}
 	if b.meta != [32]byte{} {

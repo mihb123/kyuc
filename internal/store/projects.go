@@ -46,13 +46,18 @@ func ensurePath(ctx context.Context, tx *sql.Tx, host, path, remote string) erro
 	if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	name := i18n.T("(không rõ thư mục)", "(unknown folder)")
-	if path != "" {
-		name = filepath.Base(path)
-	}
-	uid := NewUID()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO projects(uid, name, updated_at) VALUES (?, ?, ?)`, uid, name, now()); err != nil {
+	uid, err := ruledProject(ctx, tx, path)
+	if err != nil {
 		return err
+	}
+	if uid == "" {
+		name := i18n.T("(không rõ thư mục)", "(unknown folder)")
+		if path != "" {
+			name = filepath.Base(path)
+		}
+		if uid, err = addProject(ctx, tx, name); err != nil {
+			return err
+		}
 	}
 	_, err = tx.ExecContext(ctx, `INSERT INTO project_paths(host, path, project_uid, remote, updated_at) VALUES (?, ?, ?, ?, ?)`, host, path, uid, remote, now())
 	return err
@@ -166,6 +171,9 @@ func (s *Store) MergeProjects(ctx context.Context, target Project, sources []Pro
 			if _, err := tx.ExecContext(ctx, `DELETE FROM projects WHERE uid = ?`, p.UID); err != nil {
 				return err
 			}
+			if err := repointRules(ctx, tx, p.Name, target.Name); err != nil {
+				return err
+			}
 		}
 		return nil
 	})
@@ -229,8 +237,8 @@ func (s *Store) MergeSameName(ctx context.Context, touching map[string]bool) ([]
 
 func (s *Store) SplitPath(ctx context.Context, host, path string) error {
 	return s.tx(ctx, func(tx *sql.Tx) error {
-		uid := NewUID()
-		if _, err := tx.ExecContext(ctx, `INSERT INTO projects(uid, name, updated_at) VALUES (?, ?, ?)`, uid, filepath.Base(path), now()); err != nil {
+		uid, err := addProject(ctx, tx, filepath.Base(path))
+		if err != nil {
 			return err
 		}
 		res, err := tx.ExecContext(ctx, `UPDATE project_paths SET project_uid = ?1, updated_at = ?2 WHERE host = ?3 AND path = ?4
@@ -246,6 +254,14 @@ func (s *Store) SplitPath(ctx context.Context, host, path string) error {
 }
 
 func (s *Store) RenameProject(ctx context.Context, uid, name string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE projects SET name = ?, updated_at = ? WHERE uid = ?`, name, now(), uid)
-	return err
+	return s.tx(ctx, func(tx *sql.Tx) error {
+		var old string
+		if err := tx.QueryRowContext(ctx, `SELECT name FROM projects WHERE uid = ?`, uid).Scan(&old); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE projects SET name = ?, updated_at = ? WHERE uid = ?`, name, now(), uid); err != nil {
+			return err
+		}
+		return repointRules(ctx, tx, old, name)
+	})
 }

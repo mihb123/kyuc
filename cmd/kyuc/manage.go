@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -61,6 +62,43 @@ func cmdProject(ctx context.Context, args []string) error {
 			return a.RenameProject(ctx, pos[1], pos[2])
 		}
 		return badUsage(fs.name, "sai cách dùng: %s", "wrong usage: %s", strings.Join(pos, " "))
+	})
+}
+
+func cmdConfig(ctx context.Context, args []string) error {
+	fs := flags("config")
+	asJSON := jsonFlag(fs)
+	remove := fs.Bool("remove", false, i18n.T("Bỏ luật của các thư mục này", "Drop the rules of these folders"))
+	pos, err := parse(fs, args)
+	if err != nil {
+		return err
+	}
+	if len(pos) > 0 && pos[0] != "project" {
+		return badUsage(fs.name, "không có mục cấu hình %q", "there is no setting %q", pos[0])
+	}
+	if *remove && len(pos) < 2 || !*remove && len(pos) == 2 {
+		return badUsage(fs.name, "thiếu tên thư mục", "missing folder name")
+	}
+	return withApp(ctx, func(a *app.App) error {
+		var rs []store.Rule
+		var err error
+		switch {
+		case *remove:
+			rs, err = a.SetRules(ctx, "", pos[1:])
+		case len(pos) > 2:
+			rs, err = a.SetRules(ctx, pos[1], pos[2:])
+		default:
+			rs, err = a.Rules(ctx)
+		}
+		if err != nil {
+			return err
+		}
+		rs = slices.DeleteFunc(rs, func(r store.Rule) bool { return r.Project == "" })
+		if *asJSON {
+			return printJSON(rs)
+		}
+		fmt.Print(app.RulesText(rs))
+		return nil
 	})
 }
 

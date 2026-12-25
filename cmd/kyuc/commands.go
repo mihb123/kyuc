@@ -64,6 +64,7 @@ func commands() []command {
 		{group: groupDecide, name: "decisions", run: cmdDecisions},
 
 		{group: groupManage, name: "project", run: cmdProject},
+		{group: groupManage, name: "config", run: cmdConfig},
 		{group: groupManage, name: "sync", run: cmdSync},
 		{group: groupManage, name: "push", run: cmdPush},
 		{group: groupManage, name: "export", run: cmdExport},
