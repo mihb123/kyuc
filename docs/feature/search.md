@@ -80,7 +80,7 @@ Tuỳ chọn, bật bằng `kyuc model gpu on` trên máy Linux amd64 có GPU NV
 
 - Máy GPU tự gọi ra để nhận việc: của chính nó và của server trung tâm nếu đã `kyuc login`. Không mở cổng nào.
 - Vector lớn nằm ở cột `fine`, cạnh vector nhẹ ở cột `vec`. Đủ 80% mới dùng; chưa đủ, hoặc máy GPU không trả lời trong 12 giây, thì dùng model nhẹ.
-- Chọn GPU còn trống nhiều bộ nhớ nhất; nhả bộ nhớ sau 30 phút rảnh. Câu tìm đầu tiên sau khi nhả mất khoảng 7 giây để nạp lại.
+- Chọn GPU còn trống nhiều bộ nhớ nhất; nhả bộ nhớ sau 30 phút rảnh. Service cần thêm khoảng 2–3 GB RAM, nên giới hạn RAM mềm được nâng từ 1,2 lên 6 GB khi bật. Câu tìm đầu tiên sau khi nhả mất khoảng 7 giây để nạp lại.
 - Giấy phép hai model: OpenMDW-1.1.
 
 ## Quy tắc & lưu ý

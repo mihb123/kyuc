@@ -80,7 +80,7 @@ Optional; turn them on with `kyuc model gpu on` on a Linux amd64 machine with an
 
 - The GPU machine calls out to fetch work: its own, and the central server's after `kyuc login`. It opens no port.
 - The large vectors are in the `fine` column, next to the light ones in `vec`. They are used once 80% are ready; before that, or when the GPU machine does not answer within 12 seconds, the light model is used.
-- It picks the GPU with the most free memory and frees it after 30 idle minutes. The first search after that takes about 7 seconds to load them again.
+- It picks the GPU with the most free memory and frees it after 30 idle minutes. The service needs about 2–3 GB more RAM, so its soft memory limit goes from 1.2 to 6 GB when this is on. The first search after that takes about 7 seconds to load them again.
 - Both models use the OpenMDW-1.1 license.
 
 ## Rules and notes

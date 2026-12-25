@@ -47,6 +47,7 @@ var ErrNoGPU = i18n.Errorf("chưa cài model GPU, chạy: kyuc model gpu on", "t
 type GPU struct {
 	fine, rank *Engine
 	head       []float32
+	warming    sync.WaitGroup
 }
 
 func gpuDir(dir string) string { return filepath.Join(dir, "gpu") }
@@ -72,14 +73,12 @@ func NewGPU(dir string) *GPU {
 	return g
 }
 
-func (g *GPU) Close() { g.fine.Close(); g.rank.Close() }
+func (g *GPU) Close() { g.warming.Wait(); g.fine.Close(); g.rank.Close() }
 
 func (g *GPU) Query(ctx context.Context, q string) ([][]byte, error) {
 	g.fine.asking.Add(1)
 	defer g.fine.asking.Add(-1)
-	var wg sync.WaitGroup
-	defer wg.Wait()
-	wg.Go(func() { g.rank.warm(ctx) })
+	g.warming.Go(func() { g.rank.warm(ctx) })
 	return g.fine.embed(ctx, []string{"query: " + cutRunes(q, maxQuery)})
 }
 
